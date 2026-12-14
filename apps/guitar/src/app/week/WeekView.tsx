@@ -176,7 +176,7 @@ export function WeekView() {
                 setAdded(false);
               }}
               className={`h-11 rounded-[10px] border-[1.5px] text-sm font-bold transition-colors ${
-                draft.days[i] ? 'border-gtr-cobalt bg-gtr-cobalt text-white' : 'border-gtr-rule2 text-gtr-muted'
+                draft.days[i] ? 'border-gtr-ink bg-gtr-ink text-white' : 'border-gtr-rule2 text-gtr-muted'
               }`}
             >
               {name.charAt(0)}
@@ -190,7 +190,7 @@ export function WeekView() {
               setReminder(draft);
               setAdded(true);
             }}
-            className="gtr-press mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-gtr-cobalt text-[17px] font-bold text-white no-underline hover:text-white"
+            className="gtr-press mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white no-underline hover:text-white"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <rect x="3" y="5" width="18" height="16" rx="2" />

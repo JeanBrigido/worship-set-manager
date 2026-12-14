@@ -25,7 +25,7 @@ export function Tab({ steps, active = null, label }: { steps: TabStep[]; active?
         {steps.map((step, i) => {
           const w = Math.max(30, Math.min(64, step.beats * 26), (step.label?.length ?? 0) * 7.5 + 8);
           return (
-            <div key={i} className={`relative rounded-md transition-colors duration-100 ${active === i ? 'bg-[#E4E8FE]' : ''}`} style={{ width: w }}>
+            <div key={i} className={`relative rounded-md transition-colors duration-100 ${active === i ? 'bg-gtr-tint' : ''}`} style={{ width: w }}>
               <div className="h-6 whitespace-nowrap px-0.5 font-sans text-xs font-bold text-gtr-text">{step.label ?? ''}</div>
               {[5, 4, 3, 2, 1, 0].map((s) => {
                 const n = step.notes.find((x) => x.string === s);
@@ -33,7 +33,7 @@ export function Tab({ steps, active = null, label }: { steps: TabStep[]; active?
                   <div key={s} className="relative flex h-6 items-center">
                     <span className="absolute inset-x-0 top-1/2 h-px bg-gtr-wire" />
                     {n ? (
-                      <span className={`relative bg-gtr-paper px-0.5 ${active === i ? 'bg-[#E4E8FE] text-gtr-cobalt' : 'text-gtr-ink'}`}>
+                      <span className={`relative bg-gtr-lining px-0.5 ${active === i ? 'bg-gtr-tint text-gtr-ink' : 'text-gtr-ink'}`}>
                         {step.tech ? <span className="text-[11px] text-gtr-muted">{step.tech}</span> : null}
                         {n.fret}
                       </span>

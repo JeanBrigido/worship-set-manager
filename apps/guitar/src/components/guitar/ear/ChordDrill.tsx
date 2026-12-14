@@ -115,7 +115,7 @@ export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
             <span key={i} className="flex items-center justify-center border-l-2 border-gtr-ink px-1.5">
               <span
                 className={`flex h-16 w-full flex-col items-center justify-center rounded-[10px] border-2 ${
-                  right ? 'border-gtr-cobalt bg-gtr-cobalt text-white' : wrong ? 'border-gtr-mistake' : current ? 'border-dashed border-gtr-cobalt' : asked ? 'border-dashed border-gtr-wire' : 'border-transparent'
+                  right ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake' : current ? 'border-dashed border-gtr-ink' : asked ? 'border-dashed border-gtr-wire' : 'border-transparent'
                 }`}
               >
                 {show ? (
@@ -124,9 +124,9 @@ export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
                     <span className={`text-[13px] ${right ? 'text-white/80' : 'text-gtr-muted'}`}>{name(n)}</span>
                   </>
                 ) : given ? (
-                  <NumberLabel chord={num(given)} className="text-[26px] font-black leading-none text-gtr-cobalt" />
+                  <NumberLabel chord={num(given)} className="text-[26px] font-black leading-none text-gtr-ink" />
                 ) : (
-                  <span className={`text-[26px] font-black leading-none ${current ? 'text-gtr-cobalt' : 'text-gtr-faint'}`}>?</span>
+                  <span className={`text-[26px] font-black leading-none ${current ? 'text-gtr-ink' : 'text-gtr-faint'}`}>?</span>
                 )}
               </span>
             </span>

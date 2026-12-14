@@ -86,7 +86,7 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
       {showTabs && (
         <nav
           aria-label="Guitar"
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-gtr-rule bg-gtr-paper pb-[env(safe-area-inset-bottom)]"
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-gtr-rule bg-gtr-lining pb-[env(safe-area-inset-bottom)]"
         >
           <div className="mx-auto grid h-[72px] max-w-2xl" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
             {TABS.map((tab) => {
@@ -97,7 +97,7 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
                   className={`flex flex-col items-center justify-center gap-1 text-xs ${
-                    active ? 'font-bold text-gtr-cobalt' : 'font-semibold text-gtr-muted'
+                    active ? 'font-bold text-gtr-ink' : 'font-semibold text-gtr-muted'
                   }`}
                 >
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

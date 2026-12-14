@@ -130,7 +130,7 @@ export function ChartView({
                     <Fragment key={gi}>
                       <span className="inline-flex flex-col">
                         <span
-                          className={`h-[22px] whitespace-nowrap text-base font-extrabold leading-[22px] text-gtr-cobalt ${seg.lyric.trim() ? 'pr-1.5' : 'pr-5'}`}
+                          className={`h-[22px] whitespace-nowrap text-base font-extrabold leading-[22px] text-gtr-ink ${seg.lyric.trim() ? 'pr-1.5' : 'pr-5'}`}
                         >
                           {seg.chord ? (
                             <span key={`${flip}-${gi}`} className={flip}>

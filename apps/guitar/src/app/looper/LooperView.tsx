@@ -216,7 +216,7 @@ export function LooperView() {
                 }}
                 className="flex min-h-14 w-full items-center gap-3.5 border-b border-gtr-rule py-2 text-left"
               >
-                <span className={`h-5 w-5 flex-none rounded-full ${on ? 'border-[6px] border-gtr-cobalt' : 'border-2 border-gtr-faint'}`} />
+                <span className={`h-5 w-5 flex-none rounded-full ${on ? 'border-[6px] border-gtr-ink' : 'border-2 border-gtr-faint'}`} />
                 <span className="w-[120px] flex-none text-lg font-extrabold tracking-wide">
                   {progressionNumbers(p).map((n, i) => (
                     <span key={i} className="mr-2">
@@ -235,7 +235,7 @@ export function LooperView() {
             onClick={() => setCustom(true)}
             className="flex min-h-14 w-full items-center gap-3.5 border-b border-gtr-rule py-2 text-left"
           >
-            <span className={`h-5 w-5 flex-none rounded-full ${custom || !presetId ? 'border-[6px] border-gtr-cobalt' : 'border-2 border-gtr-faint'}`} />
+            <span className={`h-5 w-5 flex-none rounded-full ${custom || !presetId ? 'border-[6px] border-gtr-ink' : 'border-2 border-gtr-faint'}`} />
             <span className="text-lg font-extrabold">Your own</span>
           </button>
         </div>
@@ -247,14 +247,14 @@ export function LooperView() {
         </div>
       </Page>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gtr-rule bg-gtr-paper pb-[calc(20px+env(safe-area-inset-bottom))] pt-4">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gtr-rule bg-gtr-lining pb-[calc(20px+env(safe-area-inset-bottom))] pt-4">
         <div className="mx-auto max-w-2xl px-6">
           {loop.error ? <p className="mb-2 text-sm text-gtr-mistake">{loop.error}</p> : null}
           <button
             type="button"
             onClick={loop.toggle}
             className={`gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-[14px] text-lg font-bold text-white transition-colors ${
-              loop.playing ? 'bg-gtr-ink' : 'bg-gtr-cobalt hover:bg-gtr-cobalt-hover'
+              loop.playing ? 'bg-gtr-text' : 'bg-gtr-ink hover:bg-gtr-text'
             }`}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

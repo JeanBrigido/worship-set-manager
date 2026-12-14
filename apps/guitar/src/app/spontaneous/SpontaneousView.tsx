@@ -219,10 +219,10 @@ export function SpontaneousView() {
             name the new numbers.
           </p>
           <p className="mt-3 text-[15px] text-gtr-muted" aria-live="polite">
-            {moved === 'up' ? <strong className="text-gtr-cobalt">Level up. </strong> : null}
+            {moved === 'up' ? <strong className="text-gtr-ink">Level up. </strong> : null}
             Level {level} of {SPONTANEOUS_LEVELS.length}: {lv.label.toLowerCase()}.
           </p>
-          <button type="button" onClick={() => void start()} className="gtr-press mt-8 h-16 w-full rounded-[14px] bg-gtr-cobalt text-[17px] font-bold text-white">
+          <button type="button" onClick={() => void start()} className="gtr-press mt-8 h-16 w-full rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
             Start the band
           </button>
           {error ? <p className="mt-3 text-sm text-gtr-mistake">{error}</p> : null}
@@ -272,14 +272,14 @@ export function SpontaneousView() {
                     className={`relative flex h-16 w-full flex-col items-center justify-center overflow-hidden rounded-[10px] border-2 transition-colors duration-150 ${
                       reveal
                         ? right
-                          ? 'border-gtr-cobalt bg-gtr-cobalt text-white'
+                          ? 'border-gtr-ink bg-gtr-ink text-white'
                           : 'border-gtr-mistake'
                         : phase === 'listening'
                           ? sounding
                             ? 'border-gtr-ink bg-gtr-ink text-white'
                             : 'border-transparent'
                           : selected
-                            ? 'border-dashed border-gtr-cobalt'
+                            ? 'border-dashed border-gtr-ink'
                             : 'border-dashed border-gtr-wire'
                     }`}
                   >
@@ -294,7 +294,7 @@ export function SpontaneousView() {
                     ) : given ? (
                       <NumberLabel chord={num(given)} className="text-[26px] font-black leading-none text-gtr-ink" />
                     ) : (
-                      <span className={`text-[26px] font-black leading-none ${selected ? 'text-gtr-cobalt' : 'text-gtr-faint'}`}>?</span>
+                      <span className={`text-[26px] font-black leading-none ${selected ? 'text-gtr-ink' : 'text-gtr-faint'}`}>?</span>
                     )}
                     {phase === 'answer' && sounding && soundingIsCurrent ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 bg-gtr-ink" /> : null}
                   </span>
@@ -305,7 +305,7 @@ export function SpontaneousView() {
 
           {phase === 'listening' ? (
             <>
-              <button type="button" onClick={tapChanged} className="gtr-press mt-8 h-24 w-full rounded-[18px] bg-gtr-cobalt text-[22px] font-extrabold text-white">
+              <button type="button" onClick={tapChanged} className="gtr-press mt-8 h-24 w-full rounded-[18px] bg-gtr-ink text-[22px] font-extrabold text-white">
                 It changed
               </button>
               <p aria-live="polite" className="mt-3 min-h-[24px] text-[15px] text-gtr-mistake">

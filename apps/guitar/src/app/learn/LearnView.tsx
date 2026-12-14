@@ -69,7 +69,7 @@ export function LearnView() {
                 >
                   <span
                     className={`flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[9px] text-[15px] font-extrabold ${
-                      passed ? 'bg-gtr-ink text-white' : current ? 'bg-gtr-cobalt text-white' : 'border-[1.5px] border-gtr-rule2 text-gtr-muted'
+                      passed ? 'bg-gtr-ink text-white' : current ? 'bg-gtr-ink text-white' : 'border-[1.5px] border-gtr-rule2 text-gtr-muted'
                     }`}
                   >
                     {passed ? <Check /> : locked ? <Lock /> : lv.n}
@@ -78,7 +78,7 @@ export function LearnView() {
                     <span className={`block text-lg leading-snug ${current ? 'font-extrabold' : 'font-bold'} ${locked ? 'text-gtr-muted' : 'text-gtr-ink'}`}>
                       {lv.title}
                     </span>
-                    <span className={`block text-sm ${current ? 'font-semibold text-gtr-cobalt' : 'text-gtr-muted'}`}>{sub}</span>
+                    <span className={`block text-sm ${current ? 'font-semibold text-gtr-ink' : 'text-gtr-muted'}`}>{sub}</span>
                   </span>
                   <span
                     aria-hidden="true"
@@ -89,7 +89,7 @@ export function LearnView() {
                       <span key={l.id} className={`flex items-end border-l-[1.5px] px-[2px] pb-[3px] ${locked ? 'border-gtr-rule2' : 'border-gtr-ink'}`}>
                         <span
                           className={`h-[3px] w-full rounded-sm ${
-                            course.done.has(l.id) ? 'bg-gtr-ink' : current && i === doneCount ? 'bg-gtr-cobalt' : ''
+                            course.done.has(l.id) ? 'bg-gtr-ink' : current && i === doneCount ? 'bg-gtr-amber' : ''
                           }`}
                         />
                       </span>
@@ -115,7 +115,7 @@ export function LearnView() {
                             <span
                               aria-hidden="true"
                               className={`mt-1 h-3 w-3 flex-none rounded-full border-2 ${
-                                done ? 'border-gtr-ink bg-gtr-ink' : next ? 'border-gtr-cobalt bg-gtr-cobalt' : 'border-gtr-rule2'
+                                done ? 'border-gtr-ink bg-gtr-ink' : next ? 'border-gtr-ink bg-gtr-amber' : 'border-gtr-rule2'
                               }`}
                             />
                             <span className="min-w-0 flex-1">
@@ -123,7 +123,7 @@ export function LearnView() {
                                 {l.title}
                                 <span className="sr-only">{done ? ', passed' : next ? ', up next' : ''}</span>
                               </span>
-                              <span className={`mt-0.5 block text-sm leading-snug ${next ? 'text-gtr-cobalt' : 'text-gtr-muted'}`}>
+                              <span className={`mt-0.5 block text-sm leading-snug ${next ? 'text-gtr-ink' : 'text-gtr-muted'}`}>
                                 {done ? 'Passed: ' : 'Check: '}
                                 {checkSummary(l.check)}
                                 {opens ? `. ${done ? 'Opened' : 'Opens'} ${opens.toLowerCase()}` : ''}
@@ -147,7 +147,7 @@ export function LearnView() {
             ? 'Every tool is open in Tools, whatever lessons you’ve passed.'
             : 'Some tools open as you pass Level 1 lessons, so there’s less to take in at once. Already know your way around?'}
         </p>
-        <button type="button" onClick={() => setCourseSkipped(!course.skipped)} className="mt-2 flex h-11 items-center text-[15px] font-bold text-gtr-cobalt">
+        <button type="button" onClick={() => setCourseSkipped(!course.skipped)} className="mt-2 flex h-11 items-center text-[15px] font-bold text-gtr-ink">
           {course.skipped ? 'Open tools as I learn instead' : 'Open every tool now'}
         </button>
       </div>

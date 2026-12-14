@@ -31,7 +31,7 @@ export function PlayCircle({ busy, started, onPlay, label }: { busy: boolean; st
 
 /** One feedback line under the answers, cobalt when right, orange when wrong. */
 export function Feedback({ state, children }: { state: 'idle' | 'right' | 'wrong'; children: ReactNode }) {
-  const color = state === 'right' ? 'text-gtr-cobalt' : state === 'wrong' ? 'text-gtr-mistake' : 'text-gtr-muted';
+  const color = state === 'right' ? 'text-gtr-ink' : state === 'wrong' ? 'text-gtr-mistake' : 'text-gtr-muted';
   return (
     <p aria-live="polite" className={`mt-5 min-h-[48px] text-base leading-normal ${color}`}>
       {children}
@@ -52,7 +52,7 @@ export function NextButton({ show, onClick, children = 'Next round', className =
 export function LevelLine({ level, max, label, extra, moved }: { level: number; max: number; label: string; extra?: string; moved: 'up' | 'down' | null }) {
   return (
     <p className="mt-1.5 text-[15px] text-gtr-muted" aria-live="polite">
-      {moved === 'up' ? <strong className="text-gtr-cobalt">Level up. </strong> : moved === 'down' ? <strong className="text-gtr-ink">Easing off a level. </strong> : null}
+      {moved === 'up' ? <strong className="text-gtr-ink">Level up. </strong> : moved === 'down' ? <strong className="text-gtr-ink">Easing off a level. </strong> : null}
       Level {level} of {max}: {label}.{extra ? ` ${extra}` : ''}
     </p>
   );

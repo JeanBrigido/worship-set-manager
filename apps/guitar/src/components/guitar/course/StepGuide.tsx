@@ -58,7 +58,7 @@ export function StepGuide({
           }}
           className="gtr-press mt-3.5 inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-gtr-rule2 pl-2.5 pr-3.5 text-[15px] font-bold text-gtr-ink hover:border-gtr-ink"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#2C46F0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="#1E1B2E" aria-hidden="true">
             <path d="M7 4.5v15l12-7.5z" />
           </svg>
           Watch it first{demoSeconds ? `, ${Math.floor(demoSeconds / 60)}:${String(Math.round(demoSeconds % 60)).padStart(2, '0')}` : ''}
@@ -98,7 +98,7 @@ function DemoSheet({ demo, onClose }: { demo: DemoSpec; onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Demo"
-        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[92dvh] max-w-2xl overflow-y-auto rounded-t-[22px] bg-gtr-paper px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3"
+        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[92dvh] max-w-2xl overflow-y-auto rounded-t-[22px] bg-gtr-lining px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3"
       >
         <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-sm bg-gtr-rule2" />
         <DemoPlayer demo={demo} />

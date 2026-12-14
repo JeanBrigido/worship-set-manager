@@ -100,7 +100,7 @@ export function Find1Drill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
               disabled={!started || (busy && !answered)}
               onClick={() => pick(i)}
               className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-[14px] border-[1.5px] ${
-                isAnswer ? 'border-gtr-cobalt bg-gtr-cobalt text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
+                isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
               } disabled:opacity-50`}
             >
               <span className="text-[14px] font-bold">{cap(ORDINALS[i]!)}</span>

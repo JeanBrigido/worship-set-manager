@@ -28,7 +28,7 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
 }
 
 const primary =
-  'gtr-press flex h-[60px] items-center justify-center gap-2.5 rounded-[14px] bg-gtr-cobalt px-6 text-[17px] font-bold text-white hover:bg-gtr-cobalt-hover disabled:opacity-40 disabled:active:scale-100';
+  'gtr-press flex h-[60px] items-center justify-center gap-2.5 rounded-[14px] bg-gtr-ink px-6 text-[17px] font-bold text-white hover:bg-gtr-text disabled:opacity-40 disabled:active:scale-100';
 const secondary =
   'gtr-press flex h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-gtr-rule2 px-4 text-[15px] font-bold text-gtr-ink hover:border-gtr-ink disabled:opacity-40';
 

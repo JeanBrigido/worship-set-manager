@@ -90,7 +90,7 @@ export function KeyDrill({ onAnswer }: { onAnswer: (correct: boolean, level: num
               disabled={!started || (busy && !answered) || answered}
               onClick={() => pick(i)}
               className={`gtr-press h-[76px] rounded-[14px] border-[1.5px] text-[30px] font-black ${
-                isAnswer ? 'border-gtr-cobalt bg-gtr-cobalt text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
+                isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
               } disabled:opacity-100 ${!started ? 'opacity-40' : ''}`}
             >
               {keyName(o, 'unicode')}

@@ -15,7 +15,7 @@ export function WeekRow({ days }: { days: WeekDay[] }) {
               d.state === 'done'
                 ? 'border-gtr-ink bg-gtr-ink text-white'
                 : d.state === 'today'
-                  ? 'gtr-today border-gtr-cobalt'
+                  ? 'gtr-today border-gtr-ink'
                   : d.state === 'missed'
                     ? 'border-gtr-rule2'
                     : 'border-gtr-rule'
@@ -27,7 +27,7 @@ export function WeekRow({ days }: { days: WeekDay[] }) {
               </svg>
             ) : null}
           </span>
-          <span aria-hidden="true" className={`text-xs ${d.state === 'today' ? 'font-extrabold text-gtr-cobalt' : 'font-semibold text-gtr-muted'}`}>
+          <span aria-hidden="true" className={`text-xs ${d.state === 'today' ? 'font-extrabold text-gtr-ink' : 'font-semibold text-gtr-muted'}`}>
             {d.short}
           </span>
         </li>

@@ -108,7 +108,7 @@ export function LessonView() {
 
       {!content.parts.length ? <p className="mt-8 text-base text-gtr-text">Nothing for this key yet. Try another key.</p> : null}
 
-      <Link href={loopHref} className="gtr-press mt-10 flex h-14 items-center justify-center rounded-[14px] bg-gtr-cobalt text-base font-bold text-white">
+      <Link href={loopHref} className="gtr-press mt-10 flex h-14 items-center justify-center rounded-[14px] bg-gtr-ink text-base font-bold text-white">
         Practice it over the looper
       </Link>
       <div className="mt-8">

@@ -149,12 +149,12 @@ export function SongView({ id }: { id: string }) {
 
       <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-gtr-rule pt-5 text-[15px] font-semibold">
         {changedKey ? (
-          <button type="button" disabled={busy} onClick={keepKey} className="text-gtr-cobalt hover:text-gtr-cobalt-hover">
+          <button type="button" disabled={busy} onClick={keepKey} className="text-gtr-ink hover:text-gtr-ink">
             {song.builtIn ? 'Save a copy' : 'Keep'} in {keyName(viewKey, 'unicode')}
             {activeCapo ? `, capo ${activeCapo}` : ''}
           </button>
         ) : null}
-        <Link href={`/song/edit?id=${song.id}`} className="text-gtr-cobalt hover:text-gtr-cobalt-hover">
+        <Link href={`/song/edit?id=${song.id}`} className="text-gtr-ink hover:text-gtr-ink">
           {song.builtIn ? 'Edit a copy' : 'Edit'}
         </Link>
         {!song.builtIn ? (

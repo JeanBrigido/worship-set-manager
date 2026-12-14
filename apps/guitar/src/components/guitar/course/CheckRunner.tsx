@@ -143,7 +143,7 @@ function SelfCheck({ items, onPass }: { items: string[]; onPass: () => void }) {
             setPassed(true);
             onPass();
           }}
-          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-[14px] bg-gtr-cobalt text-[17px] font-bold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
+          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
         >
           {all ? 'I’ve done all of these' : `Tick all ${items.length} to pass`}
         </button>

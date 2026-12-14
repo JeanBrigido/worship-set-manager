@@ -145,7 +145,7 @@ export function FixView() {
           <FixDrill spot={spot} onAnswer={onAnswer} onTempo={(t) => save({ change: t.change, bpm: t.bpm, clean: t.clean })} />
         </div>
         <div className="mt-8">
-          {left === 0 ? <p className="mb-2 text-center text-sm font-semibold text-gtr-cobalt">Three minutes. Finish when you’re ready.</p> : null}
+          {left === 0 ? <p className="mb-2 text-center text-sm font-semibold text-gtr-ink">Three minutes. Finish when you’re ready.</p> : null}
           <PrimaryButton className="w-full" onClick={finish}>
             Done
           </PrimaryButton>

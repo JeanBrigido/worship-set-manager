@@ -39,7 +39,7 @@ export function FretStringMap({ string, stats, marks = [] }: { string: number; s
               <span
                 key={f}
                 className={`flex h-10 items-center justify-center rounded-md border-2 text-xs font-extrabold transition-[background-color,color,border-color,transform] duration-300 motion-reduce:transition-none ${
-                  on ? 'border-gtr-cobalt bg-gtr-cobalt text-white' : STYLE[states[f]!]
+                  on ? 'border-gtr-ink bg-gtr-ink text-white' : STYLE[states[f]!]
                 }`}
                 style={{ transform: on ? 'translateY(-3px)' : 'none' }}
               >

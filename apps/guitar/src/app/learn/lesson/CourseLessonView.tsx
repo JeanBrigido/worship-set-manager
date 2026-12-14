@@ -77,7 +77,7 @@ export function CourseLessonView() {
         {justDone || done ? (
           <div className="gtr-fill rounded-2xl border-[1.5px] border-gtr-ink p-4" role="status">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-gtr-cobalt text-white">
+              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-gtr-ink text-white">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M5 12.5l4.5 4.5L19 7.5" />
                 </svg>
@@ -99,11 +99,11 @@ export function CourseLessonView() {
               </p>
             ) : null}
             {next ? (
-              <Link href={`/learn/lesson?id=${next.id}`} className="mt-3 flex h-11 items-center text-[15px] font-bold text-gtr-cobalt">
+              <Link href={`/learn/lesson?id=${next.id}`} className="mt-3 flex h-11 items-center text-[15px] font-bold text-gtr-ink">
                 Next lesson: {next.title}
               </Link>
             ) : (
-              <Link href="/" className="mt-3 flex h-11 items-center text-[15px] font-bold text-gtr-cobalt">
+              <Link href="/" className="mt-3 flex h-11 items-center text-[15px] font-bold text-gtr-ink">
                 Back to Today
               </Link>
             )}

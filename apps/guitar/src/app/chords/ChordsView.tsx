@@ -142,7 +142,7 @@ export function ChordsView() {
           <button
             type="button"
             onClick={() => void strum(shapeMidi(shape))}
-            className="gtr-press mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gtr-cobalt text-base font-bold text-white"
+            className="gtr-press mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gtr-ink text-base font-bold text-white"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M7 4.5v15l12-7.5z" />

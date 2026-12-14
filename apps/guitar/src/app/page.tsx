@@ -123,7 +123,7 @@ export default function TodayPage() {
           <span className="block text-[15px] text-gtr-muted">{placeText(lesson.id)}</span>
           <span className="mt-1.5 block text-[30px] font-extrabold leading-[1.05] tracking-[-1px]">{lesson.title}</span>
           <span className="mt-3 flex items-center gap-2.5 text-[15px] leading-snug text-gtr-text">
-            <span className="flex h-[26px] flex-none items-center rounded-md bg-[#E4E8FE] px-2.5 text-[13px] font-bold text-gtr-cobalt-hover">Check</span>
+            <span className="flex h-[26px] flex-none items-center rounded-md bg-gtr-tint px-2.5 text-[13px] font-bold text-gtr-ink">Check</span>
             {checkSummary(lesson.check)}
           </span>
         </Link>
@@ -183,7 +183,7 @@ export default function TodayPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="text-base font-bold">{w.title}</span>
-                      {w.away && !away ? <span className="rounded-[5px] bg-[#E4E8FE] px-1.5 py-0.5 text-xs font-bold text-gtr-cobalt-hover">No guitar</span> : null}
+                      {w.away && !away ? <span className="rounded-[5px] bg-gtr-tint px-1.5 py-0.5 text-xs font-bold text-gtr-ink">No guitar</span> : null}
                     </span>
                     <span className="mt-0.5 block text-sm leading-snug text-gtr-muted">{w.why}</span>
                   </span>
@@ -209,7 +209,7 @@ export default function TodayPage() {
         <Link href="/tempo" className={`${away ? 'hidden' : 'flex'} min-h-[72px] items-center gap-3.5 border-y border-gtr-rule py-2.5 text-gtr-ink no-underline hover:text-gtr-ink`}>
           <span aria-hidden="true" className="grid h-11 w-11 flex-none grid-rows-4 gap-[3px]">
             <span className="rounded-sm bg-gtr-rule2" />
-            <span className="rounded-sm bg-gtr-cobalt" />
+            <span className="rounded-sm bg-gtr-amber" />
             <span className="rounded-sm bg-gtr-ink" />
             <span className="rounded-sm bg-gtr-ink" />
           </span>

@@ -4,10 +4,10 @@
 
 @layer base {
   * {
-    border-color: #e3e5ea;
+    border-color: #dad5e3;
   }
   body {
-    background: #ffffff;
-    color: #16181d;
+    background: #eeeaf3;
+    color: #1e1b2e;
   }
 }

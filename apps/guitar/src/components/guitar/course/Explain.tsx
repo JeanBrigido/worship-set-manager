@@ -54,11 +54,11 @@ export function ExplainSheet({ id, onClose }: { id: string; onClose: () => void 
         role="dialog"
         aria-modal="true"
         aria-labelledby="gtr-explain-title"
-        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-w-2xl rounded-t-[22px] bg-gtr-paper px-6 pb-[calc(28px+env(safe-area-inset-bottom))] pt-3"
+        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-w-2xl rounded-t-[22px] bg-gtr-lining px-6 pb-[calc(28px+env(safe-area-inset-bottom))] pt-3"
       >
         <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-sm bg-gtr-rule2" />
         <div className="flex items-end gap-3.5">
-          {term.big ? <span className="text-[64px] font-black leading-[0.8] tracking-[-2px] text-gtr-cobalt">{term.big}</span> : null}
+          {term.big ? <span className="text-[64px] font-black leading-[0.8] tracking-[-2px] text-gtr-ink">{term.big}</span> : null}
           <h2 id="gtr-explain-title" className="text-2xl font-extrabold">
             {term.title}
           </h2>
@@ -79,7 +79,7 @@ export function ExplainSheet({ id, onClose }: { id: string; onClose: () => void 
             <button
               type="button"
               onClick={() => hear(term)}
-              className="gtr-press flex h-[52px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-gtr-rule2 bg-gtr-paper text-[15px] font-bold"
+              className="gtr-press flex h-[52px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-gtr-rule2 bg-gtr-lining text-[15px] font-bold"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M7 4.5v15l12-7.5z" />
@@ -107,7 +107,7 @@ export function Term({ id, children }: { id: string; children: ReactNode }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="inline p-0 font-bold text-gtr-ink underline decoration-gtr-cobalt decoration-dotted decoration-2 underline-offset-4"
+        className="inline p-0 font-bold text-gtr-ink underline decoration-gtr-amber decoration-dotted decoration-2 underline-offset-4"
       >
         {children}
       </button>
