@@ -22,6 +22,7 @@ const GUITAR_PAGES = [
   '/learn/lesson',
   '/tools',
   '/tuner',
+  '/timing',
   '/tempo',
   '/week',
   '/keys',

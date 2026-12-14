@@ -281,3 +281,13 @@
   .gtr-tilt-l, .gtr-tilt-r { transition: none; }
   .gtr-meter { transition: none; }
 }
+
+/* Timing setup: the click being played gets a ring that spreads once, on the beat. */
+@keyframes gtr-beat {
+  from { box-shadow: 0 0 0 0 rgba(30, 27, 46, 0.35); }
+  to { box-shadow: 0 0 0 12px rgba(30, 27, 46, 0); }
+}
+.gtr-beat { animation: gtr-beat 450ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-beat { animation: none; }
+}

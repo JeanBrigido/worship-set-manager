@@ -58,6 +58,8 @@ export interface MicOptions {
   windowSize?: number;
   /** Samples between windows. */
   hop?: number;
+  /** Also called with each new block of samples as it arrives, and its last sample's time. */
+  onBlock?: (block: Float32Array, endTime: number) => void;
 }
 
 export interface Mic {
@@ -76,7 +78,7 @@ function problemFor(err: unknown): MicProblem {
 
 /** Opens the microphone and calls `onWindow` with each analysis window. Call from a tap. */
 export async function openMic(onWindow: (w: MicWindow) => void, opts: MicOptions = {}): Promise<Mic> {
-  const { windowSize = 4096, hop = 1024 } = opts;
+  const { windowSize = 4096, hop = 1024, onBlock } = opts;
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') {
     throw new MicError('unsupported');
   }
@@ -109,8 +111,10 @@ export async function openMic(onWindow: (w: MicWindow) => void, opts: MicOptions
     const windows = new WindowBuffer(windowSize);
     const sampleRate = context.sampleRate;
     node.port.onmessage = (e: MessageEvent<{ samples: Float32Array; endFrame: number }>) => {
+      const endTime = e.data.endFrame / sampleRate;
+      onBlock?.(e.data.samples, endTime);
       const w = windows.push(e.data.samples);
-      if (w) onWindow({ samples: w, sampleRate, endTime: e.data.endFrame / sampleRate });
+      if (w) onWindow({ samples: w, sampleRate, endTime });
     };
 
     let stopped = false;
