@@ -88,7 +88,7 @@ export function SongView({ id }: { id: string }) {
       <PageTitle sub={sub || undefined}>{song.title}</PageTitle>
 
       <div className="mt-6 flex items-center gap-3">
-        <div className="flex h-[52px] items-center rounded-[14px] border-[1.5px] border-gtr-rule2">
+        <div className="flex h-[52px] items-center rounded-btn border-[1.5px] border-gtr-rule2">
           <button type="button" onClick={() => transpose(-1)} aria-label="Transpose down a half step" className="h-full w-12 text-[22px]">
             −
           </button>
@@ -149,12 +149,12 @@ export function SongView({ id }: { id: string }) {
 
       <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-gtr-rule pt-5 text-[15px] font-semibold">
         {changedKey ? (
-          <button type="button" disabled={busy} onClick={keepKey} className="text-gtr-cobalt hover:text-gtr-cobalt-hover">
+          <button type="button" disabled={busy} onClick={keepKey} className="text-gtr-ink hover:text-gtr-ink">
             {song.builtIn ? 'Save a copy' : 'Keep'} in {keyName(viewKey, 'unicode')}
             {activeCapo ? `, capo ${activeCapo}` : ''}
           </button>
         ) : null}
-        <Link href={`/song/edit?id=${song.id}`} className="text-gtr-cobalt hover:text-gtr-cobalt-hover">
+        <Link href={`/song/edit?id=${song.id}`} className="text-gtr-ink hover:text-gtr-ink">
           {song.builtIn ? 'Edit a copy' : 'Edit'}
         </Link>
         {!song.builtIn ? (

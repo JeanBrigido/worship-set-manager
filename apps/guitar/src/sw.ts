@@ -5,7 +5,7 @@
  * assets: precached at install, refreshed from the network when online.
  */
 import { defaultCache } from '@serwist/next/worker';
-import { ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist';
+import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -66,6 +66,11 @@ const serwist = new Serwist({
     {
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/api/'),
       handler: new NetworkOnly(),
+    },
+    // Level-up spin-ins: too big to precache, so kept once fetched.
+    {
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/celluloid/spin/'),
+      handler: new CacheFirst({ cacheName: 'guitar-celluloid', plugins: [new ExpirationPlugin({ maxEntries: 8 })] }),
     },
     {
       matcher: ({ request, url }) =>

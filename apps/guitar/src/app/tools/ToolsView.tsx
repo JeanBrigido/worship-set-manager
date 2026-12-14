@@ -45,7 +45,7 @@ export function ToolsView() {
               return (
                 <li key={t.id} className="border-b border-gtr-rule py-3">
                   <span className="block text-[17px] font-bold text-gtr-muted">{t.title}</span>
-                  <Link href={`/learn/lesson?id=${lesson.id}`} className="block text-sm font-semibold text-gtr-cobalt">
+                  <Link href={`/learn/lesson?id=${lesson.id}`} className="block text-sm font-semibold text-gtr-ink">
                     Opens with the lesson {lesson.title}
                   </Link>
                 </li>

@@ -64,7 +64,7 @@ function Shell({
           type="button"
           onClick={onToggle}
           aria-label={playing ? 'Pause demo' : 'Play demo'}
-          className={`gtr-press flex h-14 w-14 flex-none items-center justify-center rounded-full bg-gtr-cobalt text-white`}
+          className={`gtr-press flex h-14 w-14 flex-none items-center justify-center rounded-full bg-gtr-ink text-white`}
         >
           <PlayIcon playing={playing} />
         </button>
@@ -79,7 +79,7 @@ function Shell({
               aria-current={i === chapter ? 'step' : undefined}
               className="flex h-11 flex-1 items-center"
             >
-              <span className={`block h-1.5 w-full rounded-sm ${i < chapter ? 'bg-gtr-ink' : i === chapter ? 'bg-gtr-cobalt' : 'bg-gtr-rule2'}`} />
+              <span className={`block h-1.5 w-full rounded-sm ${i < chapter ? 'bg-gtr-ink' : i === chapter ? 'bg-gtr-amber' : 'bg-gtr-rule2'}`} />
             </button>
           ))}
         </div>
@@ -184,9 +184,9 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
               key={i}
               role="listitem"
               aria-current={active ? 'true' : undefined}
-              className={`border-l-2 border-gtr-ink px-2.5 py-2 transition-colors duration-150 ${active ? 'bg-[#E4E8FE]' : ''}`}
+              className={`border-l-2 border-gtr-ink px-2.5 py-2 transition-colors duration-150 ${active ? 'bg-gtr-tint' : ''}`}
             >
-              <div className={`text-[30px] font-black leading-none tracking-[-1px] ${blue ? 'text-gtr-cobalt' : 'text-gtr-ink'}`}>{b.numberText}</div>
+              <div className={`text-[30px] font-black leading-none tracking-[-1px] ${blue ? 'text-gtr-ink' : 'text-gtr-ink'}`}>{b.numberText}</div>
               <div className="mt-1 text-[14px] font-bold text-gtr-muted">{b.name}</div>
               {b.sounds ? <div className="text-xs text-gtr-faint">sounds {b.sounds}</div> : null}
             </div>
@@ -195,7 +195,7 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
       </div>
       <div aria-hidden="true" className="mt-2 flex gap-1.5 pl-0.5">
         {Array.from({ length: B }, (_, i) => i).map((i) => (
-          <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === beatInBar ? (i === 0 ? 'bg-gtr-cobalt' : 'bg-gtr-ink') : 'bg-gtr-rule2'}`} />
+          <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === beatInBar ? (i === 0 ? 'bg-gtr-amber' : 'bg-gtr-ink') : 'bg-gtr-rule2'}`} />
         ))}
         <span className="ml-1.5 text-xs text-gtr-muted">{beatInBar >= 0 ? `beat ${beatInBar + 1}` : `${demo.bpm} bpm`}</span>
       </div>
@@ -260,7 +260,7 @@ function TabDemoPlayer({ demo, title, onFinish }: { demo: TabDemo; title?: strin
       chapter={chapter}
       caption={demo.captions[chapter]!}
     >
-      <div className="overflow-x-auto rounded-xl bg-gtr-paper px-2 py-2">
+      <div className="overflow-x-auto rounded-xl bg-gtr-lining px-2 py-2">
         <Tab steps={part.steps} active={active} label={part.title} />
       </div>
     </Shell>

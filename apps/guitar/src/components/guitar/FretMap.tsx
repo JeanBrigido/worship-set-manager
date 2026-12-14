@@ -22,7 +22,7 @@ const FRET_W = 50;
 const ROW_H = 34;
 
 const TONE: Record<DotTone, string> = {
-  home: 'bg-gtr-cobalt text-white',
+  home: 'bg-gtr-ink text-white',
   chord: 'bg-gtr-ink text-white',
   scale: 'bg-white text-gtr-ink ring-[1.5px] ring-inset ring-gtr-ink',
   faint: 'bg-gtr-soft text-gtr-faint',
@@ -61,7 +61,7 @@ export function FretMap({
 
   return (
     <div className="-mx-6 flex">
-      <div className="flex-none bg-gtr-paper pl-6 pr-1 pt-[2px]" aria-hidden="true">
+      <div className="flex-none bg-gtr-lining pl-6 pr-1 pt-[2px]" aria-hidden="true">
         {[5, 4, 3, 2, 1, 0].map((s) => (
           <div key={s} className="flex items-center text-xs font-bold text-gtr-muted" style={{ height: ROW_H }}>
             {STRING_LETTERS[s]}
@@ -72,7 +72,7 @@ export function FretMap({
         <div className="relative" style={{ width, height: ROW_H * 6 + 22 }}>
           {window ? (
             <span
-              className="absolute top-0 rounded-[6px] bg-[#E4E8FE] transition-all duration-300"
+              className="absolute top-0 rounded-[6px] bg-gtr-tint transition-all duration-300"
               style={{ left: window[0] * FRET_W, width: (window[1] - window[0] + 1) * FRET_W, height: ROW_H * 6 }}
             />
           ) : null}
@@ -98,7 +98,7 @@ export function FretMap({
             <span
               key={`g${i}`}
               aria-hidden="true"
-              className="absolute rounded-full ring-[3px] ring-gtr-cobalt/40"
+              className="absolute rounded-full ring-[3px] ring-gtr-ink/40"
               style={{ left: x(g.fret) - 15, top: y(g.string) - 15, width: 30, height: 30 }}
             />
           ))}

@@ -189,7 +189,7 @@ export function QuizDrill({
                 setHint(true);
                 setUsedHint(true);
               }}
-              className="flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-cobalt"
+              className="flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-ink"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
@@ -207,7 +207,7 @@ export function QuizDrill({
           <div className="mt-3">
             <Strip cells={q.strip} hit={q.stripHit} walked />
           </div>
-          <button type="button" onClick={() => next()} className="gtr-press mt-4 h-14 w-full rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
+          <button type="button" onClick={() => next()} className="gtr-press mt-4 h-14 w-full rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
             Next question
           </button>
         </div>
