@@ -1,5 +1,7 @@
 import type { PracticeEntry } from '../types';
+import { weakSpots } from './coach';
 import type { PlanSignals } from './plan';
+import type { ItemStat } from './srs';
 import { changeName, ladder, pickClimb, tempoChange, tempoResults } from './tempo';
 
 /**
@@ -8,7 +10,7 @@ import { changeName, ladder, pickClimb, tempoChange, tempoResults } from './temp
  */
 
 export interface StepResult {
-  kind: 'lesson' | 'tempo' | 'warmup' | 'fretboard' | 'looper' | 'ear';
+  kind: 'lesson' | 'tempo' | 'warmup' | 'fretboard' | 'looper' | 'ear' | 'fix' | 'keys' | 'capo';
   seconds: number;
   /** Course lesson id, for a lesson step. */
   lesson?: string;
@@ -24,6 +26,11 @@ export interface StepResult {
   clean?: boolean;
   /** Lesson step: whether its check was passed. */
   passed?: boolean;
+  /** Weak-spot step: the spot's id and area. */
+  spot?: string;
+  area?: string;
+  /** Short names of the questions missed, for the debrief: "the 5 in E". */
+  missed?: string[];
 }
 
 /** Every step-like record in the log: standalone drills and the steps inside sessions. */
@@ -35,6 +42,9 @@ export function stepsOf(entries: PracticeEntry[]): StepResult[] {
       if (Array.isArray(steps)) out.push(...steps.filter((s) => s && typeof s.kind === 'string'));
     } else if (e.kind === 'looper' || e.kind === 'fretboard' || e.kind === 'warmup' || e.kind === 'ear') {
       out.push({ ...(e.details as Partial<StepResult>), kind: e.kind, seconds: e.seconds });
+    } else if (e.kind === 'theory') {
+      const drill = e.details.drill;
+      if (drill === 'keys' || drill === 'capo') out.push({ ...(e.details as Partial<StepResult>), kind: drill, seconds: e.seconds });
     }
   }
   return out;
@@ -48,9 +58,11 @@ const ratio = (steps: StepResult[]): number | null => {
 
 export function planSignals(
   entries: PracticeEntry[],
-  opts: { now: Date; day: number; songKeys: string[] },
+  opts: { now: Date; day: number; songKeys: string[]; stats?: Record<string, ItemStat> },
 ): PlanSignals {
   const weekAgo = opts.now.getTime() - 7 * 86_400_000;
+  const tempo = tempoResults(entries);
+  const weak = weakSpots({ stats: opts.stats ?? {}, tempo, now: opts.now.getTime() });
   const all = stepsOf(entries);
   const week = stepsOf(entries.filter((e) => Date.parse(e.startedAt) >= weekAgo));
 
@@ -67,10 +79,14 @@ export function planSignals(
     earAccuracy: ratio(week.filter((s) => s.kind === 'ear')),
     looperMinutesByKey,
     climb: (() => {
-      const row = pickClimb(ladder(tempoResults(entries)));
+      // A stuck change comes first, slowed down to where it can be clean.
+      const stuck = weak.find((w) => w.area === 'tempo');
+      if (stuck) return { change: stuck.change!, bpm: stuck.bpm!, eased: true };
+      const row = pickClimb(ladder(tempo));
       return { change: row.change.id, bpm: row.next };
     })(),
     songKeys: opts.songKeys,
+    weak,
   };
 }
 
@@ -91,6 +107,7 @@ const KIND_NAMES: Record<PracticeEntry['kind'], string> = {
   ear: 'Ear',
   song: 'Song practice',
   lesson: 'Lesson',
+  theory: 'No-guitar drill',
 };
 
 /** One line for the log: "Looper: 1 5 6m 4 in A" / "Fretboard: 18 of 20 right". */
@@ -106,6 +123,10 @@ export function describeEntry(e: PracticeEntry): { title: string; detail: string
   const tc = t?.change ? tempoChange(t.change) : undefined;
   if (tc && t) return { title: 'Tempo climb', detail: `${changeName(tc)} at ${t.bpm} bpm, ${t.clean ? 'clean' : 'not clean yet'}` };
   if (e.kind === 'looper' && d.progression) return { title, detail: `${d.progression} in ${d.key ?? '?'}` };
+  if (e.kind === 'theory') {
+    const name = e.details.drill === 'capo' ? 'Capo math' : 'Numbers in keys';
+    return { title: name, detail: d.answered ? `${d.correct ?? 0} of ${d.answered} right` : null };
+  }
   const drills = (e.details as { drills?: Record<string, unknown> }).drills;
   if (e.kind === 'ear' && drills && d.answered) {
     const names: Record<string, string> = { find1: 'find the 1', chords: 'chord numbers', key: 'name the key', spontaneous: 'spontaneous' };
@@ -115,7 +136,8 @@ export function describeEntry(e: PracticeEntry): { title: string; detail: string
     return { title, detail: `${d.correct ?? 0} of ${d.answered} right${d.level ? `, ${d.level.toLowerCase()}` : ''}` };
   }
   if (e.kind === 'session' && Array.isArray(d.steps)) {
-    return { title, detail: d.steps.map((s) => s.kind.replace('warmup', 'warm-up').replace('tempo', 'tempo climb')).join(', ') };
+    const names: Record<string, string> = { warmup: 'warm-up', tempo: 'tempo climb', fix: 'weak spot', keys: 'numbers in keys', capo: 'capo math' };
+    return { title, detail: d.steps.map((s) => names[s.kind] ?? s.kind).join(', ') };
   }
   return { title, detail: null };
 }

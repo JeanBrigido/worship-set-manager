@@ -1,13 +1,16 @@
 import { COMMON_PROGRESSIONS, type CommonProgression } from '@wsm/theory';
+import type { WeakSpot } from './coach';
 
 /**
- * Plans the guided daily session: a tempo climb, fretboard, looper, ear, in
- * that order, with the time split adapted to recent results so weak spots get
- * more of it. While the course is under way, a session is the next lesson,
- * then the climb and the looper. Pure, so it can be tested and planned offline.
+ * Plans the guided daily session from recent results, so weak spots get the
+ * time. With a guitar in hand: the next course lesson (while the course is
+ * under way), a tempo climb, your weakest spot, and a no-guitar drill
+ * (numbers in keys or capo math), plus the looper and ear when there's time.
+ * Without one: the weak spots and drills that need only the phone. Pure, so it
+ * can be tested and planned offline.
  */
 
-export type StepKind = 'lesson' | 'tempo' | 'fretboard' | 'looper' | 'ear';
+export type StepKind = 'lesson' | 'tempo' | 'fretboard' | 'looper' | 'ear' | 'fix' | 'keys' | 'capo';
 
 export interface WarmupPair {
   id: string;
@@ -43,12 +46,20 @@ export interface PlanSignals {
   looperMinutesByKey: Record<string, number>;
   /** Keys of songs in the player's library, most used first. */
   songKeys: string[];
+  /** What the coach found, weakest first. */
+  weak: WeakSpot[];
 }
 
 export interface TempoParams {
   /** A tempo ladder change id, e.g. "G-C". */
   change: string;
   bpm: number;
+  /** Slowed down from the next rung because the change was stuck there. */
+  eased?: boolean;
+}
+
+export interface FixParams {
+  spot: WeakSpot;
 }
 
 export interface LooperParams {
@@ -71,7 +82,10 @@ export type PlanStep =
   | { kind: 'tempo'; minutes: number; params: TempoParams }
   | { kind: 'fretboard'; minutes: number; params: Record<string, never> }
   | { kind: 'looper'; minutes: number; params: LooperParams }
-  | { kind: 'ear'; minutes: number; params: EarParams };
+  | { kind: 'ear'; minutes: number; params: EarParams }
+  | { kind: 'fix'; minutes: number; params: FixParams }
+  | { kind: 'keys'; minutes: number; params: Record<string, never> }
+  | { kind: 'capo'; minutes: number; params: Record<string, never> };
 
 export const STEP_TITLES: Record<StepKind, string> = {
   lesson: 'lesson',
@@ -79,9 +93,21 @@ export const STEP_TITLES: Record<StepKind, string> = {
   fretboard: 'fretboard',
   looper: 'looper',
   ear: 'ear',
+  fix: 'weak spot',
+  keys: 'numbers in keys',
+  capo: 'capo math',
 };
 
+/** Steps that need no guitar in hand. */
+export const AWAY_KINDS: readonly StepKind[] = ['fix', 'keys', 'capo', 'ear', 'fretboard'];
+
+/** Whether a planned step can be done without a guitar. */
+export const stepIsAway = (step: PlanStep) => (step.kind === 'fix' ? step.params.spot.away : AWAY_KINDS.includes(step.kind));
+
 export const SESSION_LENGTHS = [10, 15, 20, 30] as const;
+
+/** Away from the guitar, sessions default shorter. */
+export const AWAY_DEFAULT_MINUTES = 10;
 
 /** Splits `total` minutes by weight, each step at least 2, summing exactly to `total`. */
 export function splitMinutes(total: number, weights: number[]): number[] {
@@ -100,52 +126,95 @@ export function splitMinutes(total: number, weights: number[]): number[] {
   return floors;
 }
 
-export function planSession(minutes: number, s: PlanSignals): PlanStep[] {
-  // tempo climb, fretboard, looper, ear
-  const w = [0.2, 0.3, 0.3, 0.2];
-  if (s.fretAccuracy !== null && s.fretAccuracy < 0.75) {
-    w[1]! += 0.1;
-    w[2]! -= 0.05;
-    w[0]! -= 0.05;
-  }
-  if (s.earAccuracy !== null && s.earAccuracy < 0.6) {
-    w[3]! += 0.1;
-    w[2]! -= 0.05;
-    w[0]! -= 0.05;
-  }
-  const [mTempo, mFret, mLoop, mEar] = splitMinutes(minutes, w) as [number, number, number, number];
-
-  // Looper: the key you've looped least, favoring keys your songs use; a different progression each day.
+function looperParams(s: PlanSignals): LooperParams {
+  // The key you've looped least, favoring keys your songs use; a different progression each day.
   const candidates = Array.from(new Set([...s.songKeys.map((k) => k.replace(/m$/, '')), ...LOOP_KEYS])).slice(0, 8);
-  const loopKey = candidates
+  const key = candidates
     .map((k, i) => ({ k, score: (s.looperMinutesByKey[k] ?? 0) + i * 0.5 }))
     .sort((a, b) => a.score - b.score)[0]!.k;
-  const progression = COMMON_PROGRESSIONS[s.day % COMMON_PROGRESSIONS.length]!;
+  return { progression: COMMON_PROGRESSIONS[s.day % COMMON_PROGRESSIONS.length]!, key, bpm: 72 };
+}
 
-  const earKey = LOOP_KEYS[(s.day * 5) % LOOP_KEYS.length]!;
+const earKey = (s: PlanSignals) => LOOP_KEYS[(s.day * 5) % LOOP_KEYS.length]!;
 
-  return [
-    { kind: 'tempo', minutes: mTempo, params: s.climb },
-    { kind: 'fretboard', minutes: mFret, params: {} },
-    { kind: 'looper', minutes: mLoop, params: { progression, key: loopKey, bpm: 72 } },
-    { kind: 'ear', minutes: mEar, params: { key: earKey } },
-  ];
+/** Numbers in keys most days, capo math every third day, and never the area the weak spot already covers. */
+function theoryKind(s: PlanSignals, fix?: WeakSpot): 'keys' | 'capo' {
+  const pick = s.day % 3 === 2 ? 'capo' : 'keys';
+  return fix?.area === pick ? (pick === 'keys' ? 'capo' : 'keys') : pick;
+}
+
+type Draft = { kind: StepKind; weight: number; params: unknown };
+
+function fixOr(spot: WeakSpot | undefined, fallback: Draft['kind'], weight: number): Draft {
+  return spot ? { kind: 'fix', weight, params: { spot } } : { kind: fallback, weight, params: {} };
+}
+
+function build(minutes: number, drafts: Draft[]): PlanStep[] {
+  const split = splitMinutes(minutes, drafts.map((d) => d.weight));
+  return drafts.map((d, i) => ({ kind: d.kind, minutes: split[i]!, params: d.params }) as PlanStep);
+}
+
+/** The weakest spot to fix in a session; tempo spots are handled by the climb itself. */
+const topFix = (s: PlanSignals, skip?: WeakSpot) => s.weak.find((w) => w.area !== 'tempo' && w !== skip);
+
+/** With a guitar, once the course is done: climb, weak spot, a no-guitar drill, looper, ear. */
+export function planSession(minutes: number, s: PlanSignals): PlanStep[] {
+  const fix = topFix(s);
+  const earWeak = s.earAccuracy !== null && s.earAccuracy < 0.6;
+  return build(minutes, [
+    { kind: 'tempo', weight: 0.2, params: s.climb },
+    fixOr(fix, 'fretboard', s.fretAccuracy !== null && s.fretAccuracy < 0.75 ? 0.25 : 0.2),
+    { kind: theoryKind(s, fix), weight: 0.15, params: {} },
+    { kind: 'looper', weight: 0.3, params: looperParams(s) },
+    { kind: 'ear', weight: earWeak ? 0.2 : 0.15, params: { key: earKey(s) } },
+  ]);
 }
 
 /**
- * While the course is under way, a session is the next lesson and its check,
- * followed by just the tempo climb and the looper, so there's less to take in.
+ * While the course is under way: the next lesson and its check, a tempo
+ * climb, the weakest spot and a no-guitar drill, plus the looper when the
+ * session is long enough.
  */
 export function planSessionWithLesson(minutes: number, s: PlanSignals, lesson: { id: string; minutes: number }): PlanStep[] {
   const rest = Math.max(6, minutes - lesson.minutes);
-  const [mTempo, mLoop] = splitMinutes(rest, [0.4, 0.6]) as [number, number];
-  const full = planSession(minutes, s);
-  const loop = full.find((x) => x.kind === 'looper')!;
-  return [
-    { kind: 'lesson', minutes: lesson.minutes, params: { id: lesson.id } },
-    { kind: 'tempo', minutes: mTempo, params: s.climb },
-    { ...loop, minutes: mLoop },
-  ] as PlanStep[];
+  const fix = topFix(s);
+  const drafts: Draft[] =
+    rest >= 13
+      ? [
+          { kind: 'tempo', weight: 0.25, params: s.climb },
+          fixOr(fix, 'fretboard', 0.25),
+          { kind: theoryKind(s, fix), weight: 0.2, params: {} },
+          { kind: 'looper', weight: 0.3, params: looperParams(s) },
+        ]
+      : [
+          { kind: 'tempo', weight: 0.35, params: s.climb },
+          fixOr(fix, 'fretboard', 0.35),
+          { kind: theoryKind(s, fix), weight: 0.3, params: {} },
+        ];
+  return [{ kind: 'lesson', minutes: lesson.minutes, params: { id: lesson.id } }, ...build(rest, drafts)];
+}
+
+/** No guitar in hand: weak spots, numbers in keys, capo math and an ear drill, all on the phone. */
+export function planAway(minutes: number, s: PlanSignals): PlanStep[] {
+  const fix = topFix(s);
+  const earFix = s.weak.find((w) => w.area === 'ear' && w !== fix);
+  const second = earFix ?? s.weak.find((w) => w.area !== 'tempo' && w !== fix && w.area !== fix?.area);
+  // A drill the fixes already cover gives way to another weak spot, or the fretboard.
+  const used = new Set([fix, second]);
+  const fixed = new Set([fix?.area, second?.area]);
+  const drill = (kind: 'keys' | 'capo', weight: number): Draft => {
+    if (!fixed.has(kind)) return { kind, weight, params: {} };
+    const other = s.weak.find((w) => w.area !== 'tempo' && !used.has(w));
+    if (!other) return { kind: 'fretboard', weight, params: {} };
+    used.add(other);
+    return { kind: 'fix', weight, params: { spot: other } };
+  };
+  return build(minutes, [
+    fixOr(fix, 'fretboard', 0.3),
+    drill('keys', 0.3),
+    drill('capo', 0.2),
+    second ? { kind: 'fix', weight: 0.2, params: { spot: second } } : { kind: 'ear', weight: 0.2, params: { key: earKey(s) } },
+  ]);
 }
 
 /** Local calendar day number, for rotating plans. */

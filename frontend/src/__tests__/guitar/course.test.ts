@@ -162,7 +162,7 @@ describe('course progress', () => {
   it('starts at lesson 1 with the basic tools open', () => {
     const s = courseState(new Set(), false);
     expect(s.next?.id).toBe('numbers');
-    expect(s.openTools.map((t) => t.id)).toEqual(['looper', 'chords', 'fretboard', 'tempo', 'progress']);
+    expect(s.openTools.map((t) => t.id)).toEqual(['looper', 'chords', 'fretboard', 'tempo', 'keys', 'capo', 'progress']);
     expect(s.lockedTools).toHaveLength(4);
   });
 
@@ -206,11 +206,15 @@ describe('course progress', () => {
 });
 
 describe('session with a lesson', () => {
-  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, climb: { change: 'G-C', bpm: 60 }, looperMinutesByKey: {}, songKeys: [] };
-  it('is the lesson, then a tempo climb and the looper', () => {
+  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, climb: { change: 'G-C', bpm: 60 }, looperMinutesByKey: {}, songKeys: [], weak: [] };
+  it('is the lesson, then a tempo climb, the fretboard and a no-guitar drill', () => {
     const plan = planSessionWithLesson(15, base, { id: 'hear-1', minutes: 8 });
-    expect(plan.map((s) => s.kind)).toEqual(['lesson', 'tempo', 'looper']);
+    expect(plan.map((s) => s.kind)).toEqual(['lesson', 'tempo', 'fretboard', 'keys']);
     expect(plan.reduce((a, s) => a + s.minutes, 0)).toBe(15);
+  });
+  it('adds the looper when there is time', () => {
+    const plan = planSessionWithLesson(30, base, { id: 'hear-1', minutes: 8 });
+    expect(plan.map((s) => s.kind)).toEqual(['lesson', 'tempo', 'fretboard', 'keys', 'looper']);
   });
   it('keeps at least six minutes of practice', () => {
     const plan = planSessionWithLesson(10, base, { id: 'hear-1', minutes: 8 });

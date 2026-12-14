@@ -85,7 +85,7 @@ describe('fretboard levels', () => {
 });
 
 describe('session plan', () => {
-  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, climb: { change: 'G-C', bpm: 60 }, looperMinutesByKey: {}, songKeys: [] };
+  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, climb: { change: 'G-C', bpm: 60 }, looperMinutesByKey: {}, songKeys: [], weak: [] };
 
   it('splits minutes exactly, at least 2 per step', () => {
     for (const total of [8, 10, 15, 20, 30]) {
@@ -96,9 +96,9 @@ describe('session plan', () => {
     expect(splitMinutes(15, [0.2, 0.3, 0.3, 0.2])).toEqual([3, 5, 4, 3]);
   });
 
-  it('runs tempo climb, fretboard, looper, ear', () => {
+  it('runs tempo climb, fretboard, a no-guitar drill, looper, ear', () => {
     const plan = planSession(15, base);
-    expect(plan.map((p) => p.kind)).toEqual(['tempo', 'fretboard', 'looper', 'ear']);
+    expect(plan.map((p) => p.kind)).toEqual(['tempo', 'fretboard', 'keys', 'looper', 'ear']);
     expect(plan.reduce((a, p) => a + p.minutes, 0)).toBe(15);
   });
 
@@ -107,7 +107,7 @@ describe('session plan', () => {
     const weakFret = planSession(20, { ...base, fretAccuracy: 0.5 });
     expect(weakFret[1]!.minutes).toBeGreaterThan(normal[1]!.minutes);
     const weakEar = planSession(20, { ...base, earAccuracy: 0.3 });
-    expect(weakEar[3]!.minutes).toBeGreaterThan(normal[3]!.minutes);
+    expect(weakEar[4]!.minutes).toBeGreaterThan(normal[4]!.minutes);
   });
 
   it('climbs the chosen change and loops the least-looped key', () => {
@@ -118,11 +118,11 @@ describe('session plan', () => {
       songKeys: ['A', 'G'],
     });
     const warm = plan[0]!;
-    const loop = plan[2]!;
+    const loop = plan[3]!;
     expect(warm.kind === 'tempo' && warm.params).toEqual({ change: 'D-A', bpm: 84 });
     expect(loop.kind === 'looper' && loop.params.key).toBe('C');
     const withSongs = planSession(15, { ...base, songKeys: ['Bb'] });
-    expect(withSongs[2]!.kind === 'looper' && withSongs[2]!.params.key).toBe('Bb');
+    expect(withSongs[3]!.kind === 'looper' && withSongs[3]!.params.key).toBe('Bb');
   });
 });
 
