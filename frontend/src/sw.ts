@@ -18,6 +18,9 @@ declare const self: ServiceWorkerGlobalScope;
 const PAGES_CACHE = 'guitar-pages';
 const GUITAR_PAGES = [
   '/guitar',
+  '/guitar/learn',
+  '/guitar/learn/lesson',
+  '/guitar/tools',
   '/guitar/songs',
   '/guitar/songs/new',
   '/guitar/song',
@@ -56,7 +59,7 @@ const serwist = new Serwist({
       handler: new NetworkFirst({
         cacheName: PAGES_CACHE,
         networkTimeoutSeconds: 4,
-        plugins: [byPath, new ExpirationPlugin({ maxEntries: 20 })],
+        plugins: [byPath, new ExpirationPlugin({ maxEntries: 32 })],
       }),
     },
     ...defaultCache,
