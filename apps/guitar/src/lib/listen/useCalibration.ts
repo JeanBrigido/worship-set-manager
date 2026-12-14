@@ -5,6 +5,7 @@ import { startAudio } from '@/lib/guitar/audio/engine';
 import { measureOffset, saveLatency, type CalibrationMethod, type CalibrationResult } from './latency';
 import { MicError, openMic, type Mic, type MicProblem } from './mic';
 import { OnsetDetector } from './onset';
+import { meterLevel } from './useTuner';
 
 /** 80 bpm: slow enough that a 450 ms Bluetooth delay can't reach the next click. */
 export const BEAT_S = 0.75;
@@ -19,8 +20,10 @@ export interface CalibrationRun {
   method: CalibrationMethod;
   /** Click being played now: negative during the count-in, null before and after. */
   beat: number | null;
-  /** Live, per measured click: heard something near it yet? */
-  heard: boolean[];
+  /** Live, per measured click: delay of the first sound heard near it, ms, or null. */
+  live: Array<number | null>;
+  /** Input loudness, 0 to 1, for the "listening" meter. */
+  level: number;
   result: CalibrationResult | null;
   start: (method: CalibrationMethod) => Promise<void>;
   cancel: () => void;
@@ -31,7 +34,8 @@ export function useCalibration(): CalibrationRun {
   const [state, setState] = useState<CalibrationState>('off');
   const [method, setMethod] = useState<CalibrationMethod>('speaker');
   const [beat, setBeat] = useState<number | null>(null);
-  const [heard, setHeard] = useState<boolean[]>([]);
+  const [live, setLive] = useState<Array<number | null>>([]);
+  const [level, setLevel] = useState(0);
   const [result, setResult] = useState<CalibrationResult | null>(null);
   const mic = useRef<Mic | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -44,6 +48,7 @@ export function useCalibration(): CalibrationRun {
     mic.current?.stop();
     mic.current = null;
     setBeat(null);
+    setLevel(0);
   }, []);
 
   const cancel = useCallback(() => {
@@ -57,22 +62,28 @@ export function useCalibration(): CalibrationRun {
       const id = run.current;
       setMethod(m);
       setResult(null);
-      setHeard(Array(CLICKS).fill(false));
+      setLive(Array<number | null>(CLICKS).fill(null));
       setState('starting');
       try {
         const { kit } = await startAudio();
         const onsets: number[] = [];
         let clicks: number[] = [];
         let detector: OnsetDetector | null = null;
+        let blocks = 0;
         const opened = await openMic(() => {}, {
           windowSize: 512,
           hop: 512,
           onBlock: (block, endTime) => {
             detector ??= new OnsetDetector({ sampleRate: opened.sampleRate });
+            // The meter only needs ~20 updates a second.
+            if (++blocks % 4 === 0) setLevel(meterLevel(block));
             for (const o of detector.push(block, endTime)) {
               onsets.push(o.time);
               const i = clicks.findIndex((c) => o.time - c > -0.15 && o.time - c < 0.45);
-              if (i >= 0) setHeard((h) => (h[i] ? h : h.map((v, j) => v || j === i)));
+              if (i >= 0) {
+                const d = (o.time - clicks[i]!) * 1000;
+                setLive((l) => (l[i] !== null ? l : l.map((v, j) => (j === i ? d : v))));
+              }
             }
           },
         });
@@ -127,5 +138,5 @@ export function useCalibration(): CalibrationRun {
     };
   }, [cancel, halt]);
 
-  return { state, method, beat, heard, result, start, cancel };
+  return { state, method, beat, live, level, result, start, cancel };
 }
