@@ -257,7 +257,24 @@
 }
 .gtr-rise-in { animation: gtr-rise-in 0.45s var(--gtr-settle) both; }
 
+/* Tuner: the pick needle follows the pitch, and seats with a small drop when in tune. */
+.gtr-needle { transform-box: view-box; transform-origin: 175px 228px; transition: transform 120ms linear, opacity 200ms ease; }
+@keyframes gtr-seat {
+  0% { transform: translateY(-12px); }
+  100% { transform: none; }
+}
+.gtr-seat { animation: gtr-seat var(--gtr-t-drop, 500ms) var(--gtr-flick) both; }
+/* A reference note ringing: the pick swings a little, like a plucked string. */
+@keyframes gtr-ring {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+.gtr-ring { display: inline-block; animation: gtr-ring 0.6s ease-in-out infinite; transform-origin: 50% 90%; }
+
 @media (prefers-reduced-motion: reduce) {
+  .gtr-needle { transition: none; }
+  .gtr-seat, .gtr-ring { animation: none; }
   .gtr-today-pick { animation: none; }
   .gtr-land, .gtr-rise-in { animation: gtr-fade 120ms linear both; }
   .gtr-flick, .gtr-drop { animation: gtr-fade 120ms linear both; }

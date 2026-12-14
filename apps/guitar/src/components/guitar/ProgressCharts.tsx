@@ -4,7 +4,7 @@ import type { WeekPoint } from '@/lib/guitar/practice/progress';
 import { COMFORT_LABELS, type Comfort, type KeyComfort } from '@/lib/guitar/practice/progress';
 
 /**
- * Dashboard charts, in the Chart style: heavy bar lines, one cobalt hue,
+ * Dashboard charts, in the Celluloid style: heavy bar lines, one ink hue,
  * values in text tokens. Each bar has a title for hover and an accessible
  * summary on the figure.
  */

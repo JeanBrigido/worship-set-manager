@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { STRING_LETTERS } from '@wsm/theory';
-import { BackLink, Page, Segmented } from '@/components/guitar/ui';
+import { BackLink, Page, PrimaryButton, PrimaryLink, Segmented, Tile } from '@/components/guitar/ui';
+import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
 import { playNote } from '@/lib/guitar/audio/engine';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
 import type { MicProblem } from '@/lib/listen/mic';
@@ -14,12 +14,64 @@ import { useTuner } from '@/lib/listen/useTuner';
 const STRINGS = tuningStrings();
 const NONE_TUNED = [false, false, false, false, false, false];
 
-/** Standard tuning as a chart line: six measures, double bar line at the end. */
-function StringLine({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`grid grid-cols-6 border-l-2 border-r-[5px] border-double border-l-gtr-ink border-r-gtr-ink ${className}`}>{children}</div>;
+const MINT = '#33BFA0';
+const AMBER = '#E0942F';
+
+/** A string as a pick with its letter: mint once tuned, ringed while it's the one in play. */
+function StringPick({ letter, tuned, size = 34 }: { letter: string; tuned?: boolean; size?: number }) {
+  return (
+    <svg width={size} height={Math.round(size * 1.1)} viewBox={PICK_VIEWBOX} aria-hidden="true" className="overflow-visible">
+      <path d={PICK_PATH} fill={tuned ? MINT : '#FFFFFF'} stroke={tuned ? '#1E1B2E' : '#B7B1C6'} strokeWidth={7} strokeLinejoin="round" />
+      <text x="50" y="62" textAnchor="middle" fontFamily="'Gabarito Variable', sans-serif" fontWeight={800} fontSize={46} fill="#1E1B2E">
+        {letter}
+      </text>
+    </svg>
+  );
 }
 
-const cell = (i: number) => `border-y border-gtr-rule2 ${i < 5 ? 'border-r border-r-gtr-rule2' : ''}`;
+/** Ticks every 5 cents from -50 to +50, longer at 25 and 50. */
+const TICKS = Array.from({ length: 21 }, (_, i) => (i - 10) * 5)
+  .filter((k) => k !== 0)
+  .map((k) => {
+    const big = k % 25 === 0;
+    const a = (k * Math.PI) / 180;
+    const r1 = 160;
+    const r2 = big ? 186 : 178;
+    return { k, big, x1: 175 + r1 * Math.sin(a), y1: 228 - r1 * Math.cos(a), x2: 175 + r2 * Math.sin(a), y2: 228 - r2 * Math.cos(a) };
+  });
+
+/**
+ * The gauge: a pick on a pivot leans one degree per cent, flat to the left and
+ * sharp to the right, and drops upright into the slot, mint, when in tune.
+ */
+function PickGauge({ cents, inTune, quiet }: { cents: number | null; inTune: boolean; quiet: boolean }) {
+  const angle = cents === null || quiet || inTune ? 0 : Math.max(-50, Math.min(50, cents));
+  return (
+    <svg width="100%" viewBox="0 0 350 236" aria-hidden="true" className="mx-auto mt-2 block max-w-[350px] overflow-visible">
+      <path d="M44.8 118.7 A170 170 0 0 1 305.2 118.7" fill="none" stroke="#DAD5E3" strokeWidth={22} strokeLinecap="round" />
+      {TICKS.map((t) => (
+        <line key={t.k} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.big ? '#615D77' : '#B7B1C6'} strokeWidth={t.big ? 3 : 2} strokeLinecap="round" />
+      ))}
+      <rect x="165" y="40" width="20" height="34" rx="6" fill={inTune ? MINT : '#FFFFFF'} stroke="#1E1B2E" strokeWidth={3} className="transition-colors duration-300" />
+      <text x="26" y="150" fontSize="13" fill="#615D77">
+        Flat
+      </text>
+      <text x="324" y="150" textAnchor="end" fontSize="13" fill="#615D77">
+        Sharp
+      </text>
+      <g className="gtr-needle" style={{ transform: `rotate(${angle}deg)`, opacity: quiet || cents === null ? 0.35 : 1 }}>
+        <g key={inTune ? 'seated' : 'free'} className={inTune ? 'gtr-seat' : ''}>
+          <g transform="translate(112.5 95.5) scale(1.25)">
+            <path d={PICK_PATH} transform="translate(0 2)" fill="#1E1B2E" fillOpacity={0.13} />
+            <path d={PICK_PATH} fill={inTune ? MINT : quiet ? '#F4F1F8' : AMBER} stroke="#1E1B2E" strokeWidth={4} strokeLinejoin="round" className="transition-[fill] duration-200" />
+            <path d="M24 24 C34 16 46 14 58 15" fill="none" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={5} strokeLinecap="round" />
+          </g>
+        </g>
+      </g>
+      <circle cx="175" cy="228" r="8" fill="#1E1B2E" />
+    </svg>
+  );
+}
 
 /** The tuner: listens through the mic and walks you through the six strings. */
 export function TunerView() {
@@ -85,81 +137,67 @@ export function TunerView() {
           ? `Hearing the ${STRINGS[heardIndex]!.label} string`
           : `Hearing ${reading.note?.name ?? 'a note'}`;
   const cents = reading.cents;
-  const needle = cents === null ? 50 : 50 + Math.max(-50, Math.min(50, cents));
   const locked = words.done && !quiet;
   const inZone = reading.inTune && !quiet;
   // Screen readers get the gist, not 40 updates a second.
   const gist = quiet ? 'Play a string' : locked ? 'In tune' : cents === null ? '' : cents < 0 ? 'Flat' : 'Sharp';
 
   return (
-    <Page className="min-h-[100dvh] pb-6">
+    <Page className="flex min-h-[100dvh] flex-col pb-6">
       <div className="flex items-center justify-between">
         <BackLink href="/tools" label="Back to tools" />
-        <span className="flex items-center gap-2 text-sm font-semibold text-gtr-text">
-          <span aria-hidden="true" className="flex h-4 items-end gap-[2px]">
-            {[0.35, 0.6, 0.85, 1, 0.7].map((k, i) => {
-              const h = Math.max(3, Math.round(16 * Math.min(1, level * k * 1.3)));
-              return <span key={i} className={`w-[3px] rounded-[1px] transition-[height] duration-75 ${h > 4 ? 'bg-gtr-cobalt' : 'bg-gtr-rule2'}`} style={{ height: h }} />;
+        <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-text">
+          <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
+            {[0.5, 1, 0.75].map((k, i) => {
+              const h = Math.max(3, Math.round(14 * Math.min(1, level * k * 1.4)));
+              return <span key={i} className={`w-[3px] rounded-[2px] transition-[height] duration-75 ${h > 4 ? 'bg-gtr-mint' : 'bg-gtr-rule2'}`} style={{ height: h }} />;
             })}
           </span>
           Listening
         </span>
       </div>
 
-      <p className="mt-6 text-center text-base font-bold text-gtr-text">{heading}</p>
-      <div className="mt-1 flex items-start justify-center leading-none" aria-hidden="true">
-        <span className={`text-[148px] font-black tracking-[-7px] ${quiet ? 'text-gtr-faint' : 'text-gtr-ink'}`}>{big?.name ?? '–'}</span>
-        {big ? <span className="ml-1.5 mt-[18px] text-[22px] font-extrabold text-gtr-muted">{big.octave}</span> : null}
-      </div>
-
-      <div className="mt-5" aria-hidden="true">
-        <div className="relative h-[84px] border-x-2 border-y border-x-gtr-ink border-y-gtr-rule2">
-          {[10, 20, 30, 40, 60, 70, 80, 90].map((p) => (
-            <span key={p} className="absolute bottom-0 w-px bg-gtr-rule2" style={{ left: `${p}%`, height: p % 20 === 10 ? 14 : 24 }} />
-          ))}
-          <span
-            className={`absolute -inset-y-px left-[45%] w-[10%] border-x-4 border-double border-gtr-ink transition-colors duration-300 ${locked ? 'bg-gtr-ink' : inZone ? 'bg-gtr-soft' : 'bg-gtr-paper'}`}
-          />
-          <span
-            className={`absolute -inset-y-2.5 -ml-0.5 w-1 rounded-sm transition-[left,background-color,opacity] duration-100 ease-linear ${inZone ? 'bg-gtr-ink' : 'bg-gtr-cobalt'} ${cents === null || quiet ? 'opacity-0' : 'opacity-100'}`}
-            style={{ left: `${needle}%` }}
-          />
+      <p className="mt-3 text-base font-semibold text-gtr-text">{heading}</p>
+      <div className="mt-1 flex items-end justify-between" aria-hidden="true">
+        <div className="flex items-start">
+          <span className={`font-display text-[104px] font-black leading-[0.8] ${quiet ? 'text-gtr-faint' : 'text-gtr-ink'}`}>{big?.name ?? '–'}</span>
+          {big ? <span className="ml-1 font-display text-[30px] font-extrabold leading-none text-gtr-muted">{big.octave}</span> : null}
         </div>
-        <div className="mt-2 flex justify-between text-[13px] font-bold text-gtr-muted">
-          <span>Flat</span>
-          <span>In tune</span>
-          <span>Sharp</span>
+        <div className="text-right tabular-nums">
+          <div className="font-display text-[22px] font-bold">{reading.hz && !quiet ? `${reading.hz.toFixed(1)} Hz` : ' '}</div>
+          <div className="text-[15px] text-gtr-muted">
+            {cents === null || quiet ? ' ' : inZone ? 'within 5 cents' : `${cents > 0 ? '+' : '−'}${Math.abs(Math.round(cents))} cents`}
+          </div>
         </div>
       </div>
 
-      <div className="mt-4 min-h-[64px] text-center">
+      <PickGauge cents={cents} inTune={inZone} quiet={quiet} />
+
+      <div className="mt-1 min-h-[64px] text-center">
         <span role="status" className="sr-only">
           {gist}
         </span>
         {locked ? (
-          <div key="locked" className="gtr-pop inline-flex items-center gap-2 text-2xl font-extrabold tracking-[-0.5px]">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
+          <div key="locked" className="gtr-pop font-display text-[30px] font-extrabold">
             In tune
           </div>
         ) : (
           <div>
-            <div className="text-2xl font-extrabold tracking-[-0.5px]">{words.main}</div>
+            <div className="font-display text-[26px] font-extrabold leading-tight">{words.main}</div>
             <div className="mt-1 text-[15px] text-gtr-text">{words.advice}</div>
           </div>
         )}
       </div>
 
-      <div className="mt-auto pt-6">
+      <div className="mt-auto pt-5">
         <div className="flex items-baseline justify-between">
-          <span className="text-[15px] font-bold">{target === null ? 'Any string' : `Staying on the ${STRINGS[target]!.label}`}</span>
-          <span className="text-sm text-gtr-muted">{count} of 6 in tune</span>
+          <span className="text-[15px] font-semibold">{target === null ? 'Any string' : `Staying on the ${STRINGS[target]!.label}`}</span>
+          <span className="text-[13px] text-gtr-muted">{count} of 6 in tune</span>
         </div>
         <p className="mt-0.5 text-sm leading-snug text-gtr-muted [text-wrap:balance]">
           {target === null ? 'Play any string; the tuner finds it. Tap one to stay on it.' : 'Tap it again to go back to any string.'}
         </p>
-        <StringLine className="mt-2.5">
+        <div className="mt-2 grid grid-cols-6 gap-1.5">
           {STRINGS.map((s, i) => {
             const isTarget = target === i;
             const isNow = shown === i && !quiet;
@@ -170,29 +208,27 @@ export function TunerView() {
                 aria-pressed={isTarget}
                 aria-label={`${s.label}${tuned[i] ? ', in tune' : ''}`}
                 onClick={() => setTarget(isTarget ? null : i)}
-                className={`gtr-press relative h-16 overflow-hidden bg-gtr-paper ${cell(i)} ${tuned[i] ? 'text-white' : 'text-gtr-ink'}`}
-                style={{ boxShadow: isTarget ? 'inset 0 0 0 3px #2C46F0' : isNow && !tuned[i] ? 'inset 0 -3px 0 #2C46F0' : undefined }}
+                className={`gtr-press flex h-16 flex-col items-center justify-center rounded-btn transition-colors ${
+                  isTarget ? 'bg-gtr-card shadow-[inset_0_0_0_2px_#1E1B2E]' : isNow ? 'bg-gtr-card' : ''
+                }`}
               >
-                {tuned[i] ? <span className="gtr-wipe absolute inset-0 bg-gtr-ink" /> : null}
-                <span className="relative flex flex-col items-center leading-none">
-                  <span className="text-2xl font-black tracking-[-1px]">{STRING_LETTERS[i]}</span>
-                  <span className="mt-[3px] h-3 text-[11px] font-bold opacity-85">{tuned[i] ? 'tuned' : isNow ? 'now' : ' '}</span>
+                <span key={tuned[i] ? 'tuned' : 'open'} className={tuned[i] ? 'gtr-flick' : ''}>
+                  <StringPick letter={STRING_LETTERS[i]!} tuned={tuned[i]} />
                 </span>
               </button>
             );
           })}
-        </StringLine>
+        </div>
         {count === 6 ? (
-          <button
-            type="button"
+          <PrimaryButton
             onClick={() => {
               stop();
               setFinished(true);
             }}
-            className="gtr-press gtr-pop mt-3.5 h-14 w-full rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white"
+            className="gtr-pop mt-3.5 w-full"
           >
             All six in tune
-          </button>
+          </PrimaryButton>
         ) : null}
       </div>
     </Page>
@@ -201,44 +237,41 @@ export function TunerView() {
 
 function IntroView({ starting, onStart, onByEar }: { starting: boolean; onStart: () => void; onByEar: () => void }) {
   return (
-    <Page className="min-h-[100dvh] pb-6">
+    <Page className="flex min-h-[100dvh] flex-col pb-6">
       <BackLink href="/tools" label="Back to tools" />
-      <h1 className="mt-2 text-[34px] font-extrabold leading-none tracking-[-1px]">Tuner</h1>
+      <h1 className="mt-2 font-display text-[34px] font-extrabold leading-none">Tuner</h1>
       <p className="mt-2.5 text-[17px] leading-normal text-gtr-text">
         Play one string at a time and let it ring. The tuner hears which string it is and shows how far off it is.
       </p>
 
-      <StringLine className="mt-8">
+      <div className="mt-7 grid grid-cols-6 gap-1.5" aria-hidden="true">
         {STRINGS.map((s, i) => (
-          <span key={s.index} aria-hidden="true" className={`flex h-[72px] flex-col items-center justify-center leading-none ${cell(i)}`}>
-            <span className="text-[28px] font-black tracking-[-1px]">{STRING_LETTERS[i]}</span>
-            <span className="mt-1 h-3 text-xs font-bold text-gtr-muted">{i === 0 ? 'low' : i === 5 ? 'high' : ' '}</span>
+          <span key={s.index} className="flex flex-col items-center gap-1">
+            <StringPick letter={STRING_LETTERS[i]!} size={40} />
+            <span className="h-3 text-xs font-semibold text-gtr-muted">{i === 0 ? 'low' : i === 5 ? 'high' : ' '}</span>
           </span>
         ))}
-      </StringLine>
-      <p className="mt-2 text-sm text-gtr-muted">Standard tuning, low string to high</p>
+      </div>
+      <p className="mt-1 text-sm text-gtr-muted">Standard tuning, low string to high</p>
 
-      <ul className="mt-8 border-t border-gtr-rule">
-        {[
-          'Listens through your phone’s mic. Nothing is recorded or sent anywhere.',
-          'Hold the phone a foot from the sound hole, or near the amp.',
-          'Works with no connection.',
-        ].map((t) => (
-          <li key={t} className="border-b border-gtr-rule py-3.5 text-[15px] leading-snug">
-            {t}
-          </li>
-        ))}
-      </ul>
+      <Tile as="section" className="mt-7 py-1">
+        <ul>
+          {[
+            'Listens through your phone’s mic. Nothing is recorded or sent anywhere.',
+            'Hold the phone a foot from the sound hole, or near the amp.',
+            'Works with no connection.',
+          ].map((t) => (
+            <li key={t} className="border-b border-gtr-rule py-3 text-[15px] leading-snug last:border-b-0">
+              {t}
+            </li>
+          ))}
+        </ul>
+      </Tile>
 
       <div className="mt-auto flex flex-col pt-8">
-        <button
-          type="button"
-          onClick={onStart}
-          disabled={starting}
-          className="gtr-press h-[60px] rounded-[14px] bg-gtr-cobalt text-lg font-bold text-white hover:bg-gtr-cobalt-hover disabled:opacity-70"
-        >
+        <PrimaryButton onClick={onStart} disabled={starting} className="disabled:opacity-70">
           {starting ? 'Turning on the mic…' : 'Turn on the mic'}
-        </button>
+        </PrimaryButton>
         <button type="button" onClick={onByEar} className="mt-1.5 min-h-11 self-center text-[15px] font-semibold text-gtr-text">
           Can’t use the mic? Tune by ear
         </button>
@@ -249,39 +282,30 @@ function IntroView({ starting, onStart, onByEar }: { starting: boolean; onStart:
 
 function DoneView({ onAgain }: { onAgain: () => void }) {
   return (
-    <Page className="min-h-[100dvh] pb-6">
+    <Page className="flex min-h-[100dvh] flex-col pb-6">
       <BackLink href="/tools" label="Back to tools" />
-      <StringLine className="mt-10">
+      <div className="mt-8 grid grid-cols-6 gap-1.5" aria-hidden="true">
         {STRINGS.map((s, i) => (
-          <span key={s.index} aria-hidden="true" className={`relative h-[72px] overflow-hidden border-y border-gtr-ink ${i < 5 ? 'border-r border-r-gtr-text' : ''}`}>
-            <span className="gtr-wipe absolute inset-0 bg-gtr-ink" style={{ animationDelay: `${i * 80}ms` }} />
-            <span className="relative flex h-full flex-col items-center justify-center leading-none text-white">
-              <span className="text-[28px] font-black tracking-[-1px]">{STRING_LETTERS[i]}</span>
-              <span className="mt-1 text-[11px] font-bold opacity-85">tuned</span>
-            </span>
+          <span key={s.index} className="gtr-drop flex justify-center" style={{ animationDelay: `${i * 80}ms` }}>
+            <StringPick letter={STRING_LETTERS[i]!} tuned size={44} />
           </span>
         ))}
-      </StringLine>
+      </div>
 
-      <h1 className="mt-9 text-[34px] font-extrabold leading-[1.05] tracking-[-1px]">Your guitar is in tune.</h1>
+      <h1 className="mt-8 font-display text-[34px] font-extrabold leading-[1.05]">Your guitar is in tune.</h1>
       <p className="mt-3 text-[17px] leading-normal text-gtr-text">
         All six strings are within 5 cents. New strings stretch and stage lights warm the neck, so check again after the first song.
       </p>
 
-      <div className="mt-7 border-t border-gtr-rule pt-3.5">
-        <h2 className="text-[15px] font-bold">What’s a cent?</h2>
+      <Tile as="section" className="mt-6">
+        <h2 className="font-display text-[18px] font-extrabold">What’s a cent?</h2>
         <p className="mt-1 text-[15px] leading-normal text-gtr-text">
           A hundredth of a fret. Within 5 cents, nobody in the room can hear the difference; past 15, chords start to sound sour.
         </p>
-      </div>
+      </Tile>
 
       <div className="mt-auto flex flex-col pt-8">
-        <Link
-          href="/session"
-          className="gtr-press flex h-[60px] items-center justify-center rounded-[14px] bg-gtr-cobalt text-lg font-bold text-white hover:bg-gtr-cobalt-hover"
-        >
-          Start today’s session
-        </Link>
+        <PrimaryLink href="/session">Start today’s session</PrimaryLink>
         <button type="button" onClick={onAgain} className="mt-1.5 min-h-11 self-center text-[15px] font-semibold text-gtr-text">
           Tune again
         </button>
@@ -327,7 +351,7 @@ function BlockedView({ problem, onRetry }: { problem: MicProblem | null; onRetry
       <BackLink href="/tools" label="Back to tools" />
       {text ? (
         <>
-          <h1 className="mt-2 text-[30px] font-extrabold leading-[1.08] tracking-[-1px]">{text.title}</h1>
+          <h1 className="mt-2 font-display text-[30px] font-extrabold leading-[1.08]">{text.title}</h1>
           <p className="mt-2 text-base leading-normal text-gtr-text">{text.body}</p>
           {problem === 'denied' ? (
             <>
@@ -345,7 +369,7 @@ function BlockedView({ problem, onRetry }: { problem: MicProblem | null; onRetry
               <ol className="mt-3">
                 {steps.map((s) => (
                   <li key={s.n} className="flex gap-3 py-2 text-[15px] leading-snug">
-                    <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-gtr-ink text-[13px] font-extrabold text-white">{s.n}</span>
+                    <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-gtr-ink font-display text-[13px] font-extrabold text-white">{s.n}</span>
                     <span>{s.t}</span>
                   </li>
                 ))}
@@ -353,18 +377,18 @@ function BlockedView({ problem, onRetry }: { problem: MicProblem | null; onRetry
             </>
           ) : null}
           {problem !== 'unsupported' && problem !== 'no-mic' ? (
-            <button type="button" onClick={onRetry} className="gtr-press mt-2.5 h-[52px] w-full rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
+            <PrimaryButton onClick={onRetry} className="mt-2.5 w-full">
               Try the mic again
-            </button>
+            </PrimaryButton>
           ) : null}
         </>
       ) : (
-        <h1 className="mt-2 text-[30px] font-extrabold leading-[1.08] tracking-[-1px]">Tune by ear</h1>
+        <h1 className="mt-2 font-display text-[30px] font-extrabold leading-[1.08]">Tune by ear</h1>
       )}
 
-      <section aria-labelledby="by-ear" className={text ? 'mt-7 border-t border-gtr-rule pt-4' : 'mt-3'}>
+      <section aria-labelledby="by-ear" className={text ? 'mt-8' : 'mt-3'}>
         {text ? (
-          <h2 id="by-ear" className="text-xl font-extrabold tracking-[-0.5px]">
+          <h2 id="by-ear" className="font-display text-[22px] font-extrabold">
             Or tune by ear
           </h2>
         ) : (
@@ -375,7 +399,7 @@ function BlockedView({ problem, onRetry }: { problem: MicProblem | null; onRetry
         <p className="mt-1.5 text-[15px] leading-normal text-gtr-text">
           Tap a string to hear its note. Play yours with it and turn the peg until the wobble slows down and stops.
         </p>
-        <StringLine className="mt-3">
+        <div className="mt-3 grid grid-cols-6 gap-1.5">
           {STRINGS.map((s, i) => {
             const on = playing === i;
             return (
@@ -387,16 +411,18 @@ function BlockedView({ problem, onRetry }: { problem: MicProblem | null; onRetry
                   setPlaying(i);
                   void playNote(s.midi, 2.4);
                 }}
-                className={`gtr-press flex h-[60px] flex-col items-center justify-center leading-none ${cell(i)} ${on ? 'gtr-listening bg-gtr-cobalt text-white' : 'bg-gtr-paper text-gtr-ink'}`}
+                className={`gtr-press flex h-[72px] flex-col items-center justify-center gap-0.5 rounded-btn transition-colors ${on ? 'bg-gtr-tint' : 'bg-gtr-card'}`}
               >
-                <span className="text-[22px] font-black tracking-[-1px]">{STRING_LETTERS[i]}</span>
-                <span className="mt-[3px] h-3 text-[11px] font-bold">{on ? 'playing' : ' '}</span>
+                <span className={on ? 'gtr-ring' : ''}>
+                  <StringPick letter={STRING_LETTERS[i]!} size={32} />
+                </span>
+                <span className="h-3 text-[11px] font-semibold text-gtr-text">{on ? 'playing' : ' '}</span>
               </button>
             );
           })}
-        </StringLine>
+        </div>
         {!text ? (
-          <button type="button" onClick={onRetry} className="mt-6 min-h-11 text-[15px] font-semibold text-gtr-cobalt">
+          <button type="button" onClick={onRetry} className="mt-6 min-h-11 text-[15px] font-semibold text-gtr-ink underline decoration-gtr-amber decoration-2 underline-offset-4">
             Use the mic instead
           </button>
         ) : null}

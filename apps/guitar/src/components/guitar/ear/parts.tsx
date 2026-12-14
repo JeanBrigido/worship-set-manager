@@ -29,7 +29,7 @@ export function PlayCircle({ busy, started, onPlay, label }: { busy: boolean; st
   );
 }
 
-/** One feedback line under the answers, cobalt when right, orange when wrong. */
+/** One feedback line under the answers, ink when right, red when wrong. */
 export function Feedback({ state, children }: { state: 'idle' | 'right' | 'wrong'; children: ReactNode }) {
   const color = state === 'right' ? 'text-gtr-ink' : state === 'wrong' ? 'text-gtr-mistake' : 'text-gtr-muted';
   return (

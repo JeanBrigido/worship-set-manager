@@ -5,7 +5,7 @@ import type { StripCell } from '@/lib/guitar/practice/quiz';
 /**
  * A row of measure boxes, like a Nashville chart: the scale or the half steps
  * walked to reach an answer. Cells fill in as they're shown, the answer turns
- * cobalt, and the cells walked on the way are tinted.
+ * ink, and the cells walked on the way are tinted.
  */
 export function Strip({
   cells,

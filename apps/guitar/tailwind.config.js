@@ -32,11 +32,6 @@ module.exports = {
           pearloid: '#F6F1EA', // style check, open picks
           // Text-safe red for a wrong answer (6.4:1 on card)
           mistake: '#B3152B',
-          // Legacy aliases from "Chart". The tuner (PR #14) still uses them; remove
-          // after the tuner is restyled.
-          paper: '#EEEAF3',
-          cobalt: '#1E1B2E',
-          'cobalt-hover': '#3C3852',
         },
       },
       borderRadius: {
