@@ -1,0 +1,124 @@
+/**
+ * Chart model: sections of lines of segments. A segment is a chord (or none)
+ * followed by the lyric sung over it. Charts are stored with numbers and a key.
+ */
+
+import { shapeKeyFor } from './capo';
+import { type Chord, formatChord } from './chords';
+import { type Key } from './keys';
+import { type NumberChord, chordToNumber, formatNumber, numberToChord } from './nashville';
+import { type AccidentalStyle } from './notes';
+
+export interface Segment<C> {
+  chord: C | null;
+  lyric: string;
+}
+
+export interface Line<C> {
+  segments: Segment<C>[];
+}
+
+export interface Section<C> {
+  name: string;
+  lines: Line<C>[];
+}
+
+export interface SongMeta {
+  title?: string;
+  artist?: string;
+  /** Key as written in the source, e.g. "G" or "Em". */
+  key?: string;
+  capo?: number;
+  tempo?: number;
+  time?: string;
+  copyright?: string;
+  ccli?: string;
+}
+
+export type ChartFormat = 'chordpro' | 'chords-over-lyrics';
+
+export interface ParsedChart {
+  format: ChartFormat;
+  meta: SongMeta;
+  sections: Section<Chord>[];
+  warnings: string[];
+}
+
+/** What gets stored. `v` lets the format change later without guessing. */
+export interface NumberChart {
+  v: 1;
+  sections: Section<NumberChord>[];
+}
+
+export function mapChart<A, B>(sections: readonly Section<A>[], fn: (chord: A) => B): Section<B>[] {
+  return sections.map((section) => ({
+    name: section.name,
+    lines: section.lines.map((line) => ({
+      segments: line.segments.map((seg) => ({
+        chord: seg.chord === null ? null : fn(seg.chord),
+        lyric: seg.lyric,
+      })),
+    })),
+  }));
+}
+
+/** Every chord in order of appearance. */
+export function chartChords<C>(sections: readonly Section<C>[]): C[] {
+  const out: C[] = [];
+  for (const section of sections) {
+    for (const line of section.lines) {
+      for (const seg of line.segments) {
+        if (seg.chord !== null) out.push(seg.chord);
+      }
+    }
+  }
+  return out;
+}
+
+export function toNumberChart(sections: readonly Section<Chord>[], key: Key): NumberChart {
+  return { v: 1, sections: mapChart(sections, (c) => chordToNumber(c, key)) };
+}
+
+export function toChordChart(chart: NumberChart, key: Key): Section<Chord>[] {
+  return mapChart(chart.sections, (n) => numberToChord(n, key));
+}
+
+export interface RenderOptions {
+  as: 'chords' | 'numbers';
+  /** With a capo, chords are shown as the shapes you finger. */
+  capo?: number;
+  style?: AccidentalStyle;
+}
+
+/** Turns a stored chart into display text for a key, as chords or numbers. */
+export function renderChart(chart: NumberChart, key: Key, opts: RenderOptions): Section<string>[] {
+  const style = opts.style ?? 'unicode';
+  if (opts.as === 'numbers') {
+    return mapChart(chart.sections, (n) => formatNumber(n, style));
+  }
+  const fingerKey = opts.capo ? shapeKeyFor(key, opts.capo) : key;
+  return mapChart(chart.sections, (n) => formatChord(numberToChord(n, fingerKey), style));
+}
+
+export function isEmptyChart(chart: NumberChart): boolean {
+  return chart.sections.every((s) => s.lines.length === 0);
+}
+
+/** Writes a chart back out as ChordPro text, for editing or export. */
+export function chartToChordPro(sections: readonly Section<Chord>[], meta: SongMeta = {}): string {
+  const out: string[] = [];
+  if (meta.title) out.push(`{title: ${meta.title}}`);
+  if (meta.artist) out.push(`{artist: ${meta.artist}}`);
+  if (meta.key) out.push(`{key: ${meta.key}}`);
+  if (meta.capo) out.push(`{capo: ${meta.capo}}`);
+  if (meta.tempo) out.push(`{tempo: ${meta.tempo}}`);
+  if (meta.time) out.push(`{time: ${meta.time}}`);
+  for (const section of sections) {
+    if (out.length) out.push('');
+    out.push(`{c: ${section.name}}`);
+    for (const line of section.lines) {
+      out.push(line.segments.map((s) => (s.chord ? `[${formatChord(s.chord)}]` : '') + s.lyric).join('').trimEnd());
+    }
+  }
+  return out.join('\n') + '\n';
+}
