@@ -47,6 +47,12 @@ describe('measureOffset', () => {
     expect(r.offsetMs).toBeCloseTo(-30, 0);
   });
 
+  it('rejects a speaker delay before the click: it was not the click', () => {
+    const onsets = clicks.map((c) => c - 0.095);
+    const r = measureOffset(clicks, onsets, { method: 'speaker' });
+    expect(r).toMatchObject({ ok: false, problem: 'early' });
+  });
+
   it('measures Bluetooth-sized delays', () => {
     const onsets = clicks.map((c, i) => c + 0.28 + (i % 3) * 0.004);
     const r = measureOffset(clicks, onsets, { method: 'play-along' });

@@ -24,7 +24,13 @@ export interface CalibrationResult {
   of: number;
   /** Delay per click, ms, or null where nothing was heard. Shown on the chart. */
   perClick: Array<number | null>;
-  problem?: 'not-heard' | 'uneven';
+  /**
+   * not-heard: too few clicks matched. uneven: they didn't agree.
+   * early: on the speaker, they agreed on a sound before the click, which no
+   * phone can do, so it wasn't the click. (Playing along, a little ahead is
+   * normal: people anticipate a click, and grading should allow for it.)
+   */
+  problem?: 'not-heard' | 'uneven' | 'early';
 }
 
 export interface MeasureOptions {
@@ -99,6 +105,7 @@ export function measureOffset(clicks: number[], onsets: number[], opts: MeasureO
   const spreadMs = median(got.map((d) => Math.abs(d - offsetMs)));
   const result: CalibrationResult = { ok: true, offsetMs, spreadMs, heard: got.length, of: clicks.length, perClick };
   if (spreadMs > rule.maxSpread) return { ...result, ok: false, problem: 'uneven' };
+  if (method === 'speaker' && offsetMs < 0) return { ...result, ok: false, problem: 'early' };
   return result;
 }
 

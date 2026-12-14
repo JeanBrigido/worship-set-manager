@@ -291,3 +291,13 @@
 @media (prefers-reduced-motion: reduce) {
   .gtr-beat { animation: none; }
 }
+
+/* Fretboard Play it: the string to play on breathes, so it reads as "here". */
+@keyframes gtr-glow {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+.gtr-glow { animation: gtr-glow 1.6s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-glow { animation: none; }
+}

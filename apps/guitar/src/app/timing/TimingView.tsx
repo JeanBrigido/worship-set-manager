@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ListeningPill } from '@/components/guitar/ListeningPill';
 import { Pick } from '@/components/guitar/Pick';
 import { BackLink, Page, PrimaryButton, PrimaryLink, Tile } from '@/components/guitar/ui';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
@@ -82,20 +83,6 @@ function ClickRow({ states, now, title = 'Clicks' }: { states: ClickState[]; now
         ))}
       </div>
     </section>
-  );
-}
-
-function ListeningPill({ level }: { level: number }) {
-  return (
-    <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-text">
-      <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
-        {[0.5, 1, 0.75].map((k, i) => {
-          const h = Math.max(3, Math.round(14 * Math.min(1, level * k * 1.4)));
-          return <span key={i} className={`w-[3px] rounded-[2px] transition-[height] duration-75 ${h > 4 ? 'bg-gtr-mint' : 'bg-gtr-rule2'}`} style={{ height: h }} />;
-        })}
-      </span>
-      Listening
-    </span>
   );
 }
 
@@ -196,7 +183,7 @@ function RunView({ run }: { run: ReturnType<typeof useCalibration> }) {
           </svg>
         </button>
         <span className="font-display text-[22px] font-extrabold">Timing setup</span>
-        <ListeningPill level={run.level} />
+        <ListeningPill on level={run.level} />
       </div>
 
       <div className="mt-4 flex items-end justify-between">
@@ -323,6 +310,10 @@ function RetryView({
     tips = play
       ? ['Let the count-in settle you, then strum right on each click.', 'One short, muted strum each time: no strumming between clicks.']
       : ['Find a quieter spot, or wait for the room to settle.', 'Lay the phone face up and don’t touch it while it clicks.'];
+  } else if (result.problem === 'early') {
+    title = 'It heard something before the clicks';
+    body = 'A sound kept arriving before each click, so it wasn’t the click coming back. Nothing was saved.';
+    tips = ['Find a quieter spot, away from anything that ticks or hums.', 'Lay the phone face up and don’t touch it while it clicks.'];
   } else if (play) {
     title = 'It couldn’t hear your strums';
     body = `${heard} Nothing was saved.`;
@@ -334,7 +325,7 @@ function RetryView({
   }
   const again = play ? onPlay : onSpeaker;
   const other = play ? onSpeaker : onPlay;
-  const firstIsSwitch = !play && result.problem !== 'uneven';
+  const firstIsSwitch = !play && result.problem === 'not-heard';
 
   return (
     <Page className="flex min-h-[100dvh] flex-col pb-6">
