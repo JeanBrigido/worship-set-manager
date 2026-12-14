@@ -81,15 +81,32 @@ function buildKit(T: Tone): Kit {
   return { pad, bass, kick, snare, hat, click, pluck };
 }
 
+let micsOpen = 0;
+
+/**
+ * iOS Safari's audio mode. Plain sound uses "playback", so it plays through the
+ * ring/silent switch like a music app. iOS refuses the mic in that mode, so
+ * while a mic is open the mode is "play-and-record".
+ */
+function setSessionType(): void {
+  if (typeof navigator === 'undefined') return;
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = micsOpen > 0 ? 'play-and-record' : 'playback';
+}
+
+/** Call with true right before asking for the mic, and false once it is closed (or failed to open). */
+export function setMicOpen(open: boolean): void {
+  micsOpen = Math.max(0, micsOpen + (open ? 1 : -1));
+  setSessionType();
+}
+
 /**
  * Starts audio. Must be called from a tap or click: browsers only allow
  * sound after a user gesture. Safe to call again.
  */
 export async function startAudio(): Promise<{ T: Tone; kit: Kit }> {
   const T = await loadTone();
-  // iOS: play through the ring/silent switch, like a music app.
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = 'playback';
+  setSessionType();
   await T.start();
   kit ??= buildKit(T);
   return { T, kit };
