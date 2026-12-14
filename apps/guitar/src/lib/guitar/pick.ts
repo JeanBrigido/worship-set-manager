@@ -12,7 +12,7 @@ export const PICK_RATIO = 110 / 100;
 const TOP = 4;
 const TIP = 106;
 
-export type Celluloid = 'tortoise' | 'amber' | 'cherry' | 'mint' | 'pearloid';
+export type Celluloid = 'tortoise' | 'amber' | 'cherry' | 'mint' | 'pearloid' | 'onyx';
 
 export const CELLULOID: Record<Celluloid, string> = {
   tortoise: '#8B4A1C',
@@ -20,7 +20,52 @@ export const CELLULOID: Record<Celluloid, string> = {
   cherry: '#D7263D',
   mint: '#33BFA0',
   pearloid: '#F6F1EA',
+  onyx: '#2E2A44',
 };
+
+/** Celluloids dark enough to need cream marks and numbers on them. */
+export const DARK_PICKS: ReadonlySet<Celluloid> = new Set<Celluloid>(['tortoise', 'cherry', 'onyx']);
+
+/** Each course level earns its own pick, in this order. Blender renders one of each. */
+export const LEVEL_PICKS: readonly Celluloid[] = ['tortoise', 'cherry', 'mint', 'pearloid', 'amber', 'onyx'];
+
+const PICK_NAMES: Record<Celluloid, string> = {
+  tortoise: 'tortoiseshell',
+  cherry: 'cherry',
+  mint: 'mint',
+  pearloid: 'pearloid',
+  amber: 'amber',
+  onyx: 'onyx',
+};
+
+/** The pick a level earns (level numbers start at 1). */
+export function levelPick(level: number): Celluloid {
+  const i = Math.max(1, Math.floor(level)) - 1;
+  return LEVEL_PICKS[i % LEVEL_PICKS.length]!;
+}
+
+/** "the tortoiseshell pick" */
+export function pickName(kind: Celluloid): string {
+  return `the ${PICK_NAMES[kind]} pick`;
+}
+
+/** Still render, precached for offline. */
+export function pickStill(kind: Celluloid): string {
+  return `/celluloid/pick-${kind}.webp`;
+}
+
+/** The level-up pick at rest, as the spin-in lands. Precached. */
+export function levelStill(kind: Celluloid): string {
+  return `/celluloid/level-${kind}.webp`;
+}
+
+/** Folder of the spin-ins, left out of the precache to keep the install small. */
+export const SPIN_DIR = '/celluloid/spin/';
+
+/** Level-up spin-in. Cached the first time it loads, and warmed during a level's last lesson. */
+export function pickSpin(kind: Celluloid): string {
+  return `${SPIN_DIR}level-${kind}.webp`;
+}
 
 /**
  * Where the top of the fill sits for a pick that fills from the tip up.

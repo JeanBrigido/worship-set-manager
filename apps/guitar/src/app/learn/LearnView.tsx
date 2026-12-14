@@ -2,28 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Pick, PickMeter } from '@/components/guitar/Pick';
 import { Page } from '@/components/guitar/ui';
 import { LEVELS, TOOLS, checkSummary, levelLessons } from '@/lib/guitar/course/course';
 import { setCourseSkipped, useCourse } from '@/lib/guitar/course/progress';
+import { levelPick, pickName } from '@/lib/guitar/pick';
 
 const toolTitle = (id: string) => TOOLS.find((t) => t.opensWith === id)?.title;
-
-function Check({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  );
-}
-
-function Lock() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
 
 /** The course: six levels, the current one open, each lesson with its check. */
 export function LearnView() {
@@ -37,12 +22,12 @@ export function LearnView() {
 
   return (
     <Page className="pb-12 pt-8">
-      <h1 className="text-[40px] font-extrabold leading-none tracking-[-1.3px]">Learn</h1>
+      <h1 className="font-display text-[40px] font-extrabold leading-none tracking-[-1px]">Learn</h1>
       <p className="mt-3 text-[17px] leading-[1.45] text-gtr-text">
-        Six levels. A lesson is done when you pass its check. Pass every lesson in a level to open the next one.
+        Six levels, six picks to earn. A lesson is done when you pass its check. Pass every lesson in a level to earn its pick and open the next level.
       </p>
 
-      <div className="mt-5">
+      <div className="mt-6 flex flex-col gap-3">
         {LEVELS.map((lv) => {
           const lessons = levelLessons(lv.n);
           const doneCount = lessons.filter((l) => course.done.has(l.id)).length;
@@ -53,54 +38,45 @@ export function LearnView() {
           const sub = !course.ready
             ? ' '
             : passed
-              ? `Level ${lv.n}, passed`
+              ? `Level ${lv.n}, passed. You earned ${pickName(levelPick(lv.n))}`
               : locked
                 ? `Level ${lv.n}, opens after Level ${lv.n - 1}`
                 : `Level ${lv.n}, ${doneCount} of ${lessons.length} passed`;
           return (
-            <section key={lv.n} className="border-t border-gtr-rule">
+            <section key={lv.n} className={`rounded-tile ${locked ? 'bg-gtr-soft' : 'bg-gtr-card'}`}>
               <h2>
                 <button
                   type="button"
                   aria-expanded={expanded}
                   aria-controls={`level-${lv.n}`}
                   onClick={() => setOpen(expanded ? 0 : lv.n)}
-                  className="flex min-h-[72px] w-full items-center gap-3.5 py-3 text-left"
+                  className="flex min-h-[80px] w-full items-center gap-3.5 rounded-tile px-4 py-3 text-left"
                 >
-                  <span
-                    className={`flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[9px] text-[15px] font-extrabold ${
-                      passed ? 'bg-gtr-ink text-white' : current ? 'bg-gtr-ink text-white' : 'border-[1.5px] border-gtr-rule2 text-gtr-muted'
-                    }`}
-                  >
-                    {passed ? <Check /> : locked ? <Lock /> : lv.n}
-                  </span>
+                  {passed ? (
+                    <Pick size={44} fill={levelPick(lv.n)} mark="check" />
+                  ) : locked ? (
+                    <Pick size={44} fill="none" dashed />
+                  ) : (
+                    <PickMeter value={doneCount / lessons.length} size={44} fill={levelPick(lv.n)} label={`${doneCount} of ${lessons.length} passed`}>
+                      {lv.n}
+                    </PickMeter>
+                  )}
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-lg leading-snug ${current ? 'font-extrabold' : 'font-bold'} ${locked ? 'text-gtr-muted' : 'text-gtr-ink'}`}>
+                    <span className={`block font-display text-[19px] font-extrabold leading-snug ${locked ? 'text-gtr-muted' : 'text-gtr-ink'}`}>
                       {lv.title}
                     </span>
                     <span className={`block text-sm ${current ? 'font-semibold text-gtr-ink' : 'text-gtr-muted'}`}>{sub}</span>
                   </span>
-                  <span
-                    aria-hidden="true"
-                    className={`grid h-[18px] w-[60px] flex-none border-r-[3px] ${locked ? 'border-gtr-rule2' : 'border-gtr-ink'}`}
-                    style={{ gridTemplateColumns: `repeat(${lessons.length}, minmax(0, 1fr))` }}
-                  >
-                    {lessons.map((l, i) => (
-                      <span key={l.id} className={`flex items-end border-l-[1.5px] px-[2px] pb-[3px] ${locked ? 'border-gtr-rule2' : 'border-gtr-ink'}`}>
-                        <span
-                          className={`h-[3px] w-full rounded-sm ${
-                            course.done.has(l.id) ? 'bg-gtr-ink' : current && i === doneCount ? 'bg-gtr-amber' : ''
-                          }`}
-                        />
-                      </span>
-                    ))}
-                  </span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className={`flex-none text-gtr-muted transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}>
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
                 </button>
               </h2>
               {expanded ? (
-                <div id={`level-${lv.n}`} className="gtr-fill pb-4 pl-12">
-                  <p className="text-sm leading-snug text-gtr-muted">{lv.about}</p>
-                  <ol className="mt-2">
+                <div id={`level-${lv.n}`} className="gtr-fill px-4 pb-4">
+                  <p className="pl-[58px] text-sm leading-snug text-gtr-muted">{lv.about}</p>
+                  {/* Lessons hang on a string, a pick at each one. */}
+                  <ol className="relative mt-2 before:absolute before:bottom-6 before:left-[21px] before:top-6 before:w-0.5 before:bg-gtr-rule">
                     {lessons.map((l) => {
                       const done = course.done.has(l.id);
                       const next = course.ready && course.next?.id === l.id;
@@ -110,14 +86,17 @@ export function LearnView() {
                           <Link
                             href={`/learn/lesson?id=${l.id}`}
                             aria-current={next ? 'step' : undefined}
-                            className="flex items-start gap-3 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink"
+                            className="relative flex items-start gap-3 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink"
                           >
-                            <span
-                              aria-hidden="true"
-                              className={`mt-1 h-3 w-3 flex-none rounded-full border-2 ${
-                                done ? 'border-gtr-ink bg-gtr-ink' : next ? 'border-gtr-ink bg-gtr-amber' : 'border-gtr-rule2'
-                              }`}
-                            />
+                            <span className="flex w-11 flex-none justify-center">
+                              {done ? (
+                                <Pick size={22} fill={levelPick(lv.n)} />
+                              ) : next ? (
+                                <Pick size={22} fill="card" className="gtr-today-pick" />
+                              ) : (
+                                <Pick size={22} fill="card" stroke="#C9C2D6" />
+                              )}
+                            </span>
                             <span className="min-w-0 flex-1">
                               <span className={`block text-base leading-snug ${next ? 'font-extrabold' : 'font-semibold'} ${locked ? 'text-gtr-text' : ''}`}>
                                 {l.title}
@@ -141,7 +120,7 @@ export function LearnView() {
         })}
       </div>
 
-      <div className="mt-8 rounded-2xl bg-gtr-soft p-4">
+      <div className="mt-8 rounded-tile bg-gtr-card p-4">
         <p className="text-[15px] leading-normal text-gtr-text">
           {course.skipped
             ? 'Every tool is open in Tools, whatever lessons you’ve passed.'

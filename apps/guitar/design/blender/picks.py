@@ -1,8 +1,8 @@
 """Celluloid pick renders for the guitar app.
 
 Run headless with Blender 4.5 LTS (Cycles, CPU):
-  blender -b --factory-startup -P picks.py -- badges          # four pick badges -> out/pick_<kind>.png
-  blender -b --factory-startup -P picks.py -- pick [preview]  # level-up spin-in -> out/celluloid_pick/f_####.png
+  blender -b --factory-startup -P picks.py -- badges              # a still pick per level -> out/pick_<kind>.png
+  blender -b --factory-startup -P picks.py -- pick <kind> [preview] # level-up spin-in -> out/level_<kind>/f_####.png
 Then pack for the web with pack.py.
 """
 import bpy, math, sys, os
@@ -11,7 +11,7 @@ from common import *
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SCENE = args[0] if args else "badges"
-PREVIEW = len(args) > 1 and args[1] == "preview"
+PREVIEW = "preview" in args[1:]
 
 def pick_mesh(name, thick=0.045):
     # 351-style pick from the UI's SVG path (viewBox 0 0 100 110), tip down
@@ -40,8 +40,8 @@ def celluloid(kind):
     m, n, l, p = mat("Cel_" + kind)
     tc = n.new("ShaderNodeTexCoord")
     nz = n.new("ShaderNodeTexNoise")
-    nz.inputs["Scale"].default_value = {"tortoise": 3.2, "pearloid": 1.6, "cherry": 2.0, "mint": 1.8}[kind]
-    nz.inputs["Detail"].default_value = 6; nz.inputs["Distortion"].default_value = {"tortoise": 1.2, "pearloid": 4.0, "cherry": 2.0, "mint": 3.5}[kind]
+    nz.inputs["Scale"].default_value = {"tortoise": 3.2, "pearloid": 1.6, "cherry": 2.0, "mint": 1.8, "amber": 2.4, "onyx": 1.4}[kind]
+    nz.inputs["Detail"].default_value = 6; nz.inputs["Distortion"].default_value = {"tortoise": 1.2, "pearloid": 4.0, "cherry": 2.0, "mint": 3.5, "amber": 1.8, "onyx": 4.5}[kind]
     l.new(tc.outputs["Object"], nz.inputs[0])
     ramp = n.new("ShaderNodeValToRGB")
     cr = ramp.color_ramp
@@ -50,6 +50,8 @@ def celluloid(kind):
         "pearloid": [(0.3, "#F4EEE6"), (0.42, "#D9C2D6"), (0.52, "#FFFFFF"), (0.62, "#C3CCDD"), (0.72, "#EADBC9"), (0.82, "#F7F2EC")],
         "cherry": [(0.3, "#5E0612"), (0.5, "#B5142C"), (0.62, "#D7263D"), (0.8, "#8A0C1E")],
         "mint": [(0.3, "#E9FBF5"), (0.45, "#33BFA0"), (0.6, "#BDF0E2"), (0.8, "#1F9C82")],
+        "amber": [(0.3, "#5E3004"), (0.46, "#B8691A"), (0.58, "#E0942F"), (0.7, "#9A520C"), (0.84, "#4A2604")],
+        "onyx": [(0.3, "#0E0C16"), (0.5, "#1E1B2E"), (0.6, "#4A4466"), (0.68, "#1E1B2E"), (0.84, "#08070D")],
     }[kind]
     cr.elements[0].position, cr.elements[0].color = stops[0][0], hexrgb(stops[0][1])
     cr.elements[1].position, cr.elements[1].color = stops[-1][0], hexrgb(stops[-1][1])
@@ -82,14 +84,17 @@ def pick_still_scene(kind, res=(300, 300)):
     return s, ob
 
 
+KINDS = ("tortoise", "cherry", "mint", "pearloid", "amber", "onyx")  # one per course level, in order
+
+
 def pick_badges():
-    for kind in ("tortoise", "pearloid", "cherry", "mint"):
+    for kind in KINDS:
         s, ob = pick_still_scene(kind)
         render_still(os.path.join(OUT, f"pick_{kind}.png"))
 
 
-def pick_level():
-    s, ob = pick_still_scene("tortoise", res=(560, 560))
+def pick_level(kind="tortoise"):
+    s, ob = pick_still_scene(kind, res=(560, 560))
     s.frame_end = 60
     s.cycles.samples = 32
     ob.scale = (1.0, 1.0, 1.0)
@@ -111,7 +116,10 @@ def pick_level():
         for k in (10, 24, 50):
             s.frame_set(k); render_still(os.path.join(OUT, f"prev_pick_{k}.png"))
     else:
-        render_anim("celluloid_pick")
+        render_anim(f"level_{kind}")
 
 
-{"badges": pick_badges, "pick": pick_level}[SCENE]()
+if SCENE == "badges":
+    pick_badges()
+elif SCENE == "pick":
+    pick_level(args[1] if len(args) > 1 and args[1] in KINDS else "tortoise")

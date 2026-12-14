@@ -1,10 +1,11 @@
 'use client';
 
 import { type ReactNode, useId } from 'react';
-import { CELLULOID, type Celluloid, PICK_PATH, PICK_RATIO, PICK_VIEWBOX, fillTop, streakLabel, streakPicks } from '@/lib/guitar/pick';
+import { CELLULOID, type Celluloid, DARK_PICKS, PICK_PATH, PICK_RATIO, PICK_VIEWBOX, fillTop, pickStill, streakLabel, streakPicks } from '@/lib/guitar/pick';
 
 const INK = '#1E1B2E';
 const MUTED = '#615D77';
+const DARK = DARK_PICKS;
 
 type Judgment = 'hit' | 'early' | 'late' | 'miss';
 
@@ -19,22 +20,25 @@ export function Pick({
   dashed = false,
   tilt,
   mark,
+  stroke: strokeColor,
   className = '',
   label,
 }: {
   /** Width in px. */
   size?: number;
-  fill?: Celluloid | 'none' | 'soft';
+  fill?: Celluloid | 'none' | 'soft' | 'card';
   outline?: boolean;
   dashed?: boolean;
   tilt?: 'left' | 'right';
   mark?: 'check' | 'cross';
+  /** Outline color; ink by default, muted when dashed. */
+  stroke?: string;
   className?: string;
   /** Accessible name. Without one the pick is decorative. */
   label?: string;
 }) {
-  const color = fill === 'none' || fill === undefined ? 'none' : fill === 'soft' ? '#F4F1F8' : CELLULOID[fill];
-  const stroke = dashed ? MUTED : INK;
+  const color = fill === 'none' || fill === undefined ? 'none' : fill === 'soft' ? '#F4F1F8' : fill === 'card' ? '#FFFFFF' : CELLULOID[fill];
+  const stroke = strokeColor ?? (dashed ? MUTED : INK);
   return (
     <svg
       width={size}
@@ -54,7 +58,7 @@ export function Pick({
         strokeLinejoin="round"
       />
       {mark === 'check' ? (
-        <path d="M30 44l14 14 26-28" fill="none" stroke={INK} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M30 44l14 14 26-28" fill="none" stroke={fill && DARK.has(fill as Celluloid) ? '#FFF6E8' : INK} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
       ) : null}
       {mark === 'cross' ? <path d="M34 28l32 32M66 28L34 60" fill="none" stroke={MUTED} strokeWidth={9} strokeLinecap="round" /> : null}
     </svg>
@@ -106,8 +110,8 @@ export function PickMeter({
       {children !== undefined ? (
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 flex items-center justify-center font-display font-black leading-none text-gtr-ink"
-          style={{ top: size * 0.1, height: size * 0.46, fontSize: size * 0.42 }}
+          className="absolute inset-x-0 flex items-center justify-center font-display font-black leading-none"
+          style={{ top: size * 0.1, height: size * 0.46, fontSize: size * 0.42, color: DARK.has(fill) && value >= 0.5 ? '#FFF6E8' : INK }}
         >
           {children}
         </span>
@@ -133,8 +137,6 @@ export function PickStreak({ days, max = 10, size = 22 }: { days: readonly boole
   );
 }
 
-export type BadgeKind = 'tortoise' | 'pearloid' | 'cherry' | 'mint';
-
 /** A rendered celluloid pick you keep. Locked badges are grayed and say so. */
 export function PickBadge({
   kind,
@@ -143,7 +145,7 @@ export function PickBadge({
   locked = false,
   size = 96,
 }: {
-  kind: BadgeKind;
+  kind: Celluloid;
   name: string;
   sub?: string;
   locked?: boolean;
@@ -153,7 +155,7 @@ export function PickBadge({
     <figure className="m-0 flex flex-col items-center text-center">
       {/* eslint-disable-next-line @next/next/no-img-element -- static, precached render */}
       <img
-        src={`/celluloid/pick-${kind}.webp`}
+        src={pickStill(kind)}
         alt=""
         width={size}
         height={size}

@@ -238,7 +238,28 @@
   to { opacity: 1; }
 }
 
+/* Today's pick in the week row: a slow amber glow, the one thing on Today that moves on its own. */
+@keyframes gtr-today-pick {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(224, 148, 47, 0)); }
+  50% { filter: drop-shadow(0 0 5px rgba(224, 148, 47, 0.95)); }
+}
+.gtr-today-pick { animation: gtr-today-pick 2.4s ease-in-out infinite; }
+
+/* Level-up: the number lands on the pick as it settles, and the words rise after it. */
+@keyframes gtr-land {
+  0%, 60% { opacity: 0; transform: scale(1.4); }
+  100% { opacity: 1; transform: none; }
+}
+.gtr-land { animation: gtr-land 1.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes gtr-rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-rise-in { animation: gtr-rise-in 0.45s var(--gtr-settle) both; }
+
 @media (prefers-reduced-motion: reduce) {
+  .gtr-today-pick { animation: none; }
+  .gtr-land, .gtr-rise-in { animation: gtr-fade 120ms linear both; }
   .gtr-flick, .gtr-drop { animation: gtr-fade 120ms linear both; }
   .gtr-tilt-l, .gtr-tilt-r { transition: none; }
   .gtr-meter { transition: none; }
