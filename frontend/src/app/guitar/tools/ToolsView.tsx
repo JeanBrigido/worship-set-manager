@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { BackLink, Page, PageTitle } from '@/components/guitar/ui';
-import { courseLesson, lessonNumber } from '@/lib/guitar/course/course';
+import { courseLesson } from '@/lib/guitar/course/course';
 import { useCourse } from '@/lib/guitar/course/progress';
 
 const chevron = (
@@ -45,7 +45,7 @@ export function ToolsView() {
                 <li key={t.id} className="border-b border-gtr-rule py-3">
                   <span className="block text-[17px] font-bold text-gtr-muted">{t.title}</span>
                   <Link href={`/guitar/learn/lesson?id=${lesson.id}`} className="block text-sm font-semibold text-gtr-cobalt">
-                    Opens after lesson {lessonNumber(lesson.id)}: {lesson.title}
+                    Opens with the lesson {lesson.title}
                   </Link>
                 </li>
               );

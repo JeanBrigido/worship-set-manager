@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PracticeEntry } from '../types';
 import { savePractice, usePracticeSince } from '../practice/log';
-import { COURSE, type CourseLesson, TOOLS, type Tool } from './course';
+import { COURSE, type CourseLesson, LEVELS, TOOLS, type Tool } from './course';
 
 /**
- * Which course lessons are done. Kept on this device for speed, and also
- * saved as "lesson" practice entries so they back up and follow you to
- * another device.
+ * Which course lessons are done (their check passed). Kept on this device for
+ * speed, and also saved as "lesson" practice entries so they back up and
+ * follow you to another device.
  */
 
 const KEY = 'wsm-guitar-course-done';
@@ -49,7 +49,7 @@ export async function markLessonDone(lesson: CourseLesson, seconds: number): Pro
     kind: 'lesson',
     startedAt: new Date(Date.now() - seconds * 1000).toISOString(),
     seconds: Math.max(0, Math.round(seconds)),
-    details: { course: lesson.id, title: lesson.title },
+    details: { course: lesson.id, title: lesson.title, level: lesson.level, check: lesson.check.kind },
   });
 }
 
@@ -65,6 +65,10 @@ export interface CourseState {
   /** The first lesson not done, or null when the course is finished. */
   next: CourseLesson | null;
   nextIndex: number;
+  /** The level being worked on; one past the last when the course is finished. */
+  currentLevel: number;
+  /** A level is open once every lesson in the levels before it is done. */
+  levelOpen: (n: number) => boolean;
   toolOpen: (tool: Tool) => boolean;
   openTools: Tool[];
   lockedTools: Tool[];
@@ -74,11 +78,15 @@ export interface CourseState {
 export function courseState(done: Set<string>, skipped: boolean): Omit<CourseState, 'ready'> {
   const nextIndex = COURSE.findIndex((l) => !done.has(l.id));
   const toolOpen = (t: Tool) => skipped || !t.opensWith || done.has(t.opensWith);
+  const next = nextIndex < 0 ? null : COURSE[nextIndex]!;
+  const levelOpen = (n: number) => COURSE.every((l) => l.level >= n || done.has(l.id));
   return {
     done,
     skipped,
-    next: nextIndex < 0 ? null : COURSE[nextIndex]!,
+    next,
     nextIndex: nextIndex < 0 ? COURSE.length : nextIndex,
+    currentLevel: next ? next.level : LEVELS.length + 1,
+    levelOpen,
     toolOpen,
     openTools: TOOLS.filter(toolOpen),
     lockedTools: TOOLS.filter((t) => !toolOpen(t)),
