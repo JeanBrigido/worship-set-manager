@@ -1,0 +1,91 @@
+/// <reference lib="webworker" />
+/**
+ * Service worker for the guitar app (scope /).
+ * Song data lives in IndexedDB, so offline the app only needs its pages and
+ * assets: precached at install, refreshed from the network when online.
+ */
+import { defaultCache } from '@serwist/next/worker';
+import { ExpirationPlugin, NetworkFirst, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist';
+
+declare global {
+  interface WorkerGlobalScope extends SerwistGlobalConfig {
+    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
+  }
+}
+
+declare const self: ServiceWorkerGlobalScope;
+
+const PAGES_CACHE = 'guitar-pages';
+const GUITAR_PAGES = [
+  '/',
+  '/learn',
+  '/learn/lesson',
+  '/tools',
+  '/tempo',
+  '/week',
+  '/keys',
+  '/capo',
+  '/fix',
+  '/songs',
+  '/songs/new',
+  '/song',
+  '/song/practice',
+  '/song/edit',
+  '/session',
+  '/looper',
+  '/fretboard',
+  '/log',
+  '/ear',
+  '/spontaneous',
+  '/chords',
+  '/scales',
+  '/lessons',
+  '/lesson',
+  '/signin',
+];
+
+/** Song pages differ only by ?id=, so cache them by path alone. */
+const byPath = {
+  cacheKeyWillBeUsed: async ({ request }: { request: Request }) => {
+    const url = new URL(request.url);
+    url.search = '';
+    return url.href;
+  },
+};
+
+const serwist = new Serwist({
+  precacheEntries: self.__SW_MANIFEST,
+  skipWaiting: true,
+  clientsClaim: true,
+  navigationPreload: false,
+  runtimeCaching: [
+    {
+      matcher: ({ request, url }) =>
+        request.mode === 'navigate' && url.origin === self.location.origin && !url.pathname.startsWith('/api/'),
+      handler: new NetworkFirst({
+        cacheName: PAGES_CACHE,
+        networkTimeoutSeconds: 4,
+        plugins: [byPath, new ExpirationPlugin({ maxEntries: 32 })],
+      }),
+    },
+    ...defaultCache,
+  ],
+});
+
+// Fetch the guitar pages once at install, so every screen opens offline
+// even if it was never visited.
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(PAGES_CACHE).then((cache) =>
+      Promise.all(
+        GUITAR_PAGES.map((path) =>
+          fetch(path, { credentials: 'same-origin' })
+            .then((res) => (res.ok ? cache.put(new URL(path, self.location.origin).href, res) : undefined))
+            .catch(() => undefined),
+        ),
+      ),
+    ),
+  );
+});
+
+serwist.addEventListeners();

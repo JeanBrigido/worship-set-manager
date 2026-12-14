@@ -5,6 +5,7 @@
   "private": true,
   "workspaces": [
     "packages/*",
+    "apps/*",
     "frontend",
     "backend"
   ],
@@ -14,6 +15,7 @@
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "npm run dev --workspace=frontend",
     "dev:backend": "npm run dev --workspace=backend",
+    "dev:guitar": "npm run dev --workspace=guitar",
     "start": "concurrently \"npm run start:frontend\" \"npm run start:backend\"",
     "start:frontend": "npm run start --workspace=frontend",
     "start:backend": "npm run start --workspace=backend",

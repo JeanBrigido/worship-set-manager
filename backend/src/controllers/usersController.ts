@@ -53,7 +53,7 @@ export const login = async (req: Request, res: Response) => {
     const { email, password } = req.body;
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user || !user.password) {
+    if (!user || !user.password || !user.isActive) {
       return res.status(401).json({ error: { message: "Invalid credentials" } });
     }
 

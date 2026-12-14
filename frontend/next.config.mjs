@@ -1,33 +1,11 @@
-import withSerwistInit from '@serwist/next';
-
 /**
- * Offline support for the guitar section only. The service worker is
- * registered by the guitar layout with scope /guitar, so the rest of the
- * app keeps behaving exactly as before.
+ * The guitar practice section moved to its own app. Old /guitar links
+ * redirect there, and public/guitar-sw.js retires the old offline worker.
  */
-const withSerwist = withSerwistInit({
-  swSrc: 'src/sw.ts',
-  swDest: 'public/guitar-sw.js',
-  register: false,
-  disable: process.env.NODE_ENV === 'development',
-  // Precache what the guitar pages need: shared runtime chunks, CSS, fonts and
-  // the guitar routes. Other app routes' page chunks are left out.
-  manifestTransforms: [
-    async (entries) => ({
-      manifest: entries.filter(({ url }) => {
-        const appChunk = /\/_next\/static\/chunks\/app\/(.+)$/.exec(url);
-        if (!appChunk) return true;
-        return /^(guitar\/|layout-|_not-found)/.test(appChunk[1]);
-      }),
-      warnings: [],
-    }),
-  ],
-});
+const GUITAR_APP_URL = (process.env.GUITAR_APP_URL || 'https://guitar.sab-worship.com').replace(/\/$/, '');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // The guitar section's theory engine is a TypeScript workspace package.
-  transpilePackages: ['@wsm/theory'],
   experimental: {
     typedRoutes: false,
   },
@@ -41,6 +19,12 @@ const nextConfig = {
     // your project has TypeScript errors.
     ignoreBuildErrors: true,
   },
+  async redirects() {
+    return [
+      { source: '/guitar', destination: `${GUITAR_APP_URL}/`, permanent: false },
+      { source: '/guitar/:path*', destination: `${GUITAR_APP_URL}/:path*`, permanent: false },
+    ];
+  },
 };
 
-export default withSerwist(nextConfig);
+export default nextConfig;
