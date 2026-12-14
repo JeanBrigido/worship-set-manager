@@ -133,7 +133,7 @@ export function LogView() {
             <div key={d.key} className="flex h-full flex-col justify-end border-l-2 border-gtr-ink px-2">
               <span className="mb-1 text-xs font-semibold text-gtr-muted">{d.minutes || ''}</span>
               <span
-                className={`gtr-draw block rounded-t-[3px] ${d.today ? 'bg-gtr-cobalt' : 'bg-gtr-ink'}`}
+                className={`gtr-draw block rounded-t-[3px] ${d.today ? 'bg-gtr-amber' : 'bg-gtr-ink'}`}
                 style={{ height: `${(d.minutes / max) * 88}%`, minHeight: d.minutes ? 4 : 0 }}
               />
             </div>

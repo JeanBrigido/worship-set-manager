@@ -61,7 +61,7 @@ export function ScalesView() {
           onDown={() => go({ key: keyName(transposeKey(key, -1)) })}
           onUp={() => go({ key: keyName(transposeKey(key, 1)) })}
         />
-        <Link href={`/looper?key=${encodeURIComponent(keyName(key))}&improv=1`} className="flex h-14 items-center rounded-[14px] bg-gtr-cobalt px-4 text-[15px] font-bold text-white">
+        <Link href={`/looper?key=${encodeURIComponent(keyName(key))}&improv=1`} className="flex h-14 items-center rounded-btn bg-gtr-ink px-4 text-[15px] font-bold text-white">
           Improvise
         </Link>
       </div>
@@ -73,7 +73,7 @@ export function ScalesView() {
           type="button"
           aria-pressed={pos === null}
           onClick={() => go({ pos: null })}
-          className={`gtr-press h-11 flex-none rounded-[10px] px-3.5 text-[15px] font-bold ${pos === null ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+          className={`gtr-press h-11 flex-none rounded-[10px] px-3.5 text-[15px] font-display font-extrabold ${pos === null ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
         >
           Whole neck
         </button>
@@ -83,7 +83,7 @@ export function ScalesView() {
             type="button"
             aria-pressed={posIndex === i}
             onClick={() => go({ pos: i })}
-            className={`gtr-press h-11 flex-none rounded-[10px] px-3.5 text-[15px] font-bold ${posIndex === i ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+            className={`gtr-press h-11 flex-none rounded-[10px] px-3.5 text-[15px] font-display font-extrabold ${posIndex === i ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
           >
             {p.shape} shape
           </button>
@@ -102,14 +102,14 @@ export function ScalesView() {
 
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gtr-text" aria-label="Legend">
         <li className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-full bg-gtr-cobalt" /> The {home}: home
+          <span className="inline-block h-3 w-3 rounded-full bg-gtr-amber" /> The {home}: home
         </li>
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-full ring-[1.5px] ring-inset ring-gtr-ink" /> Other scale notes
         </li>
         {ghost.length ? (
           <li className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-full ring-[3px] ring-gtr-cobalt/40" /> {pos?.chord?.label}
+            <span className="inline-block h-3 w-3 rounded-full ring-[3px] ring-gtr-ink/40" /> {pos?.chord?.label}
           </li>
         ) : null}
       </ul>

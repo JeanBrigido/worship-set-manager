@@ -73,7 +73,7 @@ export function LooperStep({ params }: { params: LooperParams }) {
       <button
         type="button"
         onClick={loop.toggle}
-        className="gtr-press mt-5 h-16 w-full rounded-[14px] bg-gtr-ink text-base font-bold text-white"
+        className="gtr-press mt-5 h-16 w-full rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white"
       >
         {loop.playing ? 'Stop the loop' : 'Play the loop'}
       </button>

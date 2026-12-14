@@ -4,7 +4,7 @@ import type { WeekPoint } from '@/lib/guitar/practice/progress';
 import { COMFORT_LABELS, type Comfort, type KeyComfort } from '@/lib/guitar/practice/progress';
 
 /**
- * Dashboard charts, in the Chart style: heavy bar lines, one cobalt hue,
+ * Dashboard charts, in the Celluloid style: heavy bar lines, one ink hue,
  * values in text tokens. Each bar has a title for hover and an accessible
  * summary on the figure.
  */
@@ -43,7 +43,7 @@ export function WeekBars({
                 <span className="block h-[3px] rounded-sm bg-gtr-rule2" />
               ) : (
                 <span
-                  className={`gtr-draw block rounded-t-[4px] ${i === last ? 'bg-gtr-cobalt' : 'bg-gtr-ink'}`}
+                  className={`gtr-draw block rounded-t-[4px] ${i === last ? 'bg-gtr-amber' : 'bg-gtr-ink'}`}
                   style={{ height: `${Math.max(0, Math.min(1, v / max)) * 80}%`, minHeight: v > 0 ? 4 : 0 }}
                 />
               )}
@@ -60,9 +60,9 @@ export function WeekBars({
 }
 
 const SWATCH: Record<Comfort, string> = {
-  3: 'bg-gtr-cobalt text-white',
-  2: 'bg-[#AEB8FA] text-gtr-ink',
-  1: 'bg-[#E4E8FE] text-gtr-ink',
+  3: 'bg-gtr-ink text-white',
+  2: 'bg-[#F2C98F] text-gtr-ink',
+  1: 'bg-gtr-tint text-gtr-ink',
   0: 'bg-white text-gtr-muted ring-1 ring-inset ring-gtr-rule2',
 };
 

@@ -3,13 +3,15 @@
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
+import { PickMeter } from '@/components/guitar/Pick';
 import { WeekRow } from '@/components/guitar/WeekRow';
 import { Page, PrimaryLink, Segmented } from '@/components/guitar/ui';
 import { spotsFor } from '@/lib/guitar/practice/coach';
 import { AREA_NAMES } from '@/lib/guitar/practice/tips';
 import { readAway, useCoach, writeAway } from '@/lib/guitar/practice/useCoach';
 import { AWAY_DEFAULT_MINUTES } from '@/lib/guitar/practice/plan';
-import { checkSummary, placeText } from '@/lib/guitar/course/course';
+import { LEVELS, checkSummary, levelLessons } from '@/lib/guitar/course/course';
+import { levelPick, pickName } from '@/lib/guitar/pick';
 import { useCourse } from '@/lib/guitar/course/progress';
 import { usePracticeSince } from '@/lib/guitar/practice/log';
 import { ladder, pickClimb, tempoResults, weekStart } from '@/lib/guitar/practice/tempo';
@@ -92,6 +94,13 @@ export default function TodayPage() {
   const locked = course.lockedTools.length;
   const total = lesson ? lesson.minutes + Math.max(6, minutes - lesson.minutes) : minutes;
   const spots = spotsFor(coach.spots, away);
+  // The level being worked on fills its pick, one lesson at a time.
+  const levelN = Math.min(course.currentLevel, LEVELS.length);
+  const levelInfo = LEVELS[levelN - 1]!;
+  const levelList = levelLessons(levelN);
+  const levelDone = levelList.filter((l) => course.done.has(l.id)).length;
+  const courseDone = course.ready && !lesson;
+  const kind = levelPick(levelN);
   const evening = !!now && now.getHours() >= 17;
 
   return (
@@ -101,13 +110,54 @@ export default function TodayPage() {
         <span className="font-semibold text-gtr-ink">{status === 'loading' ? '' : syncLabel(sync, status === 'authenticated')}</span>
       </div>
 
-      <h1 className="mt-6 text-[44px] font-extrabold leading-none tracking-[-1.5px]">
+      <h1 className="mt-6 font-display text-[40px] font-extrabold leading-none tracking-[-1px]">
         {now ? `${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.` : ' '}
       </h1>
 
-      <Link href="/week" className="mt-6 block text-gtr-ink no-underline hover:text-gtr-ink">
+      {away ? null : course.ready ? (
+        <Link
+          href={lesson ? `/learn/lesson?id=${lesson.id}` : '/learn'}
+          className="gtr-press mt-6 block rounded-tile bg-gtr-card p-4 text-gtr-ink no-underline hover:text-gtr-ink"
+        >
+          <span className="flex items-center gap-4">
+            <PickMeter
+              value={courseDone ? 1 : levelDone / levelList.length}
+              size={68}
+              fill={kind}
+              label={courseDone ? 'Every level done' : `Level ${levelN}: ${levelDone} of ${levelList.length} lessons passed`}
+            >
+              {levelN}
+            </PickMeter>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm text-gtr-muted">{courseDone ? 'Every level done' : `Level ${levelN}: ${levelInfo.title}`}</span>
+              <span className="mt-0.5 block font-display text-[22px] font-extrabold leading-tight">
+                {courseDone ? 'Six picks earned' : `${levelDone} of ${levelList.length} lessons passed`}
+              </span>
+              <span className="mt-0.5 block text-sm text-gtr-muted">
+                {courseDone ? 'The whole course, passed.' : `Pass them all to earn ${pickName(kind)}.`}
+              </span>
+            </span>
+          </span>
+          {lesson ? (
+            <span className="mt-4 block border-t border-gtr-rule pt-3.5">
+              <span className="block text-sm text-gtr-muted">Up next</span>
+              <span className="mt-0.5 block font-display text-[26px] font-extrabold leading-[1.08]">{lesson.title}</span>
+              <span className="mt-2.5 flex items-center gap-2.5 text-[15px] leading-snug text-gtr-text">
+                <span className="flex h-[26px] flex-none items-center rounded-full bg-gtr-tint px-2.5 text-[13px] font-bold text-gtr-ink">Check</span>
+                {checkSummary(lesson.check)}
+              </span>
+            </span>
+          ) : (
+            <span className="mt-4 block border-t border-gtr-rule pt-3.5 text-[15px] leading-normal text-gtr-text">
+              Sessions now mix a tempo climb, the fretboard, the looper and ear training, weighted toward your weak spots.
+            </span>
+          )}
+        </Link>
+      ) : null}
+
+      <Link href="/week" className="gtr-press mt-3 block rounded-tile bg-gtr-card p-4 text-gtr-ink no-underline hover:text-gtr-ink">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="text-[17px] font-bold">{loaded ? `${done} of ${goal} practice days this week` : ' '}</span>
+          <span className="font-display text-[18px] font-extrabold">{loaded ? `${done} of ${goal} practice days this week` : ' '}</span>
           <span className="text-sm text-gtr-muted">{loaded ? goalLine(done, goal) : ''}</span>
         </span>
         <span className="mt-3 block">
@@ -118,25 +168,9 @@ export default function TodayPage() {
         ) : null}
       </Link>
 
-      {away ? null : lesson ? (
-        <Link href={`/learn/lesson?id=${lesson.id}`} className="mt-7 block border-t border-gtr-rule pt-5 text-gtr-ink no-underline hover:text-gtr-ink">
-          <span className="block text-[15px] text-gtr-muted">{placeText(lesson.id)}</span>
-          <span className="mt-1.5 block text-[30px] font-extrabold leading-[1.05] tracking-[-1px]">{lesson.title}</span>
-          <span className="mt-3 flex items-center gap-2.5 text-[15px] leading-snug text-gtr-text">
-            <span className="flex h-[26px] flex-none items-center rounded-md bg-[#E4E8FE] px-2.5 text-[13px] font-bold text-gtr-cobalt-hover">Check</span>
-            {checkSummary(lesson.check)}
-          </span>
-        </Link>
-      ) : course.ready ? (
-        <div className="mt-7 border-t border-gtr-rule pt-5">
-          <p className="text-[17px] font-bold">You’ve finished all six levels.</p>
-          <p className="mt-1 text-[15px] leading-normal text-gtr-text">Sessions now mix a tempo climb, the fretboard, the looper and ear training, weighted toward your weak spots.</p>
-        </div>
-      ) : null}
-
       <Segmented
         label="Is your guitar nearby?"
-        className="mt-7"
+        className="mt-6"
         value={away ? 'away' : 'guitar'}
         onChange={(v) => setAway(v === 'away')}
         options={[
@@ -168,22 +202,22 @@ export default function TodayPage() {
       )}
 
       <section aria-labelledby="work-on" className="mt-8">
-        <h2 id="work-on" className="text-[22px] font-extrabold tracking-[-0.5px]">
+        <h2 id="work-on" className="font-display text-[22px] font-extrabold">
           What to work on
         </h2>
         <p className="mt-1 text-sm leading-snug text-gtr-muted">
           {spots.length ? 'From your drills over the last two weeks. Each fix takes about 3 minutes.' : coach.ready ? 'Nothing stands out yet. As you drill, the notes, keys and changes you miss show up here, with a tip and a quick fix.' : ' '}
         </p>
         {spots.length ? (
-          <ul className="mt-2.5 border-t border-gtr-rule">
+          <ul className="mt-3 rounded-tile bg-gtr-card px-4 [&>li:last-child>a]:border-b-0">
             {spots.map((w) => (
               <li key={w.id}>
                 <Link href={`/fix?id=${encodeURIComponent(w.id)}`} className="flex min-h-[76px] items-center gap-3.5 border-b border-gtr-rule py-3 text-gtr-ink no-underline hover:text-gtr-ink">
-                  <span className="flex h-11 w-11 flex-none items-center justify-center rounded-[10px] bg-gtr-soft text-xs font-extrabold">{AREA_NAMES[w.area].tag}</span>
+                  <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-gtr-soft text-xs font-extrabold">{AREA_NAMES[w.area].tag}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="text-base font-bold">{w.title}</span>
-                      {w.away && !away ? <span className="rounded-[5px] bg-[#E4E8FE] px-1.5 py-0.5 text-xs font-bold text-gtr-cobalt-hover">No guitar</span> : null}
+                      {w.away && !away ? <span className="rounded-full bg-gtr-tint px-1.5 py-0.5 text-xs font-bold text-gtr-ink">No guitar</span> : null}
                     </span>
                     <span className="mt-0.5 block text-sm leading-snug text-gtr-muted">{w.why}</span>
                   </span>
@@ -205,11 +239,11 @@ export default function TodayPage() {
         ) : null}
       </section>
 
-      <div className="mt-7">
-        <Link href="/tempo" className={`${away ? 'hidden' : 'flex'} min-h-[72px] items-center gap-3.5 border-y border-gtr-rule py-2.5 text-gtr-ink no-underline hover:text-gtr-ink`}>
+      <div className="mt-7 rounded-tile bg-gtr-card px-4">
+        <Link href="/tempo" className={`${away ? 'hidden' : 'flex'} min-h-[72px] items-center gap-3.5 border-b border-gtr-rule py-2.5 text-gtr-ink no-underline hover:text-gtr-ink`}>
           <span aria-hidden="true" className="grid h-11 w-11 flex-none grid-rows-4 gap-[3px]">
             <span className="rounded-sm bg-gtr-rule2" />
-            <span className="rounded-sm bg-gtr-cobalt" />
+            <span className="rounded-sm bg-gtr-amber" />
             <span className="rounded-sm bg-gtr-ink" />
             <span className="rounded-sm bg-gtr-ink" />
           </span>
@@ -222,7 +256,7 @@ export default function TodayPage() {
           <Chevron />
         </Link>
 
-        <Link href="/week" className={`flex min-h-[60px] items-center gap-3.5 border-b border-gtr-rule ${away ? 'border-t' : ''} text-gtr-ink no-underline hover:text-gtr-ink`}>
+        <Link href="/week" className={`flex min-h-[60px] items-center gap-3.5 border-b border-gtr-rule text-gtr-ink no-underline hover:text-gtr-ink`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mx-[11px] flex-none text-gtr-muted">
             <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
             <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
@@ -233,7 +267,7 @@ export default function TodayPage() {
           <Chevron />
         </Link>
 
-        <Link href="/tools" className="flex min-h-[64px] items-center justify-between gap-4 border-b border-gtr-rule py-2.5 text-gtr-ink no-underline hover:text-gtr-ink">
+        <Link href="/tools" className="flex min-h-[64px] items-center justify-between gap-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink">
           <span>
             <span className="block text-base font-bold">More tools</span>
             <span className="block text-sm text-gtr-muted">

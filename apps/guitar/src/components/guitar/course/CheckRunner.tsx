@@ -3,6 +3,7 @@
 import { parseKey } from '@wsm/theory';
 import { useState } from 'react';
 import { FretDrill } from '@/components/guitar/FretDrill';
+import { Pick } from '@/components/guitar/Pick';
 import { ChordDrill } from '@/components/guitar/ear/ChordDrill';
 import { Find1Drill } from '@/components/guitar/ear/Find1Drill';
 import { type CheckSpec, type CourseLesson, checkSummary } from '@/lib/guitar/course/course';
@@ -17,7 +18,7 @@ export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: 
   const check = lesson.check;
   return (
     <section aria-labelledby="check-h">
-      <h2 id="check-h" className="text-lg font-extrabold">
+      <h2 id="check-h" className="font-display text-[20px] font-extrabold">
         The check
       </h2>
       <p className="mt-1 text-base leading-[1.55] text-gtr-text">
@@ -108,7 +109,7 @@ function SelfCheck({ items, onPass }: { items: string[]; onPass: () => void }) {
   const all = ticked.every(Boolean);
   return (
     <div>
-      <ul className="border-t border-gtr-rule">
+      <ul className="rounded-tile bg-gtr-card px-4 [&>li:last-child>button]:border-b-0">
         {items.map((item, i) => (
           <li key={item}>
             <button
@@ -118,18 +119,11 @@ function SelfCheck({ items, onPass }: { items: string[]; onPass: () => void }) {
               onClick={() => setTicked((cur) => cur.map((t, j) => (j === i ? !t : t)))}
               className="flex min-h-[60px] w-full items-center gap-3.5 border-b border-gtr-rule py-3 text-left"
             >
-              <span
-                aria-hidden="true"
-                className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg border-[1.5px] transition-colors ${
-                  ticked[i] ? 'border-gtr-ink bg-gtr-ink text-white' : 'border-gtr-rule2'
-                }`}
-              >
-                {ticked[i] ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                ) : null}
-              </span>
+              {ticked[i] ? (
+                <Pick size={28} fill="mint" mark="check" className="gtr-flick flex-none" />
+              ) : (
+                <Pick size={28} fill="card" stroke="#C9C2D6" className="flex-none" />
+              )}
               <span className="text-base leading-snug text-gtr-ink">{item}</span>
             </button>
           </li>
@@ -143,7 +137,7 @@ function SelfCheck({ items, onPass }: { items: string[]; onPass: () => void }) {
             setPassed(true);
             onPass();
           }}
-          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-[14px] bg-gtr-cobalt text-[17px] font-bold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
+          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
         >
           {all ? 'I’ve done all of these' : `Tick all ${items.length} to pass`}
         </button>
