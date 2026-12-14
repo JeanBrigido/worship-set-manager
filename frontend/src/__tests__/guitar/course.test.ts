@@ -1,22 +1,49 @@
 import { parseKey, parseNumber } from '@wsm/theory';
 import { describe, expect, it } from 'vitest';
-import { COURSE, TOOLS, courseLesson, lessonNumber, parseTerms, plainText } from '@/lib/guitar/course/course';
+import { COURSE, LEVELS, TOOLS, checkSummary, courseLesson, lessonPlace, levelLessons, parseTerms, placeText, plainText } from '@/lib/guitar/course/course';
 import { captionAt, loopTimeline, warmupDemo } from '@/lib/guitar/course/demo';
 import { GLOSSARY } from '@/lib/guitar/course/glossary';
 import { courseState, doneFromEntries } from '@/lib/guitar/course/progress';
+import { TEMPO_CHANGES } from '@/lib/guitar/practice/tempo';
 import { lessonById } from '@/lib/guitar/lessons';
 import { type PlanSignals, WARMUP_PAIRS, planSessionWithLesson } from '@/lib/guitar/practice/plan';
 import { builtInSong } from '@/lib/guitar/seeds';
 import type { PracticeEntry } from '@/lib/guitar/types';
 
-const texts = (l: (typeof COURSE)[number]) => [l.why, l.gotIt, ...l.demo.captions];
+const texts = (l: (typeof COURSE)[number]) => [l.why, l.gotIt, ...(l.demo?.captions ?? []), ...(l.check.kind === 'clean' ? [l.check.play] : [])];
+const loopDemo = (id: string) => {
+  const d = courseLesson(id)?.demo;
+  if (d?.kind !== 'loop') throw new Error(`expected a loop demo in ${id}`);
+  return d;
+};
 
 describe('Start here course content', () => {
-  it('has ten lessons with unique ids in part order', () => {
-    expect(COURSE).toHaveLength(10);
-    expect(new Set(COURSE.map((l) => l.id)).size).toBe(10);
-    const parts = COURSE.map((l) => l.part);
-    expect([...parts].sort()).toEqual(parts);
+  it('has six levels, each with lessons, in level order with unique ids', () => {
+    expect(new Set(COURSE.map((l) => l.id)).size).toBe(COURSE.length);
+    expect(LEVELS.map((l) => l.n)).toEqual([1, 2, 3, 4, 5, 6]);
+    const levels = COURSE.map((l) => l.level);
+    expect([...levels].sort((a, b) => a - b)).toEqual(levels);
+    for (const lv of LEVELS) expect(levelLessons(lv.n).length, `level ${lv.n}`).toBeGreaterThanOrEqual(3);
+    expect(levelLessons(1)).toHaveLength(10);
+  });
+
+  it.each(COURSE.map((l) => [l.id, l] as const))('%s: the check can run', (_id, l) => {
+    const c = l.check;
+    if (c.kind === 'clean') {
+      expect(parseKey(c.key)).not.toBeNull();
+      for (const n of c.numbers) expect(parseNumber(n), n).not.toBeNull();
+      expect(c.bpm).toBeGreaterThanOrEqual(50);
+      expect(c.bpm).toBeLessThanOrEqual(120);
+      if (c.beats) expect(c.beats.length).toBe(c.beatsPerBar ?? 4);
+      if (c.capo) expect(c.capo).toBeLessThanOrEqual(9);
+    } else if (c.kind === 'quiz') {
+      if (c.drill !== 'fret') expect(parseKey(c.key ?? '')).not.toBeNull();
+      expect(c.need).toBeLessThanOrEqual(c.of);
+      expect(c.need / c.of).toBeGreaterThanOrEqual(0.7);
+    } else {
+      expect(c.items.length).toBeGreaterThan(0);
+    }
+    expect(checkSummary(c).length).toBeGreaterThan(5);
   });
 
   it.each(COURSE.map((l) => [l.id, l] as const))('%s: every tap-to-explain term has an entry', (_id, l) => {
@@ -25,7 +52,8 @@ describe('Start here course content', () => {
     }
   });
 
-  it.each(COURSE.map((l) => [l.id, l] as const))('%s: the demo plays', (_id, l) => {
+  it.each(COURSE.filter((l) => l.demo).map((l) => [l.id, l] as const))('%s: the demo plays', (_id, l) => {
+    if (!l.demo) return;
     if (l.demo.kind === 'loop') {
       for (const seg of l.demo.segments) {
         expect(parseKey(seg.key)).not.toBeNull();
@@ -44,8 +72,9 @@ describe('Start here course content', () => {
   });
 
   it('links each try-it to a page that exists', () => {
-    const pages = ['/guitar/looper', '/guitar/ear', '/guitar/songs', '/guitar/song', '/guitar/spontaneous', '/guitar/lesson'];
+    const pages = ['/guitar/looper', '/guitar/ear', '/guitar/songs', '/guitar/song', '/guitar/spontaneous', '/guitar/lesson', '/guitar/fretboard', '/guitar/chords', '/guitar/scales', '/guitar/tempo'];
     for (const l of COURSE) {
+      if (!l.tryIt) continue;
       const [path, query] = l.tryIt.href.split('?');
       expect(pages, l.tryIt.href).toContain(path);
       const id = new URLSearchParams(query).get('id');
@@ -61,9 +90,15 @@ describe('Start here course content', () => {
     for (const l of COURSE.filter((x) => x.unlocks)) expect(openers).toContain(l.id);
   });
 
-  it('numbers lessons from 1', () => {
-    expect(lessonNumber('numbers')).toBe(1);
-    expect(lessonNumber('hear-1')).toBe(3);
+  it('places lessons in their level', () => {
+    expect(lessonPlace('numbers')).toMatchObject({ index: 1, count: 10 });
+    expect(lessonPlace('hear-1').index).toBe(3);
+    expect(placeText('eighths')).toBe(`Level 2: Rhythm and feel, lesson 1 of ${levelLessons(2).length}`);
+  });
+
+  it('summarizes checks', () => {
+    expect(checkSummary({ kind: 'clean', key: 'G', numbers: ['1', '4'], bpm: 70, minutes: 2, play: '' })).toBe('2 clean minutes in a row at 70 bpm');
+    expect(checkSummary({ kind: 'quiz', drill: 'find1', key: 'D', need: 8, of: 10 })).toBe('8 of 10 right in find the 1');
   });
 });
 
@@ -82,10 +117,8 @@ describe('term markup', () => {
 });
 
 describe('demo timeline', () => {
-  const hear1 = courseLesson('hear-1')!.demo;
   it('lays out bars with chord names and marks the 1', () => {
-    if (hear1.kind !== 'loop') throw new Error('expected a loop demo');
-    const tl = loopTimeline(hear1);
+    const tl = loopTimeline(loopDemo('hear-1'));
     expect(tl.bars).toHaveLength(16);
     expect(tl.bars.slice(0, 4).map((b) => b.name)).toEqual(['D', 'A', 'Bm', 'G']);
     expect(tl.bars.slice(0, 4).map((b) => b.isOne)).toEqual([true, false, false, false]);
@@ -97,20 +130,22 @@ describe('demo timeline', () => {
   });
 
   it('changes key between segments', () => {
-    const d = courseLesson('numbers')!.demo;
-    if (d.kind !== 'loop') throw new Error('expected a loop demo');
-    const tl = loopTimeline(d);
+    const tl = loopTimeline(loopDemo('numbers'));
     expect(tl.bars.slice(0, 4).map((b) => b.name)).toEqual(['G', 'C', 'D', 'G']);
     expect(tl.bars.slice(8, 12).map((b) => b.name)).toEqual(['D', 'G', 'A', 'D']);
   });
 
   it('shows capo shapes and what they sound like', () => {
-    const d = courseLesson('capo')!.demo;
-    if (d.kind !== 'loop') throw new Error('expected a loop demo');
-    const b = loopTimeline(d).bars[1]!;
+    const b = loopTimeline(loopDemo('capo')).bars[1]!;
     expect(b.name).toBe('C');
     expect(b.sounds).toBe('D');
     expect(b.capo).toBe(2);
+  });
+
+  it('counts three beats a bar in a song in three', () => {
+    const tl = loopTimeline(loopDemo('three'));
+    expect(tl.beatsPerBar).toBe(3);
+    expect(tl.seconds).toBeCloseTo((tl.bars.length * 3 * 60) / loopDemo('three').bpm, 5);
   });
 
   it('builds a warm-up demo for every pair', () => {
@@ -119,6 +154,7 @@ describe('demo timeline', () => {
       expect(tl.bars.length).toBe(8);
     }
     expect(warmupDemo(WARMUP_PAIRS[0]!, 'G').captions[0]).toContain('the 1 is G and the 4 is C');
+    for (const c of TEMPO_CHANGES) expect(loopTimeline(warmupDemo(c, c.key)).bars.length).toBe(8);
   });
 });
 
@@ -126,7 +162,7 @@ describe('course progress', () => {
   it('starts at lesson 1 with the basic tools open', () => {
     const s = courseState(new Set(), false);
     expect(s.next?.id).toBe('numbers');
-    expect(s.openTools.map((t) => t.id)).toEqual(['looper', 'chords', 'fretboard', 'progress']);
+    expect(s.openTools.map((t) => t.id)).toEqual(['looper', 'chords', 'fretboard', 'tempo', 'progress']);
     expect(s.lockedTools).toHaveLength(4);
   });
 
@@ -135,6 +171,16 @@ describe('course progress', () => {
     expect(s.next?.id).toBe('beat-1');
     expect(s.openTools.map((t) => t.id)).toContain('ear');
     expect(s.openTools.map((t) => t.id)).not.toContain('spontaneous');
+  });
+
+  it('opens a level once every earlier lesson is passed', () => {
+    const one = levelLessons(1).map((l) => l.id);
+    expect(courseState(new Set(one.slice(0, -1)), false).levelOpen(2)).toBe(false);
+    const s = courseState(new Set(one), false);
+    expect(s.levelOpen(2)).toBe(true);
+    expect(s.levelOpen(3)).toBe(false);
+    expect(s.currentLevel).toBe(2);
+    expect(s.next?.id).toBe('eighths');
   });
 
   it('opens everything when the course is skipped or finished', () => {
@@ -160,10 +206,10 @@ describe('course progress', () => {
 });
 
 describe('session with a lesson', () => {
-  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, warmupReps: {}, looperMinutesByKey: {}, songKeys: [] };
-  it('is the lesson, then a warm-up and the looper', () => {
+  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, climb: { change: 'G-C', bpm: 60 }, looperMinutesByKey: {}, songKeys: [] };
+  it('is the lesson, then a tempo climb and the looper', () => {
     const plan = planSessionWithLesson(15, base, { id: 'hear-1', minutes: 8 });
-    expect(plan.map((s) => s.kind)).toEqual(['lesson', 'warmup', 'looper']);
+    expect(plan.map((s) => s.kind)).toEqual(['lesson', 'tempo', 'looper']);
     expect(plan.reduce((a, s) => a + s.minutes, 0)).toBe(15);
   });
   it('keeps at least six minutes of practice', () => {

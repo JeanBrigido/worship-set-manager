@@ -8,7 +8,7 @@ import { BackLink, Chip, Page, SectionHeading, Tip } from '@/components/guitar/u
 import { readEarLevel } from '@/lib/guitar/practice/earLevels';
 import { currentLevel } from '@/lib/guitar/practice/fretDrill';
 import { groupByDay, localDay, streakDays, useDrillStats, usePracticeSince } from '@/lib/guitar/practice/log';
-import { WARMUP_PAIRS } from '@/lib/guitar/practice/plan';
+import { ladder, tempoResults } from '@/lib/guitar/practice/tempo';
 import { type FocusInputs, bestStreak, focusAreas, keyComfort, weekly } from '@/lib/guitar/practice/progress';
 import { describeEntry, formatDuration, planSignals } from '@/lib/guitar/practice/signals';
 import { LEARNED_BOX } from '@/lib/guitar/practice/srs';
@@ -76,7 +76,9 @@ export function LogView() {
       return a >= 10 ? c / a : null;
     };
     const last = list.length ? Math.max(...list.map((e) => Date.parse(e.startedAt))) : null;
-    const pair = [...WARMUP_PAIRS].sort((a, b) => (signals.warmupReps[a.id] ?? 0) - (signals.warmupReps[b.id] ?? 0))[0]!;
+    const rows = ladder(tempoResults(list));
+    const started = rows.filter((r) => r.best !== null).sort((a, b) => a.best! - b.best!);
+    const slow = started[0] ?? rows.find((r) => r.attempts === 0) ?? null;
     const inputs: FocusInputs = {
       daysSincePractice: last === null ? null : Math.floor((now.getTime() - last) / DAY_MS),
       fret: {
@@ -87,7 +89,7 @@ export function LogView() {
       },
       ear: EAR_DRILLS.map((d) => ({ ...d, level: earLevels[d.id] ?? 1, accuracy: earAcc(d.id) })),
       keys,
-      warmup: { pair: `${pair.from} to ${pair.to}`, reps: signals.warmupReps[pair.id] ?? 0 },
+      tempo: slow ? { name: slow.name, bpm: slow.best } : null,
     };
     return focusAreas(inputs);
   }, [loaded, fretStats, list, now, keys, earLevels]);

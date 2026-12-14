@@ -125,7 +125,8 @@ export interface FocusInputs {
   fret: { level: string; learned: number; total: number; accuracy: number | null };
   ear: Array<{ id: 'find1' | 'chords' | 'key'; name: string; level: number; max: number; accuracy: number | null }>;
   keys: KeyComfort[];
-  warmup: { pair: string; reps: number } | null;
+  /** The slowest change on the tempo ladder, or the next one to start. */
+  tempo: { name: string; bpm: number | null } | null;
 }
 
 export interface Focus {
@@ -174,8 +175,12 @@ export function focusAreas(f: FocusInputs): Focus[] {
     });
   }
 
-  if (f.warmup && out.length < 3) {
-    out.push({ title: `Chord changes: ${f.warmup.pair}`, detail: f.warmup.reps ? `Only ${f.warmup.reps} clean minutes so far.` : 'You haven’t drilled this change yet.', href: '/guitar/session' });
+  if (f.tempo && out.length < 3) {
+    out.push({
+      title: `Chord changes: ${f.tempo.name}`,
+      detail: f.tempo.bpm ? `Clean at ${f.tempo.bpm} bpm, your slowest change. Climb it on the tempo ladder.` : 'Not on your tempo ladder yet. Start it at 60 bpm.',
+      href: '/guitar/tempo',
+    });
   }
   return out.slice(0, 3);
 }

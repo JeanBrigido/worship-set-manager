@@ -64,6 +64,13 @@
 .gtr-press { transition: transform 0.1s; }
 .gtr-press:active { transform: scale(0.98); }
 
+/* Today in the week row: a slow blue pulse, the one thing on the page that moves on its own. */
+@keyframes gtr-today {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(44, 70, 240, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(44, 70, 240, 0); }
+}
+.gtr-today { animation: gtr-today 2.4s ease-in-out infinite; }
+
 /* A chart's bar: 2px ink line on the left. The last one closes with a double bar. */
 .gtr-bars {
   display: grid;
@@ -93,7 +100,8 @@
   .gtr-flip-a,
   .gtr-flip-b,
   .gtr-draw,
-  .gtr-fill {
+  .gtr-fill,
+  .gtr-today {
     animation: none;
   }
   .gtr *,

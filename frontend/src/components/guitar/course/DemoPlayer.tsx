@@ -92,7 +92,8 @@ function Shell({
 function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: string; onFinish?: () => void }) {
   const tl = useMemo(() => loopTimeline(demo), [demo]);
   const L = tl.loopLength;
-  const totalBeats = tl.bars.length * 4;
+  const B = tl.beatsPerBar;
+  const totalBeats = tl.bars.length * B;
   const [offsetBar, setOffsetBar] = useState(0);
   const [segment, setSegment] = useState(0);
   const [pendingStart, setPendingStart] = useState(false);
@@ -105,16 +106,16 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
     return {
       chords: segBars.map((b) => b.chord),
       bpm: demo.bpm,
-      beatsPerBar: 4 as const,
+      beatsPerBar: B,
       barsPerChord: 1 as const,
       mix: { pad: true, bass: true, drums: !demo.click, click: !!demo.click },
     };
-  }, [tl, segment, L, demo]);
+  }, [tl, segment, L, demo, B]);
   const loop = useLoopPlayer(config);
   const { stop, start } = loop;
 
-  const absBeat = loop.beat === null ? null : offsetBar * 4 + loop.beat;
-  const bar = finished ? tl.bars.length - 1 : absBeat === null ? offsetBar : Math.min(tl.bars.length - 1, Math.floor(absBeat / 4));
+  const absBeat = loop.beat === null ? null : offsetBar * B + loop.beat;
+  const bar = finished ? tl.bars.length - 1 : absBeat === null ? offsetBar : Math.min(tl.bars.length - 1, Math.floor(absBeat / B));
 
   // Ahead of each bar line, switch the sound to the next segment (a key change), and stop at the end.
   useEffect(() => {
@@ -126,9 +127,9 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
       finishCb.current?.();
       return;
     }
-    const next = tl.bars[Math.floor((absBeat + 1) / 4)];
+    const next = tl.bars[Math.floor((absBeat + 1) / B)];
     if (next && next.segment !== segment) setSegment(next.segment);
-  }, [absBeat, totalBeats, tl, segment, stop]);
+  }, [absBeat, totalBeats, tl, segment, stop, B]);
 
   // Start once the sound is set to the right segment.
   useEffect(() => {
@@ -159,8 +160,8 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
   const loopStart = Math.floor(bar / L) * L;
   const shown = tl.bars.slice(loopStart, loopStart + L);
   const cur = tl.bars[bar]!;
-  const elapsed = absBeat === null ? (finished ? tl.seconds : (offsetBar * 4 * 60) / demo.bpm) : (Math.min(absBeat, totalBeats) * 60) / demo.bpm;
-  const beatInBar = absBeat === null ? -1 : absBeat % 4;
+  const elapsed = absBeat === null ? (finished ? tl.seconds : (offsetBar * B * 60) / demo.bpm) : (Math.min(absBeat, totalBeats) * 60) / demo.bpm;
+  const beatInBar = absBeat === null ? -1 : absBeat % B;
 
   return (
     <Shell
@@ -193,7 +194,7 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
         })}
       </div>
       <div aria-hidden="true" className="mt-2 flex gap-1.5 pl-0.5">
-        {[0, 1, 2, 3].map((i) => (
+        {Array.from({ length: B }, (_, i) => i).map((i) => (
           <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === beatInBar ? (i === 0 ? 'bg-gtr-cobalt' : 'bg-gtr-ink') : 'bg-gtr-rule2'}`} />
         ))}
         <span className="ml-1.5 text-xs text-gtr-muted">{beatInBar >= 0 ? `beat ${beatInBar + 1}` : `${demo.bpm} bpm`}</span>
