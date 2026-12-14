@@ -85,7 +85,7 @@ describe('fretboard levels', () => {
 });
 
 describe('session plan', () => {
-  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, warmupReps: {}, looperMinutesByKey: {}, songKeys: [] };
+  const base: PlanSignals = { day: 0, fretAccuracy: null, earAccuracy: null, climb: { change: 'G-C', bpm: 60 }, looperMinutesByKey: {}, songKeys: [] };
 
   it('splits minutes exactly, at least 2 per step', () => {
     for (const total of [8, 10, 15, 20, 30]) {
@@ -96,9 +96,9 @@ describe('session plan', () => {
     expect(splitMinutes(15, [0.2, 0.3, 0.3, 0.2])).toEqual([3, 5, 4, 3]);
   });
 
-  it('runs warm-up, fretboard, looper, ear', () => {
+  it('runs tempo climb, fretboard, looper, ear', () => {
     const plan = planSession(15, base);
-    expect(plan.map((p) => p.kind)).toEqual(['warmup', 'fretboard', 'looper', 'ear']);
+    expect(plan.map((p) => p.kind)).toEqual(['tempo', 'fretboard', 'looper', 'ear']);
     expect(plan.reduce((a, p) => a + p.minutes, 0)).toBe(15);
   });
 
@@ -110,16 +110,16 @@ describe('session plan', () => {
     expect(weakEar[3]!.minutes).toBeGreaterThan(normal[3]!.minutes);
   });
 
-  it('picks the least-drilled change and the least-looped key', () => {
+  it('climbs the chosen change and loops the least-looped key', () => {
     const plan = planSession(15, {
       ...base,
-      warmupReps: { '1-4': 9, '1-5': 4, '6m-4': 0, '5-6m': 2, '4-5': 3, '1-6m': 5, '2m-5': 1 },
+      climb: { change: 'D-A', bpm: 84 },
       looperMinutesByKey: { A: 30, G: 5 },
       songKeys: ['A', 'G'],
     });
     const warm = plan[0]!;
     const loop = plan[2]!;
-    expect(warm.kind === 'warmup' && warm.params.pair.id).toBe('6m-4');
+    expect(warm.kind === 'tempo' && warm.params).toEqual({ change: 'D-A', bpm: 84 });
     expect(loop.kind === 'looper' && loop.params.key).toBe('C');
     const withSongs = planSession(15, { ...base, songKeys: ['Bb'] });
     expect(withSongs[2]!.kind === 'looper' && withSongs[2]!.params.key).toBe('Bb');

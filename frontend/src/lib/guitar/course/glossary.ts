@@ -109,6 +109,26 @@ export const GLOSSARY: Record<string, GlossaryTerm> = {
     title: 'Clean minute',
     body: 'A full minute of changes with no late or fumbled switch. Counting them tells the app which changes to give you next.',
   },
+  dynamics: {
+    title: 'Dynamics',
+    body: 'How loud or soft you play, and how that changes through a song. Quiet verses and a full chorus give a song its shape.',
+  },
+  chuck: {
+    title: 'Chuck',
+    body: 'A muted strum: loosen your fretting hand so the strings go dead, then strum. It makes a short, dry “chk” like a snare drum, usually on beats 2 and 4.',
+  },
+  push: {
+    title: 'Push',
+    body: 'Changing to the next chord half a beat early, on the “and” of 4, and letting it ring over beat 1. It makes the music lean forward.',
+  },
+  barre: {
+    title: 'Barre chord',
+    body: 'A chord where your first finger presses across several strings, like a moving capo. The same shape works at any fret, so one shape gives you every key.',
+  },
+  swell: {
+    title: 'Swell',
+    body: 'A chord that fades in instead of starting with a strum: pick it with the volume down, then roll the volume up. On acoustic, a single strum left to ring does a similar job.',
+  },
   bpm: {
     title: 'bpm',
     body: 'Beats per minute: the tempo. 60 is one beat a second; most worship songs sit between 65 and 140.',

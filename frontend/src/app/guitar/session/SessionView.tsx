@@ -7,14 +7,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FretDrill } from '@/components/guitar/FretDrill';
 import { EarStep } from '@/components/guitar/session/EarStep';
 import { LooperStep } from '@/components/guitar/session/LooperStep';
-import { WarmupStep } from '@/components/guitar/session/WarmupStep';
+import { TempoStep } from '@/components/guitar/session/TempoStep';
 import { BackLink, Chip, Page, PrimaryButton, PrimaryLink, Tip } from '@/components/guitar/ui';
 import { practiceSince, usePracticeRecorder } from '@/lib/guitar/practice/log';
 import { type PlanStep, SESSION_LENGTHS, STEP_TITLES, dayNumber, planSession, planSessionWithLesson } from '@/lib/guitar/practice/plan';
 import { DemoPlayer } from '@/components/guitar/course/DemoPlayer';
 import { RichText } from '@/components/guitar/course/Explain';
 import { StepGuide } from '@/components/guitar/course/StepGuide';
-import { COURSE, courseLesson, lessonNumber } from '@/lib/guitar/course/course';
+import { CheckRunner } from '@/components/guitar/course/CheckRunner';
+import { courseLesson, placeText } from '@/lib/guitar/course/course';
+import { changeName, tempoChange } from '@/lib/guitar/practice/tempo';
 import { markLessonDone, useCourse } from '@/lib/guitar/course/progress';
 import { type StepResult, formatDuration, keysByUse, planSignals } from '@/lib/guitar/practice/signals';
 import { listOwnSongs } from '@/lib/guitar/songs';
@@ -26,10 +28,12 @@ function stepSummary(step: PlanStep): string {
   switch (step.kind) {
     case 'lesson': {
       const l = courseLesson(step.params.id);
-      return l ? `${l.title}: watch the demo, then try it` : 'Start here lesson';
+      return l ? `${l.title}: the demo, then its check` : 'Course lesson';
     }
-    case 'warmup':
-      return `${step.params.pair.from} to ${step.params.pair.to} in ${keyName(parseKey(step.params.key)!, 'unicode')}, one-minute changes`;
+    case 'tempo': {
+      const c = tempoChange(step.params.change);
+      return c ? `${changeName(c)} at ${step.params.bpm} bpm, one clean minute` : 'One clean minute';
+    }
     case 'fretboard':
       return 'Name the notes on the neck';
     case 'looper':
@@ -73,7 +77,8 @@ export function SessionView() {
     const m = SESSION_LENGTHS.includes(fromUrl as never) ? fromUrl : SESSION_LENGTHS.includes(saved as never) ? saved : 15;
     setMinutes(m);
     const now = new Date();
-    void Promise.all([practiceSince(new Date(now.getTime() - 30 * 86_400_000)), listOwnSongs()]).then(([entries, songs]) => {
+    // The whole log: the tempo ladder needs every climb, and it stays small.
+    void Promise.all([practiceSince(new Date(0)), listOwnSongs()]).then(([entries, songs]) => {
       signals.current = planSignals(entries, { now, day: dayNumber(now), songKeys: keysByUse(songs.map((s) => s.key)) });
       setPlan(makePlan(m, signals.current, lessonRef.current));
     });
@@ -125,7 +130,7 @@ export function SessionView() {
         <h1 className="mt-2 text-[34px] font-extrabold leading-tight tracking-[-1px]">Today’s session</h1>
         <p className="mt-2 text-base leading-normal text-gtr-text">
           {plan[0]?.kind === 'lesson'
-            ? 'Tonight’s lesson, then two short steps to practice. Each step shows you what to do and why.'
+            ? 'The next lesson and its check, then a tempo climb and the looper. Each step shows you what to do and why.'
             : 'Four short steps, so you never have to decide what to practice. Weak spots get more time.'}
         </p>
 
@@ -181,9 +186,10 @@ export function SessionView() {
         <ul className="mt-6">
           {done.map((r) => (
             <li key={r.kind} className="flex items-baseline justify-between gap-4 border-b border-gtr-rule py-3.5">
-              <span className="text-[17px] font-bold">{sentence(STEP_TITLES[r.kind])}</span>
+              <span className="text-[17px] font-bold">{sentence((STEP_TITLES as Record<string, string>)[r.kind] ?? r.kind)}</span>
               <span className="text-right text-[15px] text-gtr-muted">
-                {r.kind === 'warmup' && r.reps ? `${r.reps} clean ${r.reps === 1 ? 'minute' : 'minutes'}, ` : ''}
+                {r.kind === 'lesson' && r.passed ? 'passed, ' : ''}
+                {r.kind === 'tempo' && r.bpm ? `${r.clean ? 'clean' : 'not clean yet'} at ${r.bpm} bpm, ` : ''}
                 {(r.kind === 'fretboard' || r.kind === 'ear') && r.answered ? `${r.correct} of ${r.answered} right, ` : ''}
                 {formatDuration(r.seconds)}
               </span>
@@ -240,9 +246,9 @@ export function SessionView() {
 
       <div className="mt-7">
         {step.kind === 'lesson' ? (
-          <SessionLessonStep id={step.params.id} />
-        ) : step.kind === 'warmup' ? (
-          <WarmupStep key="warmup" params={step.params} onUpdate={(r) => report(index, { ...r, pair: step.params.pair.id, key: step.params.key })} />
+          <SessionLessonStep id={step.params.id} onPass={() => report(index, { lesson: step.params.id, passed: true })} />
+        ) : step.kind === 'tempo' ? (
+          <TempoStep key="tempo" params={step.params} onUpdate={(r) => report(index, r)} />
         ) : step.kind === 'fretboard' ? (
           <>
             <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">Notes on the neck</h1>
@@ -295,23 +301,23 @@ function LooperStepWithReport({ step, onStart }: { step: Extract<PlanStep, { kin
   return <LooperStep params={step.params} />;
 }
 
-/** A course lesson inside the session: the demo and the reasons, then on to practice. */
-function SessionLessonStep({ id }: { id: string }) {
+/** A course lesson inside the session: the demo and the reasons, then its check. */
+function SessionLessonStep({ id, onPass }: { id: string; onPass: () => void }) {
   const lesson = courseLesson(id);
   const course = useCourse();
-  const [marked, setMarked] = useState(false);
+  const [passed, setPassed] = useState(false);
   if (!lesson) return null;
-  const done = marked || course.done.has(lesson.id);
+  const done = passed || course.done.has(lesson.id);
   return (
     <div>
-      <p className="text-[15px] font-semibold text-gtr-muted">
-        Start here, lesson {lessonNumber(lesson.id)} of {COURSE.length}
-      </p>
+      <p className="text-[15px] font-semibold text-gtr-muted">{placeText(lesson.id)}</p>
       <h1 className="mt-1 text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">{lesson.title}</h1>
-      <div className="mt-4">
-        <DemoPlayer demo={lesson.demo} />
-      </div>
-      <h2 className="mt-6 text-lg font-extrabold">Why it matters on Sunday</h2>
+      {lesson.demo ? (
+        <div className="mt-4">
+          <DemoPlayer demo={lesson.demo} />
+        </div>
+      ) : null}
+      <h2 className="mt-6 text-lg font-extrabold">Why it matters</h2>
       <p className="mt-1 text-base leading-[1.55] text-gtr-text">
         <RichText text={lesson.why} />
       </p>
@@ -319,26 +325,31 @@ function SessionLessonStep({ id }: { id: string }) {
       <p className="mt-1 text-base leading-[1.55] text-gtr-text">
         <RichText text={lesson.gotIt} />
       </p>
-      {done ? (
-        <p role="status" className="mt-5 text-[15px] font-bold text-gtr-ink">
-          Lesson done. It’s checked off under Learn.
+      {lesson.tryIt ? (
+        <p className="mt-3 text-[15px]">
+          Want to practice first? <Link href={lesson.tryIt.href}>{lesson.tryIt.label}</Link> (this ends the session).
         </p>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setMarked(true);
-            // The session already logs the time, so the lesson's own entry carries none.
-            void markLessonDone(lesson, 0);
-          }}
-          className="gtr-press mt-5 flex h-12 w-full items-center justify-center rounded-xl border-[1.5px] border-gtr-rule2 text-[15px] font-bold hover:border-gtr-ink"
-        >
-          I’ve got it. Mark this lesson done
-        </button>
+      ) : null}
+      <div className="mt-6 border-t border-gtr-rule pt-5">
+        {done ? (
+          <p role="status" className="gtr-fill text-[17px] font-bold text-gtr-ink">
+            Passed. It’s checked off under Learn.
+          </p>
+        ) : (
+          <CheckRunner
+            lesson={lesson}
+            onPass={() => {
+              setPassed(true);
+              onPass();
+              // The session already logs the time, so the lesson's own entry carries none.
+              void markLessonDone(lesson, 0);
+            }}
+          />
+        )}
+      </div>
+      {done ? null : (
+        <p className="mt-3 text-sm text-gtr-muted">Not passed yet? That’s fine. It stays on Today until you pass it, and you can come back any time under Learn.</p>
       )}
-      <p className="mt-3 text-sm text-gtr-muted">
-        Not yet? That’s fine. It stays on Today until you mark it done, and you can rewatch it any time under Learn.
-      </p>
     </div>
   );
 }

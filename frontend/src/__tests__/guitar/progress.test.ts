@@ -68,14 +68,14 @@ describe('progress', () => {
         { id: 'chords', name: 'Chord numbers', level: 2, max: 7, accuracy: 0.5 },
       ],
       keys,
-      warmup: { pair: '1 to 4', reps: 0 },
+      tempo: { name: 'G to C', bpm: null },
     });
     expect(focus).toHaveLength(3);
     expect(focus[0]!.title).toBe('Get back in the habit');
     expect(focus[1]).toMatchObject({ title: 'Loop in E', href: '/guitar/looper?key=E' });
     expect(focus[2]!.href).toBe('/guitar/fretboard');
 
-    const practiced = focusAreas({ daysSincePractice: 0, fret: { level: 'Whole neck', learned: 78, total: 78, accuracy: 0.6 }, ear: [{ id: 'chords', name: 'Chord numbers', level: 2, max: 7, accuracy: 0.5 }], keys: keyComfort([], []), warmup: null });
+    const practiced = focusAreas({ daysSincePractice: 0, fret: { level: 'Whole neck', learned: 78, total: 78, accuracy: 0.6 }, ear: [{ id: 'chords', name: 'Chord numbers', level: 2, max: 7, accuracy: 0.5 }], keys: keyComfort([], []), tempo: null });
     expect(practiced.map((f) => f.href)).toEqual(['/guitar/fretboard', '/guitar/ear?drill=chords']);
     expect(practiced[1]!.detail).toContain('50%');
   });

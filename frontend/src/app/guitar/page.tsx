@@ -2,16 +2,16 @@
 
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { useEffect, useState } from 'react';
-import { SongRow } from '@/components/guitar/SongRow';
-import { Page, PrimaryLink, SectionHeading } from '@/components/guitar/ui';
-import { COURSE, lessonNumber } from '@/lib/guitar/course/course';
+import { useEffect, useMemo, useState } from 'react';
+import { WeekRow } from '@/components/guitar/WeekRow';
+import { Page, PrimaryLink } from '@/components/guitar/ui';
+import { checkSummary, placeText } from '@/lib/guitar/course/course';
 import { useCourse } from '@/lib/guitar/course/progress';
-import { streakDays, usePracticeSince } from '@/lib/guitar/practice/log';
-import { formatDuration } from '@/lib/guitar/practice/signals';
-import { getSong, recentIds } from '@/lib/guitar/songs';
+import { usePracticeSince } from '@/lib/guitar/practice/log';
+import { ladder, pickClimb, tempoResults, weekStart } from '@/lib/guitar/practice/tempo';
+import { addDays, daysPracticed, goalLine, reminderText, weekDays } from '@/lib/guitar/practice/week';
+import { useReminder, useWeekGoal } from '@/lib/guitar/practice/weekPrefs';
 import { type SyncStatus, onSyncStatus, syncStatus } from '@/lib/guitar/sync';
-import type { GuitarSong } from '@/lib/guitar/types';
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Late night';
@@ -38,43 +38,48 @@ function syncLabel(status: SyncStatus, signedIn: boolean): string {
 function openList(titles: string[]): string {
   const [a, b] = titles;
   const rest = titles.length - 2;
-  const list = rest > 0 ? `${a}, ${b!.toLowerCase()} and ${rest} more` : titles.map((t, i) => (i ? t.toLowerCase() : t)).join(' and ');
-  return list;
+  return rest > 0 ? `${a}, ${b!.toLowerCase()} and ${rest} more` : titles.map((t, i) => (i ? t.toLowerCase() : t)).join(' and ');
 }
+
+function Chevron() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="flex-none text-gtr-faint">
+      <path d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+const SINCE = new Date(0);
 
 export default function TodayPage() {
   const { data: session, status } = useSession();
   const [now, setNow] = useState<Date | null>(null);
-  const [recent, setRecent] = useState<GuitarSong[]>([]);
   const [sync, setSync] = useState<SyncStatus>('idle');
-  const [since] = useState(() => new Date(Date.now() - 60 * 86_400_000));
-  const { data: practice } = usePracticeSince(since);
+  const { data: practice, loaded } = usePracticeSince(SINCE);
   const [minutes, setMinutes] = useState(15);
   const course = useCourse();
+  const [goal] = useWeekGoal();
+  const { reminder, loaded: reminderLoaded } = useReminder();
 
   useEffect(() => {
     setNow(new Date());
     setSync(syncStatus());
     const savedMinutes = Number(localStorage.getItem('wsm-guitar-session-minutes'));
     if (savedMinutes) setMinutes(savedMinutes);
-    const off = onSyncStatus(setSync);
-    void Promise.all(recentIds().slice(0, 3).map(getSong)).then((songs) =>
-      setRecent(songs.filter((s): s is GuitarSong => !!s)),
-    );
-    return () => {
-      off();
-    };
+    return onSyncStatus(setSync);
   }, []);
 
-  const firstName = session?.user?.name?.split(' ')[0];
-  const streak = practice ? streakDays(practice) : 0;
-  const weekAgo = Date.now() - 7 * 86_400_000;
-  const weekSeconds = (practice ?? []).filter((e) => Date.parse(e.startedAt) >= weekAgo).reduce((a, e) => a + e.seconds, 0);
-  const practicedToday = (practice ?? []).some((e) => new Date(e.startedAt).toDateString() === new Date().toDateString());
+  const list = useMemo(() => practice ?? [], [practice]);
+  const days = useMemo(() => (now ? weekDays(list, now) : []), [list, now]);
+  const done = now ? daysPracticed(list, weekStart(now), addDays(weekStart(now), 7)) : 0;
+  const missed = days.some((d) => d.state === 'missed');
+  const climb = useMemo(() => pickClimb(ladder(tempoResults(list))), [list]);
+  const practicedToday = days.some((d) => d.state === 'done' && now && d.date.toDateString() === now.toDateString());
 
+  const firstName = session?.user?.name?.split(' ')[0];
   const lesson = course.ready ? course.next : null;
-  const n = lesson ? lessonNumber(lesson.id) : 0;
   const locked = course.lockedTools.length;
+  const total = lesson ? lesson.minutes + Math.max(6, minutes - lesson.minutes) : minutes;
 
   return (
     <Page className="pt-8">
@@ -83,74 +88,88 @@ export default function TodayPage() {
         <span className="font-semibold text-gtr-ink">{status === 'loading' ? '' : syncLabel(sync, status === 'authenticated')}</span>
       </div>
 
-      <h1 className="mt-7 text-[44px] font-extrabold leading-none tracking-[-1.5px]">
+      <h1 className="mt-6 text-[44px] font-extrabold leading-none tracking-[-1.5px]">
         {now ? `${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.` : ' '}
       </h1>
-      <p className="mt-3 text-[17px] leading-[1.45] text-gtr-text">
-        {!course.ready
-          ? ' '
-          : lesson
-            ? `One thing tonight: ${lesson.title.charAt(0).toLowerCase() + lesson.title.slice(1)}. The session walks you through it.`
-            : practicedToday
-              ? 'You’ve practiced today. Another round, or a song?'
-              : 'One session, planned around your weak spots. Just press start.'}
-      </p>
+
+      <Link href="/guitar/week" className="mt-6 block text-gtr-ink no-underline hover:text-gtr-ink">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="text-[17px] font-bold">{loaded ? `${done} of ${goal} practice days this week` : ' '}</span>
+          <span className="text-sm text-gtr-muted">{loaded ? goalLine(done, goal) : ''}</span>
+        </span>
+        <span className="mt-3 block">
+          <WeekRow days={days} />
+        </span>
+        {missed && done < goal ? (
+          <span className="mt-2.5 block text-sm leading-snug text-gtr-muted">Missed a day? That’s fine. The goal is the week, not every day.</span>
+        ) : null}
+      </Link>
 
       {lesson ? (
-        <Link href={`/guitar/learn/lesson?id=${lesson.id}`} className="mt-6 block rounded-2xl border-[1.5px] border-gtr-rule2 p-4 text-gtr-ink hover:border-gtr-ink">
-          <span className="block text-sm font-semibold text-gtr-muted">
-            Start here, lesson {n} of {COURSE.length}
-          </span>
-          <span className="mt-0.5 block text-[22px] font-extrabold leading-tight tracking-[-0.5px]">{lesson.title}</span>
-          <span aria-hidden="true" className="mt-3 grid border-r-4 border-gtr-ink" style={{ gridTemplateColumns: `repeat(${COURSE.length}, minmax(0, 1fr))` }}>
-            {COURSE.map((l, i) => (
-              <span key={l.id} className="flex h-5 items-end border-l-2 border-gtr-ink px-1 pb-1">
-                <span className={`h-1.5 w-full rounded-sm ${course.done.has(l.id) ? 'bg-gtr-ink' : i === n - 1 ? 'bg-gtr-cobalt' : ''}`} />
-              </span>
-            ))}
+        <Link href={`/guitar/learn/lesson?id=${lesson.id}`} className="mt-7 block border-t border-gtr-rule pt-5 text-gtr-ink no-underline hover:text-gtr-ink">
+          <span className="block text-[15px] text-gtr-muted">{placeText(lesson.id)}</span>
+          <span className="mt-1.5 block text-[30px] font-extrabold leading-[1.05] tracking-[-1px]">{lesson.title}</span>
+          <span className="mt-3 flex items-center gap-2.5 text-[15px] leading-snug text-gtr-text">
+            <span className="flex h-[26px] flex-none items-center rounded-md bg-[#E4E8FE] px-2.5 text-[13px] font-bold text-gtr-cobalt-hover">Check</span>
+            {checkSummary(lesson.check)}
           </span>
         </Link>
+      ) : course.ready ? (
+        <div className="mt-7 border-t border-gtr-rule pt-5">
+          <p className="text-[17px] font-bold">You’ve finished all six levels.</p>
+          <p className="mt-1 text-[15px] leading-normal text-gtr-text">Sessions now mix a tempo climb, the fretboard, the looper and ear training, weighted toward your weak spots.</p>
+        </div>
       ) : null}
 
-      <PrimaryLink href={`/guitar/session?min=${minutes}`} className="mt-4">
+      <PrimaryLink href={`/guitar/session?min=${minutes}`} className="mt-6">
         {practicedToday ? 'Start another session' : `Start ${now && now.getHours() >= 17 ? 'tonight’s' : 'today’s'} session`}
       </PrimaryLink>
-      <p className="mt-3 text-center text-sm text-gtr-muted">
-        {lesson ? `Lesson ${n}, then a warm-up and the looper. ` : 'Warm-up, fretboard, looper and ear. '}
-        {lesson ? lesson.minutes + Math.max(6, minutes - lesson.minutes) : minutes} minutes.
-        {streak ? ` ${streak} ${streak === 1 ? 'day' : 'days'} in a row.` : weekSeconds ? ` ${formatDuration(weekSeconds)} this week.` : ''}
+      <p className="mt-2.5 text-center text-sm text-gtr-muted">
+        {!course.ready ? ' ' : lesson ? `The lesson and its check, then a tempo climb and the looper. ${total} minutes.` : `Tempo climb, fretboard, looper and ear. ${total} minutes.`}
       </p>
 
-      {recent.length ? (
-        <section className="mt-10" aria-label="Recent songs">
-          <SectionHeading>Pick up where you left off</SectionHeading>
-          <div className="mt-1">
-            {recent.slice(0, 2).map((s) => (
-              <SongRow key={s.id} song={s} />
-            ))}
-          </div>
-        </section>
-      ) : (
-        <p className="mt-10 text-[17px] leading-normal text-gtr-text">
-          Your songs live under <Link href="/guitar/songs">Songs</Link>. Add the ones from this Sunday, or start with a hymn.
-        </p>
-      )}
-
-      <Link href="/guitar/tools" className="mt-8 flex min-h-[64px] items-center justify-between gap-4 border-y border-gtr-rule py-2.5 text-gtr-ink">
-        <span>
-          <span className="block text-[17px] font-bold">More tools</span>
-          <span className="block text-sm text-gtr-muted">
-            {!course.ready
-              ? ' '
-              : locked
-                ? `${openList(course.openTools.map((t) => t.title))} are open. ${locked} more open as you learn.`
-                : 'Looper, ear training, fretboard, scales and more.'}
+      <div className="mt-7">
+        <Link href="/guitar/tempo" className="flex min-h-[72px] items-center gap-3.5 border-y border-gtr-rule py-2.5 text-gtr-ink no-underline hover:text-gtr-ink">
+          <span aria-hidden="true" className="grid h-11 w-11 flex-none grid-rows-4 gap-[3px]">
+            <span className="rounded-sm bg-gtr-rule2" />
+            <span className="rounded-sm bg-gtr-cobalt" />
+            <span className="rounded-sm bg-gtr-ink" />
+            <span className="rounded-sm bg-gtr-ink" />
           </span>
-        </span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="flex-none text-gtr-faint">
-          <path d="M9 5l7 7-7 7" />
-        </svg>
-      </Link>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold">{loaded ? `${now && now.getHours() >= 17 ? 'Tonight’s' : 'Today’s'} climb: ${climb.name} at ${climb.next}` : 'Tempo ladder'}</span>
+            <span className="mt-0.5 block text-sm text-gtr-muted">
+              {loaded ? (climb.best !== null ? `Clean at ${climb.best} so far. One clean minute moves you up.` : 'A new change, starting slow. One clean minute moves you up.') : ' '}
+            </span>
+          </span>
+          <Chevron />
+        </Link>
+
+        <Link href="/guitar/week" className="flex min-h-[60px] items-center gap-3.5 border-b border-gtr-rule text-gtr-ink no-underline hover:text-gtr-ink">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mx-[11px] flex-none text-gtr-muted">
+            <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          <span className="flex-1 text-[15px] text-gtr-text">
+            {!reminderLoaded ? ' ' : reminder ? `Reminder at ${reminderText(reminder)}` : 'Set a practice reminder'}
+          </span>
+          <Chevron />
+        </Link>
+
+        <Link href="/guitar/tools" className="flex min-h-[64px] items-center justify-between gap-4 border-b border-gtr-rule py-2.5 text-gtr-ink no-underline hover:text-gtr-ink">
+          <span>
+            <span className="block text-base font-bold">More tools</span>
+            <span className="block text-sm text-gtr-muted">
+              {!course.ready
+                ? ' '
+                : locked
+                  ? `${openList(course.openTools.map((t) => t.title))} are open. ${locked} more open as you learn.`
+                  : 'Looper, ear training, fretboard, scales and more.'}
+            </span>
+          </span>
+          <Chevron />
+        </Link>
+      </div>
     </Page>
   );
 }

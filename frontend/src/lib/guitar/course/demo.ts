@@ -37,7 +37,7 @@ export interface DemoBar {
 export interface LoopTimeline {
   bars: DemoBar[];
   loopLength: number;
-  beatsPerBar: 4;
+  beatsPerBar: 3 | 4;
   /** Seconds for the whole demo. */
   seconds: number;
   /** First bar of each caption. */
@@ -74,12 +74,18 @@ export function loopTimeline(demo: Extract<DemoSpec, { kind: 'loop' }>): LoopTim
   });
   const n = demo.captions.length;
   // Captions split the demo evenly, each starting at the top of a loop where possible.
-  const captionStarts = demo.captions.map((_, i) => {
+  // When there are more captions than loops, a caption that would land on the
+  // previous one's bar falls back to its even share instead.
+  const captionStarts: number[] = [];
+  demo.captions.forEach((_, i) => {
     const raw = Math.round((i * bars.length) / n);
     const aligned = Math.round(raw / loopLength) * loopLength;
-    return i === 0 ? 0 : Math.min(bars.length - 1, Math.max(aligned, 1));
+    const prev = captionStarts[i - 1] ?? -1;
+    const start = i === 0 ? 0 : aligned > prev ? aligned : Math.max(raw, prev + 1);
+    captionStarts.push(Math.min(bars.length - 1, start));
   });
-  return { bars, loopLength, beatsPerBar: 4, seconds: (bars.length * 4 * 60) / demo.bpm, captionStarts };
+  const beatsPerBar = demo.beatsPerBar ?? 4;
+  return { bars, loopLength, beatsPerBar, seconds: (bars.length * beatsPerBar * 60) / demo.bpm, captionStarts };
 }
 
 /** Which caption is up at a bar. */
@@ -90,7 +96,7 @@ export function captionAt(starts: number[], bar: number): number {
 }
 
 /** A short demo for a session warm-up: the two chords, one bar each, with a click. */
-export function warmupDemo(pair: WarmupPair, key: string): Extract<DemoSpec, { kind: 'loop' }> {
+export function warmupDemo(pair: Pick<WarmupPair, 'from' | 'to'>, key: string): Extract<DemoSpec, { kind: 'loop' }> {
   const k: Key = parseKey(key)!;
   const name = (t: string) => formatChord(numberToChord(parseNumber(t)!, k), 'unicode');
   return {
