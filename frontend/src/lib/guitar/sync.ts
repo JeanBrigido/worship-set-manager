@@ -1,0 +1,204 @@
+'use client';
+
+import { getMeta, guitarDb, setMeta } from './db';
+import type { GuitarSong } from './types';
+
+/**
+ * Two-way sync between this device and the server, for signed-in users.
+ *
+ * 1. Push: every song with local changes is sent (PUT, or DELETE for
+ *    deletions). The server keeps whichever edit is newer by device time and
+ *    returns its copy, which replaces ours.
+ * 2. Pull: songs changed on the server since the last sync replace local
+ *    copies unless ours are newer and still waiting to be pushed.
+ *
+ * Failures are quiet: the library works offline, and the next sync retries.
+ */
+
+const CURSOR_KEY = 'songsCursor';
+const API = '/api/guitar/songs';
+
+interface ServerSong extends Omit<GuitarSong, 'dirty' | 'builtIn' | 'clientUpdatedAt' | 'deletedAt' | 'createdAt'> {
+  clientUpdatedAt: string;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  userId: string;
+}
+
+export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'signed-out' | 'error';
+
+function fromServer(s: ServerSong): GuitarSong {
+  return {
+    id: s.id,
+    title: s.title,
+    artist: s.artist,
+    key: s.key,
+    capo: s.capo,
+    tempo: s.tempo,
+    timeSignature: s.timeSignature,
+    chart: s.chart,
+    source: s.source,
+    sourceUrl: s.sourceUrl,
+    setManagerSongVersionId: s.setManagerSongVersionId,
+    kind: s.kind,
+    clientUpdatedAt: new Date(s.clientUpdatedAt).toISOString(),
+    deletedAt: s.deletedAt ? new Date(s.deletedAt).toISOString() : null,
+    createdAt: new Date(s.createdAt).toISOString(),
+    dirty: 0,
+  };
+}
+
+function toServer(s: GuitarSong) {
+  return {
+    title: s.title,
+    artist: s.artist,
+    key: s.key,
+    capo: s.capo,
+    tempo: s.tempo,
+    timeSignature: s.timeSignature,
+    chart: s.chart,
+    source: s.source,
+    sourceUrl: s.sourceUrl,
+    setManagerSongVersionId: s.setManagerSongVersionId,
+    kind: s.kind,
+    clientUpdatedAt: s.clientUpdatedAt,
+  };
+}
+
+class SignedOut extends Error {}
+
+class HttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Sync request failed: ${status}`);
+  }
+}
+
+async function call(url: string, init?: RequestInit): Promise<{ data: unknown }> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    cache: 'no-store',
+  });
+  if (res.status === 401) throw new SignedOut();
+  if (!res.ok) throw new HttpError(res.status);
+  return res.json();
+}
+
+/** Stores the server's copy unless ours changed after it was sent. */
+async function acceptServerCopy(server: GuitarSong, sent?: GuitarSong): Promise<void> {
+  const db = guitarDb();
+  await db.transaction('rw', db.songs, async () => {
+    const local = await db.songs.get(server.id);
+    if (local && local.dirty) {
+      const editedSinceSend = sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
+      const localNewer = local.clientUpdatedAt > server.clientUpdatedAt;
+      if (editedSinceSend || (!sent && localNewer)) return;
+    }
+    await db.songs.put(server);
+  });
+}
+
+async function push(): Promise<void> {
+  const dirty = await guitarDb().songs.where('dirty').equals(1).toArray();
+  for (const song of dirty) {
+    const url = `${API}/${song.id}`;
+    const body = song.deletedAt
+      ? await call(url, { method: 'DELETE', body: JSON.stringify({ clientUpdatedAt: song.clientUpdatedAt }) }).catch(
+          (err: unknown) => {
+            // Never reached the server: nothing to delete there.
+            if (err instanceof HttpError && err.status === 404) return null;
+            throw err;
+          },
+        )
+      : await call(url, { method: 'PUT', body: JSON.stringify(toServer(song)) });
+    if (body === null) {
+      await guitarDb().songs.delete(song.id);
+      continue;
+    }
+    const { song: saved } = body.data as { song: ServerSong };
+    await acceptServerCopy(fromServer(saved), song);
+  }
+}
+
+async function pull(): Promise<void> {
+  const cursor = await getMeta(CURSOR_KEY);
+  const body = await call(cursor ? `${API}?since=${encodeURIComponent(cursor)}` : API);
+  const { songs, serverTime } = body.data as { songs: ServerSong[]; serverTime: string };
+  for (const s of songs) await acceptServerCopy(fromServer(s));
+  await setMeta(CURSOR_KEY, serverTime);
+}
+
+let running: Promise<SyncStatus> | null = null;
+let again = false;
+const listeners = new Set<(s: SyncStatus) => void>();
+let status: SyncStatus = 'idle';
+
+function setStatus(s: SyncStatus) {
+  status = s;
+  listeners.forEach((fn) => fn(s));
+}
+
+export function syncStatus(): SyncStatus {
+  return status;
+}
+
+export function onSyncStatus(fn: (s: SyncStatus) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+let enabled = false;
+
+/** Sync only runs while a user is signed in. */
+export function setSyncEnabled(on: boolean): void {
+  enabled = on;
+  if (!on) setStatus('signed-out');
+}
+
+export async function syncNow(): Promise<SyncStatus> {
+  if (!enabled) return 'signed-out';
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    setStatus('offline');
+    return 'offline';
+  }
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    setStatus('syncing');
+    try {
+      do {
+        again = false;
+        await push();
+        await pull();
+      } while (again);
+      setStatus('idle');
+      return 'idle' as const;
+    } catch (err) {
+      if (err instanceof SignedOut) {
+        setStatus('signed-out');
+        return 'signed-out' as const;
+      }
+      console.warn('Guitar sync failed; will retry later', err);
+      setStatus('error');
+      return 'error' as const;
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Debounced sync after a local change. */
+export function requestSync(delayMs = 1500): void {
+  if (!enabled || typeof window === 'undefined') return;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    void syncNow();
+  }, delayMs);
+}

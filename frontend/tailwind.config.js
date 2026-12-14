@@ -8,6 +8,11 @@ module.exports = {
   ],
   theme: {
   	extend: {
+  		// Guitar practice section ("Chart" design system). Namespaced so it never
+  		// collides with the set manager's shadcn tokens.
+  		fontFamily: {
+  			gtr: ['"Schibsted Grotesk Variable"', 'system-ui', 'sans-serif']
+  		},
   		backgroundImage: {
   			'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
   			'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))'
@@ -18,6 +23,20 @@ module.exports = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
+  			gtr: {
+  				paper: '#FFFFFF',
+  				ink: '#16181D',
+  				text: '#3D414A',
+  				muted: '#5B606B',
+  				faint: '#9AA0AB',
+  				rule: '#E3E5EA',
+  				rule2: '#D5D8DF',
+  				wire: '#C9CCD3',
+  				soft: '#F1F2F5',
+  				cobalt: '#2C46F0',
+  				'cobalt-hover': '#1A2FC4',
+  				mistake: '#C2410C'
+  			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

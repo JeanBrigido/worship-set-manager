@@ -4,6 +4,7 @@
   "description": "Church worship set management application",
   "private": true,
   "workspaces": [
+    "packages/*",
     "frontend",
     "backend"
   ],
