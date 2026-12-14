@@ -6,6 +6,7 @@ import { stopAllSound } from '@/lib/guitar/audio/engine';
 import { playChordRound } from '@/lib/guitar/audio/earSounds';
 import { explainNumber } from '@/lib/guitar/explain';
 import { useEarLevel } from '@/lib/guitar/practice/earLevels';
+import { recordChordAnswers } from '@/lib/guitar/practice/earStats';
 import { NumberLabel } from '../Chart';
 import { Feedback, LevelLine, NextButton, ORDINALS, PlayCircle } from './parts';
 
@@ -64,6 +65,8 @@ export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
     if (round.ask.every((i) => next[i] !== undefined)) {
       const correct = round.ask.every((i) => next[i] === round.numbers[i]);
       setMoved(record(correct));
+      // Per number and per mix-up, so the coach can say which ones you confuse.
+      void recordChordAnswers(round.ask.map((i) => ({ heard: round.numbers[i]!, picked: next[i]! })));
       onAnswer(correct, level, keyName(key, 'unicode'));
     }
   };

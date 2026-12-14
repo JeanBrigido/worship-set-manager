@@ -1,7 +1,7 @@
 'use client';
 
 import { INLAY_FRETS, STRING_LABELS, STRING_LETTERS, countUpFrom, fretMidi, pcLabel, pcNames } from '@wsm/theory';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { playNote } from '@/lib/guitar/audio/engine';
 import {
   FRET_LEVELS,
@@ -9,12 +9,14 @@ import {
   type FretLevelId,
   UNLOCK_AT,
   currentLevel,
+  describeItem,
+  fretHint,
   levelById,
   levelUnlocked,
   questionFor,
 } from '@/lib/guitar/practice/fretDrill';
 import { loadDrillStats, saveDrillStat, usePracticeRecorder } from '@/lib/guitar/practice/log';
-import { type ItemStat, mastery, pickNext, review } from '@/lib/guitar/practice/srs';
+import { type ItemStat, SLOW_MS, mastery, pickNext, review } from '@/lib/guitar/practice/srs';
 
 const STRING_ANSWERS = [4, 9, 2, 7, 11]; // E A D G B
 const NOTE_ANSWERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -23,19 +25,26 @@ const SOUND_PREF = 'wsm-guitar-fret-sound';
 export interface FretResult {
   correct: boolean;
   ms: number;
+  id: string;
+  /** Short name for the debrief: "F on the A string, fret 8". */
+  label: string;
 }
 
 /**
  * The fretboard drill: a dot on the neck, twelve answer buttons. Quick right
  * answers move on by themselves; wrong ones explain how to count to the note.
- * Used on its own page and inside the guided session (`embedded`).
+ * Used on its own page and inside the guided session (`embedded`). With
+ * `items`, it practices only those notes, for fixing a weak spot.
  */
 export function FretDrill({
   embedded = false,
+  items,
   onResult,
   onStreak,
 }: {
   embedded?: boolean;
+  /** Only these items, with no level tabs. */
+  items?: readonly string[];
   onResult?: (r: FretResult) => void;
   onStreak?: (streak: number) => void;
 }) {
@@ -48,6 +57,7 @@ export function FretDrill({
   const [times, setTimes] = useState<number[]>([]);
   const [tally, setTally] = useState({ answered: 0, correct: 0 });
   const [sound, setSound] = useState(true);
+  const [hint, setHint] = useState(false);
   const shownAt = useRef(0);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recorder = usePracticeRecorder('fretboard', !embedded);
@@ -63,7 +73,14 @@ export function FretDrill({
     };
   }, []);
 
-  const level: FretLevel | null = levelId ? levelById(levelId) : null;
+  const focusKey = items?.join(',') ?? '';
+  const focus = useMemo<FretLevel | null>(() => {
+    const ids = focusKey ? focusKey.split(',') : [];
+    if (!ids.length) return null;
+    const strings = ids.every((id) => id.startsWith('fret:s:'));
+    return { id: strings ? 'strings' : 'neck', name: 'Weak spot', question: strings ? 'Which string is this?' : 'What note is this?', why: '', items: ids };
+  }, [focusKey]);
+  const level: FretLevel | null = focus ?? (levelId ? levelById(levelId) : null);
 
   const next = useCallback(
     (avoid?: string) => {
@@ -72,6 +89,7 @@ export function FretDrill({
       setItemId(pickNext(level.items, stats, Date.now(), { avoid }));
       setPicked(null);
       setLastMs(null);
+      setHint(false);
       shownAt.current = performance.now();
     },
     [level, stats],
@@ -90,11 +108,14 @@ export function FretDrill({
   const answers = level.id === 'strings' ? STRING_ANSWERS : NOTE_ANSWERS;
   const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length / 1000 : null;
 
+  const answerName = level.id === 'strings' ? STRING_LETTERS[q.string]! : pcLabel(q.answerPc);
+
   const answer = (pc: number) => {
     if (answered) return;
     const ms = Math.round(performance.now() - shownAt.current);
     const correct = pc === q.answerPc;
-    const stat = review(stats[itemId], itemId, { correct, ms, now: Date.now() });
+    // A hinted answer doesn't move the note up: it still needs a clean one.
+    const stat = review(stats[itemId], itemId, { correct, ms: hint ? Math.max(ms, SLOW_MS + 1) : ms, now: Date.now() });
     const nextStats = { ...stats, [itemId]: stat };
     setStats(nextStats);
     void saveDrillStat(stat);
@@ -108,7 +129,7 @@ export function FretDrill({
     setTally(newTally);
     recorder.activity();
     recorder.setDetails({ level: level.name, ...newTally });
-    onResult?.({ correct, ms });
+    onResult?.({ correct, ms, id: itemId, label: `${answerName} on the ${describeItem(itemId)}` });
     if (sound) void playNote(fretMidi(q.string, q.fret ?? 0)).catch(() => undefined);
     if (correct) {
       advance.current = setTimeout(() => {
@@ -116,16 +137,17 @@ export function FretDrill({
         setItemId(pickNext(level.items, nextStats, Date.now(), { avoid: itemId }));
         setPicked(null);
         setLastMs(null);
+        setHint(false);
         shownAt.current = performance.now();
       }, 750);
     }
   };
 
-  const answerName = level.id === 'strings' ? STRING_LETTERS[q.string]! : pcLabel(q.answerPc);
   let feedback: string;
   if (!answered) {
-    feedback =
-      level.id === 'strings'
+    feedback = hint
+      ? `Hint: ${fretHint(itemId)}`
+      : level.id === 'strings'
         ? 'Low to high: E, A, D, G, B, E. “Eric Ate Dynamite, Good Bye Eric.”'
         : 'Use the dots on frets 3, 5 and 7 as landmarks, then count up from the nearest one.';
   } else if (right) {
@@ -147,6 +169,8 @@ export function FretDrill({
           {streak} in a row
         </p>
       )}
+      {focus ? null : (
+        <>
       <ol aria-label="Levels" className="mt-3 grid h-11 grid-cols-3 border-r-4 border-gtr-ink">
         {FRET_LEVELS.map((l, i) => {
           const open = levelUnlocked(i, stats);
@@ -179,6 +203,8 @@ export function FretDrill({
         {learned} of {level.items.length} learned
         {FRET_LEVELS.indexOf(level) < FRET_LEVELS.length - 1 ? `. The next level opens at ${UNLOCK_AT * 100}%.` : '.'}
       </p>
+        </>
+      )}
 
       <div className="mt-5 flex items-baseline justify-between">
         <h2 className="text-[26px] font-extrabold tracking-[-0.6px]">{level.question}</h2>
@@ -187,9 +213,17 @@ export function FretDrill({
 
       <Neck string={q.string} fret={q.fret} answered={answered} right={right} numbersOnTop={level.id === 'strings'} label={answered ? (level.id === 'strings' ? STRING_LETTERS[q.string]! : pcNames(q.answerPc).sharp) : ''} />
 
-      <p aria-live="polite" className={`mt-3.5 min-h-[42px] text-[15px] leading-snug ${!answered ? 'text-gtr-muted' : right ? 'text-gtr-cobalt' : 'text-gtr-mistake'}`}>
+      <p aria-live="polite" className={`mt-3.5 min-h-[42px] text-[15px] leading-snug ${!answered ? (hint ? 'text-gtr-ink' : 'text-gtr-muted') : right ? 'text-gtr-cobalt' : 'text-gtr-mistake'}`}>
         {feedback}
       </p>
+      {!answered && !hint && level.id !== 'strings' ? (
+        <button type="button" onClick={() => setHint(true)} className="-mt-1 mb-1 flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-cobalt">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+          </svg>
+          Show a hint
+        </button>
+      ) : null}
 
       <div className={`mt-2 grid gap-2 ${answers.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
         {answers.map((pc) => {

@@ -1,4 +1,4 @@
-import { STRING_LABELS, fretPc } from '@wsm/theory';
+import { STRING_LABELS, fretPc, pcNames } from '@wsm/theory';
 import { type ItemStat, mastery } from './srs';
 
 /**
@@ -91,4 +91,23 @@ export function describeItem(id: string): string {
   const q = questionFor(id);
   const s = `${STRING_LABELS[q.string]} string`;
   return q.fret === null ? `the ${s}` : q.fret === 0 ? `open ${s}` : `${s}, fret ${q.fret}`;
+}
+
+/**
+ * A nudge for a fretboard question that doesn't give the answer away: the
+ * nearest landmark and which way to count.
+ */
+export function fretHint(id: string): string {
+  const q = questionFor(id);
+  if (q.fret === null) return 'Count from the thickest string: E, A, D, G, B, E.';
+  const f = q.fret;
+  if (f === 0) return `An open string is just the string’s name.`;
+  if (f === 12) return 'Fret 12 is the open string’s note again, an octave up.';
+  const landmarks = [0, 5, 7, 12];
+  const others = landmarks.filter((l) => l !== f);
+  const from = others.reduce((best, l) => (Math.abs(l - f) < Math.abs(best - f) ? l : best), others[0]!);
+  const name = pcNames(fretPc(q.string, from)).sharp;
+  const where = from === 0 ? `The open ${STRING_LABELS[q.string]} string` : `Fret ${from}`;
+  const n = Math.abs(f - from);
+  return `${where} is ${name}. Count ${n} ${f > from ? 'up' : 'down'} from there, a half step a fret.`;
 }

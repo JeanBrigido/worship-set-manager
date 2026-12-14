@@ -30,7 +30,8 @@ export interface GuitarSong {
 
 export type NewSong = Omit<GuitarSong, 'id' | 'clientUpdatedAt' | 'deletedAt' | 'createdAt' | 'dirty' | 'builtIn'>;
 
-export type PracticeKind = 'session' | 'looper' | 'fretboard' | 'warmup' | 'ear' | 'song' | 'lesson';
+/** `theory` is a standalone no-guitar drill: numbers in keys or capo math (`details.drill`). */
+export type PracticeKind = 'session' | 'looper' | 'fretboard' | 'warmup' | 'ear' | 'song' | 'lesson' | 'theory';
 
 /** One practice session, recorded automatically. */
 export interface PracticeEntry {
