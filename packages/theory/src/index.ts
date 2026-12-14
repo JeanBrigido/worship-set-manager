@@ -8,3 +8,5 @@ export * from './detectKey';
 export * from './chart';
 export * from './progressions';
 export * from './parse';
+export * from './fretboard';
+export * from './loop';

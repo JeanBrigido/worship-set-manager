@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { GuitarSong } from './types';
+import type { DrillStatRow, GuitarSong, PracticeEntry } from './types';
 
 interface MetaRow {
   key: string;
@@ -13,12 +13,19 @@ interface MetaRow {
 class GuitarDb extends Dexie {
   songs!: Table<GuitarSong, string>;
   meta!: Table<MetaRow, string>;
+  practice!: Table<PracticeEntry, string>;
+  drill!: Table<DrillStatRow, string>;
 
   constructor() {
     super('wsm-guitar');
     this.version(1).stores({
       songs: 'id, clientUpdatedAt, dirty, deletedAt',
       meta: 'key',
+    });
+    // Phase 2: practice log and drill progress.
+    this.version(2).stores({
+      practice: 'id, startedAt, kind, dirty',
+      drill: 'id, dirty',
     });
   }
 }

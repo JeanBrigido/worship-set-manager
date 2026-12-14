@@ -1,7 +1,7 @@
 'use client';
 
 import { getMeta, guitarDb, setMeta } from './db';
-import type { GuitarSong } from './types';
+import type { DrillStatRow, GuitarSong, PracticeEntry } from './types';
 
 /**
  * Two-way sync between this device and the server, for signed-in users.
@@ -129,6 +129,124 @@ async function pull(): Promise<void> {
   await setMeta(CURSOR_KEY, serverTime);
 }
 
+// ---------------------------------------------------------------- practice log
+
+interface ServerEntry {
+  id: string;
+  kind: PracticeEntry['kind'];
+  startedAt: string;
+  seconds: number;
+  details: Record<string, unknown>;
+  clientUpdatedAt: string;
+  deletedAt: string | null;
+}
+
+const entryFromServer = (e: ServerEntry): PracticeEntry => ({
+  id: e.id,
+  kind: e.kind,
+  startedAt: new Date(e.startedAt).toISOString(),
+  seconds: e.seconds,
+  details: e.details ?? {},
+  clientUpdatedAt: new Date(e.clientUpdatedAt).toISOString(),
+  deletedAt: e.deletedAt ? new Date(e.deletedAt).toISOString() : null,
+  dirty: 0,
+});
+
+/** Same rule as songs: keep a local edit made after the copy was sent. */
+async function acceptEntry(server: PracticeEntry, sent?: PracticeEntry): Promise<void> {
+  const db = guitarDb();
+  await db.transaction('rw', db.practice, async () => {
+    const local = await db.practice.get(server.id);
+    if (local && local.dirty) {
+      const editedSinceSend = sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
+      if (editedSinceSend || (!sent && local.clientUpdatedAt > server.clientUpdatedAt)) return;
+    }
+    await db.practice.put(server);
+  });
+}
+
+async function pushPractice(): Promise<void> {
+  const dirty = await guitarDb().practice.where('dirty').equals(1).toArray();
+  for (const e of dirty) {
+    const body = await call(`/api/guitar/practice/${e.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        kind: e.kind,
+        startedAt: e.startedAt,
+        seconds: e.seconds,
+        details: e.details,
+        deletedAt: e.deletedAt,
+        clientUpdatedAt: e.clientUpdatedAt,
+      }),
+    });
+    await acceptEntry(entryFromServer((body.data as { entry: ServerEntry }).entry), e);
+  }
+}
+
+async function pullPractice(): Promise<void> {
+  const cursor = await getMeta('practiceCursor');
+  const url = cursor ? `/api/guitar/practice?since=${encodeURIComponent(cursor)}` : '/api/guitar/practice';
+  const { entries, serverTime } = (await call(url)).data as { entries: ServerEntry[]; serverTime: string };
+  for (const e of entries) await acceptEntry(entryFromServer(e));
+  await setMeta('practiceCursor', serverTime);
+}
+
+// ---------------------------------------------------------------- drill stats
+
+interface ServerStat {
+  itemId: string;
+  stat: Omit<DrillStatRow, 'id' | 'clientUpdatedAt' | 'dirty'>;
+  clientUpdatedAt: string;
+}
+
+const statFromServer = (s: ServerStat): DrillStatRow => ({
+  ...s.stat,
+  id: s.itemId,
+  clientUpdatedAt: new Date(s.clientUpdatedAt).toISOString(),
+  dirty: 0,
+});
+
+async function acceptStat(server: DrillStatRow, sent?: DrillStatRow): Promise<void> {
+  const db = guitarDb();
+  await db.transaction('rw', db.drill, async () => {
+    const local = await db.drill.get(server.id);
+    if (local && local.dirty) {
+      const editedSinceSend = sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
+      if (editedSinceSend || (!sent && local.clientUpdatedAt > server.clientUpdatedAt)) return;
+    }
+    await db.drill.put(server);
+  });
+}
+
+async function pushDrill(): Promise<void> {
+  const dirty = await guitarDb().drill.where('dirty').equals(1).toArray();
+  for (let i = 0; i < dirty.length; i += 200) {
+    const batch = dirty.slice(i, i + 200);
+    const body = await call('/api/guitar/drill-stats', {
+      method: 'PUT',
+      body: JSON.stringify({
+        stats: batch.map((r) => ({
+          itemId: r.id,
+          stat: { box: r.box, due: r.due, seen: r.seen, correct: r.correct, avgMs: r.avgMs, last: r.last },
+          clientUpdatedAt: r.clientUpdatedAt,
+        })),
+      }),
+    });
+    const sentById = new Map(batch.map((r) => [r.id, r]));
+    for (const s of (body.data as { stats: ServerStat[] }).stats) {
+      await acceptStat(statFromServer(s), sentById.get(s.itemId));
+    }
+  }
+}
+
+async function pullDrill(): Promise<void> {
+  const cursor = await getMeta('drillCursor');
+  const url = cursor ? `/api/guitar/drill-stats?since=${encodeURIComponent(cursor)}` : '/api/guitar/drill-stats';
+  const { stats, serverTime } = (await call(url)).data as { stats: ServerStat[]; serverTime: string };
+  for (const s of stats) await acceptStat(statFromServer(s));
+  await setMeta('drillCursor', serverTime);
+}
+
 let running: Promise<SyncStatus> | null = null;
 let again = false;
 const listeners = new Set<(s: SyncStatus) => void>();
@@ -173,6 +291,10 @@ export async function syncNow(): Promise<SyncStatus> {
         again = false;
         await push();
         await pull();
+        await pushPractice();
+        await pullPractice();
+        await pushDrill();
+        await pullDrill();
       } while (again);
       setStatus('idle');
       return 'idle' as const;

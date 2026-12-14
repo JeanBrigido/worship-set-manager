@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react';
 
 /** Page column: mobile-first, comfortable on a tablet on a music stand. */
 export function Page({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -143,5 +143,82 @@ export function TextField({ label, hint, ...props }: ComponentProps<'input'> & {
       />
       {hint ? <span className="text-sm text-gtr-muted">{hint}</span> : null}
     </label>
+  );
+}
+
+/**
+ * − value + control. Holding a button repeats, so tempo can be swept with
+ * one thumb.
+ */
+export function Stepper({
+  label,
+  value,
+  onDown,
+  onUp,
+  downLabel,
+  upLabel,
+  className = '',
+}: {
+  label: string;
+  value: ReactNode;
+  onDown: () => void;
+  onUp: () => void;
+  downLabel: string;
+  upLabel: string;
+  className?: string;
+}) {
+  return (
+    <div className={`flex h-14 items-center justify-between rounded-[14px] border-[1.5px] border-gtr-rule2 ${className}`}>
+      <HoldButton label={downLabel} onStep={onDown}>
+        −
+      </HoldButton>
+      <span className="text-center leading-tight">
+        <span className="block text-xs text-gtr-muted">{label}</span>
+        <span className="text-xl font-extrabold tabular-nums">{value}</span>
+      </span>
+      <HoldButton label={upLabel} onStep={onUp}>
+        +
+      </HoldButton>
+    </div>
+  );
+}
+
+function HoldButton({ label, onStep, children }: { label: string; onStep: () => void; children: ReactNode }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const step = useRef(onStep);
+  step.current = onStep;
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const repeat = (delay: number) => {
+    timer.current = setTimeout(() => {
+      step.current();
+      repeat(90);
+    }, delay);
+  };
+  useEffect(() => stop, []);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="h-full w-12 text-[22px] text-gtr-ink"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        step.current();
+        repeat(450);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          step.current();
+        }
+      }}
+    >
+      {children}
+    </button>
   );
 }

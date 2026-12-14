@@ -16,7 +16,18 @@ declare global {
 declare const self: ServiceWorkerGlobalScope;
 
 const PAGES_CACHE = 'guitar-pages';
-const GUITAR_PAGES = ['/guitar', '/guitar/songs', '/guitar/songs/new', '/guitar/song', '/guitar/song/practice', '/guitar/song/edit'];
+const GUITAR_PAGES = [
+  '/guitar',
+  '/guitar/songs',
+  '/guitar/songs/new',
+  '/guitar/song',
+  '/guitar/song/practice',
+  '/guitar/song/edit',
+  '/guitar/session',
+  '/guitar/looper',
+  '/guitar/fretboard',
+  '/guitar/log',
+];
 
 /** Song pages differ only by ?id=, so cache them by path alone. */
 const byPath = {

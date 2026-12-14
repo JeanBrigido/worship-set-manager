@@ -6,8 +6,10 @@ import {
   keyName,
   numberToChord,
   shapeKeyFor,
+  formatNumber,
   summarizeProgressions,
 } from '@wsm/theory';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { BarRow, NumberLabel, numberSpeech } from '@/components/guitar/Chart';
@@ -40,6 +42,16 @@ export function PracticeView({ id }: { id: string }) {
   const sections = summarizeProgressions(song.chart);
   const used = chordsUsed(song.chart);
   const shapeKey = capo ? shapeKeyFor(key, capo) : null;
+  const looperHref = (loop: Parameters<typeof numberToChord>[0][], section: string) => {
+    const q = new URLSearchParams({
+      n: loop.map((c) => formatNumber(c)).join(','),
+      key: keyName(key),
+      bpm: String(song.tempo ?? 72),
+      sig: song.timeSignature?.startsWith('3') ? '3' : '4',
+      from: `${song.title}, ${section.toLowerCase()}`,
+    });
+    return `/guitar/looper?${q.toString()}`;
+  };
   const names = (chords: Parameters<typeof numberToChord>[0][], k = key) =>
     chords.map((c) => formatChord(numberToChord(c, k), 'unicode')).join('  ');
 
@@ -78,6 +90,15 @@ export function PracticeView({ id }: { id: string }) {
             {s.progression.length > s.loop.length * s.repeats ? (
               <p className="mt-1 text-sm text-gtr-muted">Ends differently the last time through. Check the chart for the ending.</p>
             ) : null}
+            <Link
+              href={looperHref(s.loop, s.name)}
+              className="gtr-press mt-4 flex h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-gtr-rule2 text-[15px] font-bold text-gtr-ink"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7 4.5v15l12-7.5z" />
+              </svg>
+              Play this loop in the looper
+            </Link>
           </section>
         ))}
       </div>

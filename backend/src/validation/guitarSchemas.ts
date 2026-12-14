@@ -68,3 +68,43 @@ export const deleteGuitarSongSchema = z.object({
 });
 
 export type UpsertGuitarSongInput = z.infer<typeof upsertGuitarSongSchema>;
+
+// ---------------------------------------------------------------- practice
+
+/** Small JSON object of practice details; size-capped so a log entry stays a log entry. */
+const detailsSchema = z
+  .record(z.string(), z.unknown())
+  .refine((v) => JSON.stringify(v).length <= 8000, "Details too large");
+
+export const practiceIdSchema = z.string().uuid();
+
+export const upsertPracticeEntrySchema = z.object({
+  kind: z.enum(["session", "looper", "fretboard", "warmup", "ear", "song"]),
+  startedAt: z.coerce.date(),
+  seconds: z.number().int().min(0).max(6 * 3600),
+  details: detailsSchema,
+  deletedAt: z.coerce.date().nullish(),
+  clientUpdatedAt: z.coerce.date(),
+});
+
+export const drillStatSchema = z.object({
+  box: z.number().int().min(0).max(20),
+  due: z.number().int().min(0),
+  seen: z.number().int().min(0),
+  correct: z.number().int().min(0),
+  avgMs: z.number().int().min(0).max(600_000).nullable(),
+  last: z.number().int().min(0),
+});
+
+export const putDrillStatsSchema = z.object({
+  stats: z
+    .array(
+      z.object({
+        itemId: z.string().regex(/^[a-z0-9:_-]{1,64}$/i),
+        stat: drillStatSchema,
+        clientUpdatedAt: z.coerce.date(),
+      })
+    )
+    .min(1)
+    .max(200),
+});

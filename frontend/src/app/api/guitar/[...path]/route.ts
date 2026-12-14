@@ -11,7 +11,7 @@ import { generateJwtToken } from '@/lib/jwt';
 export const dynamic = 'force-dynamic';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-const ALLOWED = /^songs(\/[0-9a-f-]{36})?$/i;
+const ALLOWED = /^(songs(\/[0-9a-f-]{36})?|practice(\/[0-9a-f-]{36})?|drill-stats)$/i;
 
 async function forward(request: NextRequest, path: string[], method: string) {
   const sub = path.join('/');

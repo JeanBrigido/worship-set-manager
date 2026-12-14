@@ -29,3 +29,32 @@ export interface GuitarSong {
 }
 
 export type NewSong = Omit<GuitarSong, 'id' | 'clientUpdatedAt' | 'deletedAt' | 'createdAt' | 'dirty' | 'builtIn'>;
+
+export type PracticeKind = 'session' | 'looper' | 'fretboard' | 'warmup' | 'ear' | 'song';
+
+/** One practice session, recorded automatically. */
+export interface PracticeEntry {
+  id: string;
+  kind: PracticeKind;
+  /** ISO time the practice started. */
+  startedAt: string;
+  seconds: number;
+  /** What was practiced: steps, key, progression, accuracy... Kept small. */
+  details: Record<string, unknown>;
+  clientUpdatedAt: string;
+  deletedAt: string | null;
+  dirty: 0 | 1;
+}
+
+/** Spaced-repetition state for one drill item, as stored on this device. */
+export interface DrillStatRow {
+  id: string;
+  box: number;
+  due: number;
+  seen: number;
+  correct: number;
+  avgMs: number | null;
+  last: number;
+  clientUpdatedAt: string;
+  dirty: 0 | 1;
+}

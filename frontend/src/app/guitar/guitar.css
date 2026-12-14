@@ -102,3 +102,29 @@
     transition-duration: 0s !important;
   }
 }
+
+/* Looper playhead: one beat's travel, restarted on every beat so it never drifts from the sound. */
+@keyframes gtr-head {
+  from { left: var(--from); }
+  to { left: var(--to); }
+}
+.gtr-head { animation: gtr-head var(--beat) linear both; }
+
+/* A big chord number arrives from below on each change. */
+@keyframes gtr-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-rise { display: inline-block; animation: gtr-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Fretboard: the answer dot pops in. */
+@keyframes gtr-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-pop { animation: gtr-pop 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gtr-head { animation: none; left: var(--from); }
+  .gtr-rise, .gtr-pop { animation: none; }
+}

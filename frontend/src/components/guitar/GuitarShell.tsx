@@ -31,6 +31,12 @@ const TABS = [
       </>
     ),
   },
+  {
+    href: '/guitar/log',
+    label: 'Practice',
+    match: (p: string) => p === '/guitar/log',
+    icon: <path d="M5 20V12M10 20V6M15 20v-9M20 20V4" />,
+  },
 ];
 
 function SyncBridge() {

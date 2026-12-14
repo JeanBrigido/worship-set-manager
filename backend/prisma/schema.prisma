@@ -38,6 +38,8 @@ model User {
   userInstruments     UserInstrument[]
   worshipSetsLed      WorshipSet[]          @relation("WorshipSetLeader")
   guitarSongs         GuitarSong[]
+  guitarPractice      GuitarPracticeEntry[]
+  guitarDrillStats    GuitarDrillStat[]
 }
 
 /// ///////////////////////////////////////////////////
@@ -439,6 +441,40 @@ model GuitarSong {
   updatedAt               DateTime         @updatedAt
   user                    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, updatedAt])
+}
+
+/// One practice session in the guitar section, recorded automatically on the
+/// device (guided session, looper, fretboard drill...). Ids come from the device.
+model GuitarPracticeEntry {
+  id              String    @id
+  userId          String
+  /// session, looper, fretboard, warmup, ear, song
+  kind            String
+  startedAt       DateTime
+  seconds         Int
+  /// What was practiced: steps, keys, progression, accuracy...
+  details         Json
+  clientUpdatedAt DateTime
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+/// Spaced-repetition state for one drill item (e.g. "fret:n:0:5"), per user.
+model GuitarDrillStat {
+  userId          String
+  itemId          String
+  /// { box, due, seen, correct, avgMs, last }
+  stat            Json
+  clientUpdatedAt DateTime
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
   @@index([userId, updatedAt])
 }
 

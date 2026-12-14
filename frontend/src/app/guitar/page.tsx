@@ -6,7 +6,9 @@ import { useSession } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { BarRow } from '@/components/guitar/Chart';
 import { SongRow } from '@/components/guitar/SongRow';
-import { Page, PrimaryLink, SectionHeading, Tip } from '@/components/guitar/ui';
+import { Page, PrimaryLink, SecondaryLink, SectionHeading, Tip } from '@/components/guitar/ui';
+import { streakDays, usePracticeSince } from '@/lib/guitar/practice/log';
+import { formatDuration } from '@/lib/guitar/practice/signals';
 import { getSong, recentIds } from '@/lib/guitar/songs';
 import { type SyncStatus, onSyncStatus, syncStatus } from '@/lib/guitar/sync';
 import type { GuitarSong } from '@/lib/guitar/types';
@@ -39,10 +41,15 @@ export default function TodayPage() {
   const [now, setNow] = useState<Date | null>(null);
   const [recent, setRecent] = useState<GuitarSong[]>([]);
   const [sync, setSync] = useState<SyncStatus>('idle');
+  const [since] = useState(() => new Date(Date.now() - 60 * 86_400_000));
+  const { data: practice } = usePracticeSince(since);
+  const [minutes, setMinutes] = useState(15);
 
   useEffect(() => {
     setNow(new Date());
     setSync(syncStatus());
+    const savedMinutes = Number(localStorage.getItem('wsm-guitar-session-minutes'));
+    if (savedMinutes) setMinutes(savedMinutes);
     const off = onSyncStatus(setSync);
     void Promise.all(recentIds().slice(0, 3).map(getSong)).then((songs) =>
       setRecent(songs.filter((s): s is GuitarSong => !!s)),
@@ -56,6 +63,10 @@ export default function TodayPage() {
   const prog = COMMON_PROGRESSIONS[day % COMMON_PROGRESSIONS.length]!;
   const chords = progressionNumbers(prog);
   const firstName = session?.user?.name?.split(' ')[0];
+  const streak = practice ? streakDays(practice) : 0;
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const weekSeconds = (practice ?? []).filter((e) => Date.parse(e.startedAt) >= weekAgo).reduce((a, e) => a + e.seconds, 0);
+  const practicedToday = (practice ?? []).some((e) => new Date(e.startedAt).toDateString() === new Date().toDateString());
 
   return (
     <Page className="pt-8">
@@ -68,10 +79,39 @@ export default function TodayPage() {
         {now ? `${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.` : ' '}
       </h1>
       <p className="mt-3 text-[17px] leading-[1.45] text-gtr-text">
-        Today’s loop is below. Play it in G, then open a song and flip it to numbers.
+        {practicedToday
+          ? 'You’ve practiced today. Another round, or a song?'
+          : 'Warm-up, fretboard, looper and ear, planned around your weak spots.'}
       </p>
 
-      <section aria-label="Today’s progression" className="mt-8">
+      <PrimaryLink href={`/guitar/session?min=${minutes}`} className="mt-6">
+        {practicedToday ? 'Start another session' : 'Start today’s session'}
+        <span className="ml-2 font-semibold opacity-80">{minutes} min</span>
+      </PrimaryLink>
+      <p className="mt-3 text-center text-sm text-gtr-muted">
+        {streak ? `${streak} ${streak === 1 ? 'day' : 'days'} in a row. ` : ''}
+        {weekSeconds ? `${formatDuration(weekSeconds)} this week.` : 'Fifteen minutes a day is plenty.'}
+      </p>
+
+      <nav aria-label="Practice tools" className="mt-8 border-t border-gtr-rule">
+        {[
+          { href: '/guitar/looper', title: 'Looper', note: 'Play along with a progression in any key' },
+          { href: '/guitar/fretboard', title: 'Fretboard', note: 'Learn where the notes are' },
+          { href: '/guitar/log', title: 'Practice log', note: 'Streaks and minutes, saved by themselves' },
+        ].map((t) => (
+          <Link key={t.href} href={t.href} className="flex min-h-[60px] items-center justify-between gap-4 border-b border-gtr-rule py-2 text-gtr-ink">
+            <span>
+              <span className="block text-[17px] font-bold">{t.title}</span>
+              <span className="block text-sm text-gtr-muted">{t.note}</span>
+            </span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="flex-none text-gtr-faint">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        ))}
+      </nav>
+
+      <section aria-label="Today’s progression" className="mt-10">
         <div className="mb-3 flex items-baseline justify-between gap-4">
           <SectionHeading>{prog.name}</SectionHeading>
           <span className="text-sm text-gtr-muted">Today’s loop</span>
@@ -84,9 +124,10 @@ export default function TodayPage() {
         <p className="mt-3 text-[15px] leading-normal text-gtr-text">{prog.note}</p>
       </section>
 
-      <PrimaryLink href={`/guitar/song?id=seed-progression-${prog.id}`} className="mt-6">
-        Open this loop
-      </PrimaryLink>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <SecondaryLink href={`/guitar/looper?prog=${prog.id}&key=G`}>Play it in the looper</SecondaryLink>
+        <SecondaryLink href={`/guitar/song?id=seed-progression-${prog.id}`}>Open the chart</SecondaryLink>
+      </div>
 
       {recent.length ? (
         <section className="mt-10" aria-label="Recent songs">

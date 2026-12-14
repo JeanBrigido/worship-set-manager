@@ -1,6 +1,7 @@
 import express, { Router } from "express";
 import { authMiddleware } from "../middleware/authMiddleware";
 import * as guitarSongs from "../controllers/guitarSongsController";
+import * as practice from "../controllers/guitarPracticeController";
 
 /**
  * Base path: /api/guitar
@@ -16,5 +17,10 @@ router.use(authMiddleware);
 router.get("/songs", guitarSongs.listGuitarSongs);
 router.put("/songs/:id", guitarSongs.upsertGuitarSong);
 router.delete("/songs/:id", guitarSongs.deleteGuitarSong);
+
+router.get("/practice", practice.listPractice);
+router.put("/practice/:id", practice.upsertPractice);
+router.get("/drill-stats", practice.listDrillStats);
+router.put("/drill-stats", practice.putDrillStats);
 
 export default router;
