@@ -122,7 +122,7 @@ export function TimingView() {
     return <RetryView result={run.result} method={run.method} onSpeaker={speaker} onPlay={playAlong} />;
   }
   const st = run.state;
-  if (st === 'denied' || st === 'no-mic' || st === 'unsupported' || st === 'failed') return <MicView problem={st} onRetry={speaker} />;
+  if (st === 'denied' || st === 'no-mic' || st === 'unsupported' || st === 'failed') return <MicView problem={st} detail={run.detail} onRetry={speaker} />;
   return <StartView saved={saved} onSpeaker={speaker} onPlay={playAlong} />;
 }
 
@@ -387,13 +387,14 @@ const MIC_TEXT: Record<MicProblem, { title: string; body: string }> = {
   failed: { title: 'The mic didn’t start', body: 'Something else may be using it, like a call or a recording app. Close that and try again.' },
 };
 
-function MicView({ problem, onRetry }: { problem: MicProblem; onRetry: () => void }) {
+function MicView({ problem, detail, onRetry }: { problem: MicProblem; detail: string; onRetry: () => void }) {
   const text = MIC_TEXT[problem];
   return (
     <Page className="flex min-h-[100dvh] flex-col pb-6">
       <BackLink href="/tools" label="Back to tools" />
       <h1 className="mt-2 font-display text-[32px] font-extrabold leading-[1.05]">{text.title}</h1>
       <p className="mt-2.5 text-[17px] leading-normal text-gtr-text">{text.body}</p>
+      {detail && problem === 'failed' ? <p className="mt-4 break-words text-[13px] text-gtr-muted">The browser said: {detail}</p> : null}
       <div className="mt-auto flex flex-col pt-8">
         {problem === 'denied' || problem === 'failed' ? <PrimaryButton onClick={onRetry}>Try again</PrimaryButton> : null}
         {problem === 'denied' ? (
