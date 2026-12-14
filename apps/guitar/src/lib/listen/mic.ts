@@ -1,6 +1,6 @@
 'use client';
 
-import { loadTone } from '@/lib/guitar/audio/engine';
+import { loadTone, setMicOpen } from '@/lib/guitar/audio/engine';
 
 /**
  * Microphone capture for listening features. It uses the same audio clock as
@@ -83,12 +83,15 @@ export async function openMic(onWindow: (w: MicWindow) => void, opts: MicOptions
     throw new MicError('unsupported');
   }
 
+  // iOS refuses the mic while the page's audio is set to playback only.
+  setMicOpen(true);
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
     });
   } catch (err) {
+    setMicOpen(false);
     throw new MicError(problemFor(err), String(err));
   }
 
@@ -129,10 +132,12 @@ export async function openMic(onWindow: (w: MicWindow) => void, opts: MicOptions
         node.disconnect();
         mute.disconnect();
         stream.getTracks().forEach((t) => t.stop());
+        setMicOpen(false);
       },
     };
   } catch (err) {
     stream.getTracks().forEach((t) => t.stop());
+    setMicOpen(false);
     throw err instanceof MicError ? err : new MicError('failed', String(err));
   }
 }
