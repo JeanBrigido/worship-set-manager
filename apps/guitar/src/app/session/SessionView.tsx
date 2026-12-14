@@ -344,7 +344,7 @@ export function SessionView() {
               </section>
             ) : null}
             {wrap.debrief.tip ? (
-              <section className="mt-6 rounded-[14px] bg-gtr-soft px-4 py-3.5">
+              <section className="mt-6 rounded-btn bg-gtr-soft px-4 py-3.5">
                 <h2 className="text-[15px] font-extrabold">Tip for next time</h2>
                 <p className="mt-1 text-[15px] leading-normal text-gtr-ink">{wrap.debrief.tip}</p>
               </section>
@@ -452,7 +452,7 @@ export function SessionView() {
         <button
           type="button"
           onClick={() => (last ? finish() : setIndex(index + 1))}
-          className={`gtr-press flex h-16 w-full items-center justify-center rounded-[14px] text-lg font-bold text-white ${
+          className={`gtr-press flex h-16 w-full items-center justify-center rounded-btn text-lg font-bold text-white ${
             timeUp ? 'bg-gtr-ink' : 'bg-gtr-ink/90'
           }`}
         >

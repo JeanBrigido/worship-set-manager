@@ -41,7 +41,7 @@ export default function SongsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by title or artist"
-            className="h-[52px] w-full rounded-[14px] border-[1.5px] border-gtr-rule2 bg-white pl-11 pr-4 text-[17px] placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
+            className="h-[52px] w-full rounded-btn border-[1.5px] border-gtr-rule2 bg-white pl-11 pr-4 text-[17px] placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
           />
         </label>
       </div>

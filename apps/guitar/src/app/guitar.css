@@ -195,3 +195,51 @@
 @media (prefers-reduced-motion: reduce) {
   .gtr-wipe { animation: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Celluloid motion: "Flick". Springy and physical; every move answers a strum,
+   a tap or the beat. Reduced motion keeps the meaning (shape, tilt, fill) and
+   drops spins, arcs and bounces: marks appear in place with a 120 ms fade.
+   --------------------------------------------------------------------------- */
+
+/* A hit: the pick flicks up and settles. */
+@keyframes gtr-flick {
+  0% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-8px) rotate(-6deg); }
+  100% { transform: none; }
+}
+.gtr-flick { transform-origin: 50% 90%; animation: gtr-flick var(--gtr-t-flick) var(--gtr-flick) both; }
+
+/* Early or late: the pick tips toward the side it missed by. */
+.gtr-tilt-l, .gtr-tilt-r { transform-origin: 50% 90%; transition: transform var(--gtr-t-tilt) var(--gtr-flick); }
+.gtr-tilt-l { transform: rotate(-20deg); }
+.gtr-tilt-r { transform: rotate(20deg); }
+
+/* A pick earned or a string in tune: it drops into its slot with a little bounce. */
+@keyframes gtr-drop {
+  0% { opacity: 0; transform: translateY(-28px) rotate(-10deg); }
+  55% { opacity: 1; transform: translateY(4px) rotate(2deg); }
+  78% { transform: translateY(-2px) rotate(0); }
+  100% { opacity: 1; transform: none; }
+}
+.gtr-drop { animation: gtr-drop var(--gtr-t-drop) cubic-bezier(0.3, 0, 0.3, 1) both; }
+
+/* XP: celluloid fills a pick from the tip up. */
+.gtr-meter { transition: transform var(--gtr-t-fill) cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Rendered picks and badges: their soft shadow fades out instead of ending in a square. */
+.gtr-render {
+  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+}
+
+@keyframes gtr-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gtr-flick, .gtr-drop { animation: gtr-fade 120ms linear both; }
+  .gtr-tilt-l, .gtr-tilt-r { transition: none; }
+  .gtr-meter { transition: none; }
+}

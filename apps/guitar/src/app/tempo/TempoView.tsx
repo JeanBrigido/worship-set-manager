@@ -88,7 +88,7 @@ export function TempoView() {
                       setLastClean(false);
                       setRound((r) => r + 1);
                     }}
-                    className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-[14px] border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
+                    className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
                   >
                     Keep climbing: {row.next} bpm
                   </button>
@@ -98,7 +98,7 @@ export function TempoView() {
               <button
                 type="button"
                 onClick={() => setClimbing(true)}
-                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-[14px] bg-gtr-ink text-lg font-bold text-white"
+                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink text-lg font-display font-extrabold text-white"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 19V5" />

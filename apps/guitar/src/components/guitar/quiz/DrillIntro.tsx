@@ -55,7 +55,7 @@ export function DrillIntro({ walk, onStart, embedded = false }: { walk: Walkthro
       <button
         type="button"
         onClick={() => onStart(true)}
-        className="gtr-press mt-6 flex h-[60px] w-full items-center justify-center rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white hover:bg-gtr-text"
+        className="gtr-press mt-6 flex h-[60px] w-full items-center justify-center rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white hover:bg-gtr-text"
       >
         Try three with hints
       </button>

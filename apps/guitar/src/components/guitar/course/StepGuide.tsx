@@ -102,7 +102,7 @@ function DemoSheet({ demo, onClose }: { demo: DemoSpec; onClose: () => void }) {
       >
         <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-sm bg-gtr-rule2" />
         <DemoPlayer demo={demo} />
-        <button ref={done} type="button" onClick={onClose} className="gtr-press mt-4 h-[52px] w-full rounded-xl bg-gtr-ink text-[15px] font-bold text-white">
+        <button ref={done} type="button" onClick={onClose} className="gtr-press mt-4 h-[52px] w-full rounded-btn bg-gtr-ink text-[15px] font-display font-extrabold text-white">
           Back to practice
         </button>
       </div>

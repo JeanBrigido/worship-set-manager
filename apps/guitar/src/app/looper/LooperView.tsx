@@ -136,7 +136,7 @@ export function LooperView() {
           type="button"
           aria-expanded={improv}
           onClick={() => setImprov((v) => !v)}
-          className={`gtr-press mt-5 h-12 w-full rounded-[12px] text-[15px] font-bold ${improv ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+          className={`gtr-press mt-5 h-12 w-full rounded-[12px] text-[15px] font-display font-extrabold ${improv ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
         >
           {improv ? 'Hide the scale' : 'Show the scale to improvise'}
         </button>
@@ -253,7 +253,7 @@ export function LooperView() {
           <button
             type="button"
             onClick={loop.toggle}
-            className={`gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-[14px] text-lg font-bold text-white transition-colors ${
+            className={`gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn text-lg font-bold text-white transition-colors ${
               loop.playing ? 'bg-gtr-text' : 'bg-gtr-ink hover:bg-gtr-text'
             }`}
           >

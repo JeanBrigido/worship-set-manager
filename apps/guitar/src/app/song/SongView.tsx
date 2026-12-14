@@ -88,7 +88,7 @@ export function SongView({ id }: { id: string }) {
       <PageTitle sub={sub || undefined}>{song.title}</PageTitle>
 
       <div className="mt-6 flex items-center gap-3">
-        <div className="flex h-[52px] items-center rounded-[14px] border-[1.5px] border-gtr-rule2">
+        <div className="flex h-[52px] items-center rounded-btn border-[1.5px] border-gtr-rule2">
           <button type="button" onClick={() => transpose(-1)} aria-label="Transpose down a half step" className="h-full w-12 text-[22px]">
             −
           </button>

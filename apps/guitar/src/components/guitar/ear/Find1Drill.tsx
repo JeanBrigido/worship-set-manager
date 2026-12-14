@@ -99,7 +99,7 @@ export function Find1Drill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
               type="button"
               disabled={!started || (busy && !answered)}
               onClick={() => pick(i)}
-              className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-[14px] border-[1.5px] ${
+              className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-btn border-[1.5px] ${
                 isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
               } disabled:opacity-50`}
             >

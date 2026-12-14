@@ -52,7 +52,7 @@ export function ImprovPanel({ songKey, chord, chordLabel }: { songKey: Key; chor
             type="button"
             aria-pressed={posIndex === i}
             onClick={() => setPosIndex(i)}
-            className={`gtr-press h-10 flex-none rounded-[10px] px-3 text-sm font-bold ${posIndex === i ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+            className={`gtr-press h-10 flex-none rounded-[10px] px-3 text-sm font-display font-extrabold ${posIndex === i ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
           >
             {i === null ? 'Whole neck' : `${positions[i]!.shape} shape`}
           </button>

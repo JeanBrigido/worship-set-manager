@@ -87,7 +87,7 @@ export function ExplainSheet({ id, onClose }: { id: string; onClose: () => void 
               {term.hear.length > 1 ? `Hear ${term.hear.join(' then ')}` : 'Hear it'}
             </button>
           ) : null}
-          <button ref={done} type="button" onClick={onClose} className="gtr-press h-[52px] rounded-xl bg-gtr-ink text-[15px] font-bold text-white">
+          <button ref={done} type="button" onClick={onClose} className="gtr-press h-[52px] rounded-btn bg-gtr-ink text-[15px] font-display font-extrabold text-white">
             Got it
           </button>
         </div>

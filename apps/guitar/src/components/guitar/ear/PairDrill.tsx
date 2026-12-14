@@ -92,7 +92,7 @@ export function PairDrill({ pair, onAnswer }: { pair: [string, string]; onAnswer
               type="button"
               disabled={!started}
               onClick={() => choose(n)}
-              className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-[14px] border-2 disabled:opacity-40 ${
+              className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-btn border-2 disabled:opacity-40 ${
                 isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrongPick ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
               }`}
             >

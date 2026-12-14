@@ -255,7 +255,7 @@ export function FretDrill({
         <button
           type="button"
           onClick={() => next(itemId)}
-          className={`gtr-press h-14 flex-1 rounded-[14px] text-[17px] font-bold ${answered && !right ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+          className={`gtr-press h-14 flex-1 rounded-btn text-[17px] font-display font-extrabold ${answered && !right ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
         >
           {answered ? 'Next note' : 'Skip'}
         </button>
@@ -267,7 +267,7 @@ export function FretDrill({
             setSound(on);
             localStorage.setItem(SOUND_PREF, on ? 'on' : 'off');
           }}
-          className={`h-14 rounded-[14px] px-4 text-sm font-semibold ${sound ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+          className={`h-14 rounded-btn px-4 text-sm font-semibold ${sound ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
         >
           {sound ? 'Sound on' : 'Sound off'}
         </button>

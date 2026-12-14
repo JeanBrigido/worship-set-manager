@@ -207,7 +207,7 @@ export function QuizDrill({
           <div className="mt-3">
             <Strip cells={q.strip} hit={q.stripHit} walked />
           </div>
-          <button type="button" onClick={() => next()} className="gtr-press mt-4 h-14 w-full rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
+          <button type="button" onClick={() => next()} className="gtr-press mt-4 h-14 w-full rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
             Next question
           </button>
         </div>

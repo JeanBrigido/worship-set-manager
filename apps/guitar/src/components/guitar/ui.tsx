@@ -21,16 +21,17 @@ export function BackLink({ href, label }: { href: string; label: string }) {
 export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <header>
-      <h1 className="mt-2 text-[36px] font-extrabold leading-none tracking-[-1.2px]">{children}</h1>
+      <h1 className="mt-2 font-display text-[34px] font-extrabold leading-none tracking-[-0.6px]">{children}</h1>
       {sub ? <p className="mt-2 text-[15px] text-gtr-muted">{sub}</p> : null}
     </header>
   );
 }
 
+// Primary: 64 tall in the thumb's reach, ink with Gabarito. Secondary: a white card button.
 const primary =
-  'gtr-press flex h-[60px] items-center justify-center gap-2.5 rounded-[14px] bg-gtr-ink px-6 text-[17px] font-bold text-white hover:bg-gtr-text disabled:opacity-40 disabled:active:scale-100';
+  'gtr-press flex h-16 items-center justify-center gap-2.5 rounded-btn bg-gtr-ink px-6 font-display text-[20px] font-extrabold text-white hover:bg-gtr-text disabled:opacity-40 disabled:active:scale-100';
 const secondary =
-  'gtr-press flex h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-gtr-rule2 px-4 text-[15px] font-bold text-gtr-ink hover:border-gtr-ink disabled:opacity-40';
+  'gtr-press flex h-12 items-center justify-center gap-2 rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink disabled:opacity-40';
 
 export function PrimaryButton(props: ComponentProps<'button'>) {
   return <button type="button" {...props} className={`${primary} ${props.className ?? ''}`} />;
@@ -51,14 +52,14 @@ export function SecondaryLink(props: ComponentProps<typeof Link>) {
 /** Bottom action that floats over the page, fading the content beneath it. */
 export function BottomAction({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-gradient-to-b from-white/0 via-white via-30% to-white pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-gradient-to-b from-gtr-lining/0 via-gtr-lining via-30% to-gtr-lining pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
       <div className="pointer-events-auto mx-auto max-w-2xl px-6">{children}</div>
     </div>
   );
 }
 
 /**
- * Sliding segmented control. The white pill moves under the active option.
+ * Sliding segmented control. The white pill flicks under the active option.
  */
 export function Segmented<T extends string>({
   label,
@@ -78,16 +79,15 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={`relative grid h-[52px] rounded-[14px] bg-gtr-soft p-1 ${className}`}
+      className={`relative grid h-[52px] rounded-full bg-gtr-rule p-1 ${className}`}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       <span
         aria-hidden="true"
-        className="absolute bottom-1 left-1 top-1 rounded-[10px] bg-white shadow-[0_1px_3px_rgba(22,24,29,.12)]"
+        className="absolute bottom-1 left-1 top-1 rounded-full bg-gtr-card transition-transform duration-[260ms] ease-flick"
         style={{
           width: `calc((100% - 8px) / ${options.length})`,
           transform: `translateX(${index * 100}%)`,
-          transition: 'transform .25s cubic-bezier(.2,.8,.2,1)',
         }}
       />
       {options.map((o) => (
@@ -96,7 +96,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className="relative text-[15px] font-bold text-gtr-ink"
+          className="relative rounded-full text-[15px] font-semibold text-gtr-ink"
         >
           {o.label}
         </button>
@@ -105,14 +105,14 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Small toggle chip: ink when on, soft grey when off. */
+/** Toggle chip: an ink pill when on, a white one when off. */
 export function Chip({ on, children, ...props }: ComponentProps<'button'> & { on: boolean }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       {...props}
-      className={`h-10 rounded-[10px] px-3 text-sm font-semibold ${on ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'} ${props.className ?? ''}`}
+      className={`h-11 rounded-full border-2 px-4 text-sm font-semibold ${on ? 'border-gtr-ink bg-gtr-ink text-white' : 'border-gtr-rule bg-gtr-card text-gtr-ink'} ${props.className ?? ''}`}
     >
       {children}
     </button>
@@ -129,8 +129,13 @@ export function Tip({ lead, children }: { lead?: string; children: ReactNode }) 
   );
 }
 
+/** A white tile on the lining: the one card shape, radius 20. */
+export function Tile({ children, className = '', as: As = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'section' | 'li' }) {
+  return <As className={`rounded-tile bg-gtr-card p-4 ${className}`}>{children}</As>;
+}
+
 export function SectionHeading({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <h2 className={`text-xl font-bold tracking-[-0.3px] ${className}`}>{children}</h2>;
+  return <h2 className={`font-display text-[22px] font-extrabold ${className}`}>{children}</h2>;
 }
 
 export function TextField({ label, hint, ...props }: ComponentProps<'input'> & { label: string; hint?: string }) {
@@ -139,7 +144,7 @@ export function TextField({ label, hint, ...props }: ComponentProps<'input'> & {
       <span className="text-[15px] font-bold">{label}</span>
       <input
         {...props}
-        className={`h-12 rounded-xl border-[1.5px] border-gtr-rule2 bg-white px-3.5 text-[17px] text-gtr-ink placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none ${props.className ?? ''}`}
+        className={`h-12 rounded-btn border-2 border-gtr-rule bg-gtr-card px-3.5 text-[17px] text-gtr-ink placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none ${props.className ?? ''}`}
       />
       {hint ? <span className="text-sm text-gtr-muted">{hint}</span> : null}
     </label>
@@ -168,7 +173,7 @@ export function Stepper({
   className?: string;
 }) {
   return (
-    <div className={`flex h-14 items-center justify-between rounded-[14px] border-[1.5px] border-gtr-rule2 ${className}`}>
+    <div className={`flex h-14 items-center justify-between rounded-btn bg-gtr-card ${className}`}>
       <HoldButton label={downLabel} onStep={onDown}>
         −
       </HoldButton>

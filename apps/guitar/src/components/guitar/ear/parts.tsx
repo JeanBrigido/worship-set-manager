@@ -42,7 +42,7 @@ export function Feedback({ state, children }: { state: 'idle' | 'right' | 'wrong
 export function NextButton({ show, onClick, children = 'Next round', className = 'mt-2' }: { show: boolean; onClick: () => void; children?: ReactNode; className?: string }) {
   if (!show) return null;
   return (
-    <button type="button" onClick={onClick} className={`gtr-press h-14 w-full rounded-[14px] bg-gtr-ink text-base font-bold text-white ${className}`}>
+    <button type="button" onClick={onClick} className={`gtr-press h-14 w-full rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white ${className}`}>
       {children}
     </button>
   );

@@ -222,7 +222,7 @@ export function SpontaneousView() {
             {moved === 'up' ? <strong className="text-gtr-ink">Level up. </strong> : null}
             Level {level} of {SPONTANEOUS_LEVELS.length}: {lv.label.toLowerCase()}.
           </p>
-          <button type="button" onClick={() => void start()} className="gtr-press mt-8 h-16 w-full rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
+          <button type="button" onClick={() => void start()} className="gtr-press mt-8 h-16 w-full rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
             Start the band
           </button>
           {error ? <p className="mt-3 text-sm text-gtr-mistake">{error}</p> : null}
@@ -318,7 +318,7 @@ export function SpontaneousView() {
             <>
               <div className="mt-6 grid grid-cols-4 gap-2">
                 {palette.map((n) => (
-                  <button key={n} type="button" onClick={() => choose(n)} className="gtr-press h-[64px] rounded-[14px] border-[1.5px] border-gtr-rule2 text-gtr-ink">
+                  <button key={n} type="button" onClick={() => choose(n)} className="gtr-press h-[64px] rounded-btn border-[1.5px] border-gtr-rule2 text-gtr-ink">
                     <NumberLabel chord={num(n)} className="text-[26px] font-black" />
                   </button>
                 ))}
@@ -333,7 +333,7 @@ export function SpontaneousView() {
                         type="button"
                         aria-pressed={keyAnswer === k}
                         onClick={() => setKeyAnswer(k)}
-                        className={`gtr-press h-12 rounded-[12px] text-[15px] font-bold ${keyAnswer === k ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+                        className={`gtr-press h-12 rounded-[12px] text-[15px] font-display font-extrabold ${keyAnswer === k ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
                       >
                         {k === 'same' ? 'Same key' : 'New key'}
                       </button>
@@ -345,7 +345,7 @@ export function SpontaneousView() {
                 type="button"
                 disabled={!complete}
                 onClick={check}
-                className="gtr-press mt-5 h-14 w-full rounded-[14px] bg-gtr-ink text-base font-bold text-white disabled:bg-gtr-soft disabled:text-gtr-faint"
+                className="gtr-press mt-5 h-14 w-full rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white disabled:bg-gtr-soft disabled:text-gtr-faint"
               >
                 Check
               </button>
@@ -366,13 +366,13 @@ export function SpontaneousView() {
                   {line}
                 </p>
               ))}
-              <button type="button" onClick={keepGoing} className="gtr-press mt-6 h-14 w-full rounded-[14px] bg-gtr-ink text-base font-bold text-white">
+              <button type="button" onClick={keepGoing} className="gtr-press mt-6 h-14 w-full rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white">
                 Keep going
               </button>
             </div>
           ) : null}
 
-          <button type="button" onClick={stop} className="mt-4 h-12 w-full rounded-[14px] text-[15px] font-semibold text-gtr-muted">
+          <button type="button" onClick={stop} className="mt-4 h-12 w-full rounded-btn text-[15px] font-semibold text-gtr-muted">
             Stop the band
           </button>
         </>

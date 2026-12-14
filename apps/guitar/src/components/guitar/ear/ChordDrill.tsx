@@ -150,7 +150,7 @@ export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
             type="button"
             disabled={!started || done}
             onClick={() => choose(n)}
-            className="gtr-press h-[68px] rounded-[14px] border-[1.5px] border-gtr-rule2 text-gtr-ink disabled:opacity-40"
+            className="gtr-press h-[68px] rounded-btn border-[1.5px] border-gtr-rule2 text-gtr-ink disabled:opacity-40"
           >
             <NumberLabel chord={num(n)} className="text-[28px] font-black" />
           </button>

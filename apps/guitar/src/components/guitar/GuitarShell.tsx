@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useEffect } from 'react';
+import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
 import { setSyncEnabled, syncNow } from '@/lib/guitar/sync';
 
 /** Top-level screens show the tab bar; detail screens have a back arrow instead. */
@@ -86,7 +87,7 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
       {showTabs && (
         <nav
           aria-label="Guitar"
-          className="fixed inset-x-0 bottom-0 z-20 border-t border-gtr-rule bg-gtr-lining pb-[env(safe-area-inset-bottom)]"
+          className="fixed inset-x-0 bottom-0 z-20 rounded-t-tile bg-gtr-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_#DAD5E3]"
         >
           <div className="mx-auto grid h-[72px] max-w-2xl" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
             {TABS.map((tab) => {
@@ -96,13 +97,21 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
                   key={tab.href}
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex flex-col items-center justify-center gap-1 text-xs ${
+                  className={`flex flex-col items-center justify-center gap-0.5 text-xs ${
                     active ? 'font-bold text-gtr-ink' : 'font-semibold text-gtr-muted'
                   }`}
                 >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    {tab.icon}
-                  </svg>
+                  <span className="relative flex h-[34px] w-[34px] items-center justify-center">
+                    {active ? (
+                      // The active tab sits on an amber pick.
+                      <svg key={pathname} width="32" height="35" viewBox={PICK_VIEWBOX} aria-hidden="true" className="gtr-drop absolute -top-0.5">
+                        <path d={PICK_PATH} fill="#E0942F" />
+                      </svg>
+                    ) : null}
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="relative -mt-1.5">
+                      {tab.icon}
+                    </svg>
+                  </span>
                   {tab.label}
                 </Link>
               );

@@ -89,7 +89,7 @@ export function KeyDrill({ onAnswer }: { onAnswer: (correct: boolean, level: num
               type="button"
               disabled={!started || (busy && !answered) || answered}
               onClick={() => pick(i)}
-              className={`gtr-press h-[76px] rounded-[14px] border-[1.5px] text-[30px] font-black ${
+              className={`gtr-press h-[76px] rounded-btn border-[1.5px] text-[30px] font-black ${
                 isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
               } disabled:opacity-100 ${!started ? 'opacity-40' : ''}`}
             >
@@ -121,7 +121,7 @@ export function KeyDrill({ onAnswer }: { onAnswer: (correct: boolean, level: num
       </Feedback>
       {answered ? (
         <div className="grid grid-cols-2 gap-2.5">
-          <button type="button" disabled={busy} onClick={() => void run(() => playTonic(round.key))} className="gtr-press h-14 rounded-[14px] bg-gtr-soft text-[15px] font-bold disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => void run(() => playTonic(round.key))} className="gtr-press h-14 rounded-btn bg-gtr-soft text-[15px] font-bold disabled:opacity-50">
             Play the 1
           </button>
           <NextButton show onClick={next} className="" />

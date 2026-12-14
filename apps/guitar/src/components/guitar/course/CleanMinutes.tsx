@@ -172,7 +172,7 @@ export function CleanMinutes({
       {loop.error ? <p className="text-[15px] font-semibold text-gtr-mistake">{loop.error}</p> : null}
 
       {phase === 'ready' ? (
-        <button type="button" onClick={begin} className="gtr-press mt-3 flex h-16 w-full items-center justify-center gap-2.5 rounded-[14px] bg-gtr-ink text-lg font-bold text-white">
+        <button type="button" onClick={begin} className="gtr-press mt-3 flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink text-lg font-display font-extrabold text-white">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M7 4.5v15l12-7.5z" />
           </svg>
@@ -186,7 +186,7 @@ export function CleanMinutes({
             setPhase('ready');
             setNote('Stopped. That minute didn’t count.');
           }}
-          className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-[14px] border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
+          className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
         >
           Stop the click
         </button>
@@ -194,10 +194,10 @@ export function CleanMinutes({
         <div className="gtr-fill mt-3">
           <h3 className="text-[22px] font-extrabold tracking-[-0.4px]">Was that minute clean?</h3>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => answer(true)} className="gtr-press h-14 rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
+            <button type="button" onClick={() => answer(true)} className="gtr-press h-14 rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
               Yes, clean
             </button>
-            <button type="button" onClick={() => answer(false)} className="gtr-press h-14 rounded-[14px] border-[1.5px] border-gtr-rule2 text-[17px] font-bold">
+            <button type="button" onClick={() => answer(false)} className="gtr-press h-14 rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold">
               No, I slipped
             </button>
           </div>

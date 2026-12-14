@@ -144,7 +144,7 @@ function PasteTab({
           spellCheck={false}
           autoCapitalize="off"
           placeholder={'Chords above lyrics, or ChordPro:\n\nVerse 1\nG          C        G\nAmazing grace, how sweet the sound'}
-          className="min-h-[240px] rounded-[14px] border-[1.5px] border-gtr-rule2 bg-white p-3.5 font-mono text-[15px] leading-snug placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
+          className="min-h-[240px] rounded-btn border-[1.5px] border-gtr-rule2 bg-white p-3.5 font-mono text-[15px] leading-snug placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
         />
       </label>
       <div className="flex flex-wrap items-center gap-3">
