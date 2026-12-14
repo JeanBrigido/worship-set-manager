@@ -449,7 +449,7 @@ model GuitarSong {
 model GuitarPracticeEntry {
   id              String    @id
   userId          String
-  /// session, looper, fretboard, warmup, ear, song
+  /// session, looper, fretboard, warmup, ear, song, lesson, theory
   kind            String
   startedAt       DateTime
   seconds         Int

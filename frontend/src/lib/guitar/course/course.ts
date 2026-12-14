@@ -796,6 +796,8 @@ export const TOOLS: readonly Tool[] = [
   { id: 'chords', href: '/guitar/chords', title: 'Chord library', note: 'How to play any chord, and the songs that use it' },
   { id: 'fretboard', href: '/guitar/fretboard', title: 'Fretboard', note: 'Learn where the notes are' },
   { id: 'tempo', href: '/guitar/tempo', title: 'Tempo ladder', note: 'How fast you can change chords cleanly, and a climb a day' },
+  { id: 'keys', href: '/guitar/keys', title: 'Numbers in keys', note: 'Turn a number into a chord name in any key. No guitar needed' },
+  { id: 'capo', href: '/guitar/capo', title: 'Capo math', note: 'Which shapes go with which capo fret. No guitar needed' },
   { id: 'progress', href: '/guitar/log', title: 'Progress', note: 'Streaks, accuracy, your keys and what to work on' },
   { id: 'ear', href: '/guitar/ear', title: 'Ear training', note: 'Find the 1, name the numbers, name the key', opensWith: 'hear-1' },
   { id: 'spontaneous', href: '/guitar/spontaneous', title: 'Spontaneous worship', note: 'The band changes without warning; follow it by ear', opensWith: 'spontaneous' },
