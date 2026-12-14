@@ -1,3 +1,5 @@
+import { createHmac } from 'crypto';
+import { isIP } from 'net';
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 
@@ -5,6 +7,22 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:300
 
 /** The sign-in error when the backend can't be reached, so the page doesn't blame the password. */
 export const UNREACHABLE = 'unreachable';
+
+type Headers = Record<string, string | string[] | undefined> | undefined;
+
+/**
+ * The signing-in person's IP, signed with the shared secret, so the backend's
+ * login limit applies to them rather than to this server. Vercel sets the
+ * first X-Forwarded-For entry to the real client.
+ */
+function clientIpHeaders(headers: Headers): Record<string, string> {
+  const secret = process.env.JWT_SECRET;
+  const raw = headers?.['x-forwarded-for'] ?? headers?.['x-real-ip'];
+  const ip = (Array.isArray(raw) ? raw[0] : raw)?.split(',')[0]?.trim();
+  if (!secret || !ip || !isIP(ip)) return {};
+  const sig = createHmac('sha256', secret).update(`client-ip:${ip}`).digest('hex');
+  return { 'x-wsm-client-ip': ip, 'x-wsm-client-sig': sig };
+}
 
 /**
  * Sign-in for the guitar app. The password is checked by the set manager's
@@ -19,13 +37,13 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials.password) return null;
         let res: Response;
         try {
           res = await fetch(`${API_BASE}/api/users/login`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...clientIpHeaders(req?.headers as Headers) },
             body: JSON.stringify({ email: credentials.email, password: credentials.password }),
             cache: 'no-store',
           });

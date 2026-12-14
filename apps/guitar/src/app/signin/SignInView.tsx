@@ -5,9 +5,19 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { BackLink, Page, PrimaryButton, TextField } from '@/components/guitar/ui';
 
-/** Only same-app paths, so a link can't send you elsewhere after signing in. */
-function safeCallback(raw: string | null | undefined): string {
-  return raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+/**
+ * Only same-app paths, so a link can't send you elsewhere after signing in.
+ * Parsed rather than prefix-checked: browsers read `/\\evil.com` as `//evil.com`.
+ */
+export function safeCallback(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(raw)) return '/';
+  try {
+    const base = 'https://app.invalid';
+    const url = new URL(raw, base);
+    return url.origin === base ? url.pathname + url.search + url.hash : '/';
+  } catch {
+    return '/';
+  }
 }
 
 /** Sign in with your set manager account, to sync practice across devices. */

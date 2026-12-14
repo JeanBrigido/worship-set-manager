@@ -36,7 +36,7 @@ export async function forward(path: string, init: { method: string; search?: str
     const text = await res.text();
     return new NextResponse(text, {
       status: res.status,
-      headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'application/json' },
+      headers: { 'Content-Type': res.headers.get('Content-Type') ?? 'application/json', 'Cache-Control': 'no-store' },
     });
   } catch (error) {
     console.error('Backend proxy error:', error);

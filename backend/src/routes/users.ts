@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import * as usersController from "../controllers/usersController";
 import * as authController from "../controllers/authController";
 import * as userInstrumentsController from "../controllers/userInstrumentsController";
@@ -9,6 +9,7 @@ import { requireRole } from "../middleware/requireRole";
 import { validateRequest } from "../middleware/validateRequest";
 import { validateUuid } from "../middleware/validateUuid";
 import { Role } from "@prisma/client";
+import { signedClientIp } from "../utils/clientIp";
 
 const router = Router();
 
@@ -21,6 +22,9 @@ const router = Router();
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 5, // 5 requests per window
+  // Sign-ins relayed by the guitar app count against the person's own IP,
+  // so one client can't use up the limit for everyone behind that server.
+  keyGenerator: (req) => ipKeyGenerator(signedClientIp(req) ?? req.ip ?? ""),
   message: { error: { message: "Too many login attempts, please try again later" } },
   standardHeaders: true,
   legacyHeaders: false,

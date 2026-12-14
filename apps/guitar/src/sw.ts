@@ -5,7 +5,7 @@
  * assets: precached at install, refreshed from the network when online.
  */
 import { defaultCache } from '@serwist/next/worker';
-import { ExpirationPlugin, NetworkFirst, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist';
+import { ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -59,6 +59,13 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: false,
   runtimeCaching: [
+    // Never cache API responses: they carry signed-in data (the session, synced
+    // practice and songs), which must not outlive a sign-out. Offline, the app
+    // reads IndexedDB instead.
+    {
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/api/'),
+      handler: new NetworkOnly(),
+    },
     {
       matcher: ({ request, url }) =>
         request.mode === 'navigate' && url.origin === self.location.origin && !url.pathname.startsWith('/api/'),
@@ -86,6 +93,11 @@ self.addEventListener('install', (event) => {
       ),
     ),
   );
+});
+
+// Clear any API cache an earlier worker version may have written.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.delete('apis'));
 });
 
 serwist.addEventListeners();
