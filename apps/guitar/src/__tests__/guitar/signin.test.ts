@@ -8,7 +8,7 @@ describe('sign-in callback', () => {
   });
 
   it('refuses anything that could leave the app', () => {
-    for (const bad of [null, '', 'https://evil.test', '//evil.test', '/\\evil.test', '/\\/evil.test', '/\t/evil.test', 'javascript:alert(1)']) {
+    for (const bad of [null, '', 'https://evil.test', '//evil.test', '/\\evil.test', '/\\/evil.test', '/\t/evil.test', 'javascript:alert(1)', '/.//evil.test', '/x/..//evil.test', '/%2e//evil.test']) {
       const out = safeCallback(bad);
       expect(out.startsWith('/') && !out.startsWith('//')).toBe(true);
       expect(out).not.toContain('evil');

@@ -14,7 +14,10 @@ export function safeCallback(raw: string | null | undefined): string {
   try {
     const base = 'https://app.invalid';
     const url = new URL(raw, base);
-    return url.origin === base ? url.pathname + url.search + url.hash : '/';
+    if (url.origin !== base) return '/';
+    // Normalizing can turn `/.//evil.com` into `//evil.com`, which is another site.
+    const out = url.pathname + url.search + url.hash;
+    return out.startsWith('/') && !out.startsWith('//') ? out : '/';
   } catch {
     return '/';
   }
