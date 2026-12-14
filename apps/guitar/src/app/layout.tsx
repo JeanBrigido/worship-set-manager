@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/gabarito';
+import '@fontsource-variable/lexend';
 import './globals.css';
 import './guitar.css';
 import { GuitarShell } from '@/components/guitar/GuitarShell';
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#FFFFFF',
+  themeColor: '#EEEAF3',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

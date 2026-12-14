@@ -66,7 +66,7 @@ export function EarView() {
               role="tab"
               aria-selected={on}
               onClick={() => router.replace(`/ear?drill=${t.id}`, { scroll: false })}
-              className={`h-11 text-[15px] ${on ? 'font-extrabold text-gtr-ink shadow-[inset_0_-3px_0_#2C46F0]' : 'font-semibold text-gtr-muted'}`}
+              className={`h-11 text-[15px] ${on ? 'font-extrabold text-gtr-ink shadow-[inset_0_-3px_0_#1E1B2E]' : 'font-semibold text-gtr-muted'}`}
             >
               {t.label}
             </button>

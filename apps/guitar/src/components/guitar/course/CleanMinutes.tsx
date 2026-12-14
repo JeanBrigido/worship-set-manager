@@ -134,11 +134,11 @@ export function CleanMinutes({
             <span
               key={i}
               className={`flex h-[58px] flex-col items-center justify-center gap-0.5 border-r border-gtr-rule transition-colors duration-75 last:border-r-0 ${
-                on ? (i === 0 ? 'bg-gtr-cobalt text-white' : 'bg-gtr-ink text-white') : ''
+                on ? (i === 0 ? 'bg-gtr-ink text-white' : 'bg-gtr-ink text-white') : ''
               }`}
             >
               <span className="text-xl font-extrabold">{i + 1}</span>
-              {beats?.[i] ? <span className={`text-xs font-semibold ${on ? 'text-white' : 'text-gtr-cobalt'}`}>{beats[i]}</span> : null}
+              {beats?.[i] ? <span className={`text-xs font-semibold ${on ? 'text-white' : 'text-gtr-ink'}`}>{beats[i]}</span> : null}
             </span>
           );
         })}
@@ -151,7 +151,7 @@ export function CleanMinutes({
           const width = done || (now && phase === 'ask') ? 100 : now ? Math.min(100, (played / beatsPerMinute) * 100) : 0;
           return (
             <div key={i}>
-              <div className={`flex items-center justify-between text-sm font-semibold ${now ? 'text-gtr-cobalt' : 'text-gtr-ink'}`}>
+              <div className={`flex items-center justify-between text-sm font-semibold ${now ? 'text-gtr-ink' : 'text-gtr-ink'}`}>
                 <span>Minute {i + 1}</span>
                 {done ? (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-label="clean">
@@ -160,7 +160,7 @@ export function CleanMinutes({
                 ) : null}
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded bg-gtr-soft">
-                <div className={`h-2 rounded ${done ? 'bg-gtr-ink' : 'bg-gtr-cobalt'}`} style={{ width: `${width}%` }} />
+                <div className={`h-2 rounded ${done ? 'bg-gtr-ink' : 'bg-gtr-amber'}`} style={{ width: `${width}%` }} />
               </div>
             </div>
           );
@@ -172,7 +172,7 @@ export function CleanMinutes({
       {loop.error ? <p className="text-[15px] font-semibold text-gtr-mistake">{loop.error}</p> : null}
 
       {phase === 'ready' ? (
-        <button type="button" onClick={begin} className="gtr-press mt-3 flex h-16 w-full items-center justify-center gap-2.5 rounded-[14px] bg-gtr-cobalt text-lg font-bold text-white">
+        <button type="button" onClick={begin} className="gtr-press mt-3 flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink text-lg font-display font-extrabold text-white">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M7 4.5v15l12-7.5z" />
           </svg>
@@ -186,7 +186,7 @@ export function CleanMinutes({
             setPhase('ready');
             setNote('Stopped. That minute didn’t count.');
           }}
-          className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-[14px] border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
+          className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
         >
           Stop the click
         </button>
@@ -194,10 +194,10 @@ export function CleanMinutes({
         <div className="gtr-fill mt-3">
           <h3 className="text-[22px] font-extrabold tracking-[-0.4px]">Was that minute clean?</h3>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => answer(true)} className="gtr-press h-14 rounded-[14px] bg-gtr-ink text-[17px] font-bold text-white">
+            <button type="button" onClick={() => answer(true)} className="gtr-press h-14 rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
               Yes, clean
             </button>
-            <button type="button" onClick={() => answer(false)} className="gtr-press h-14 rounded-[14px] border-[1.5px] border-gtr-rule2 text-[17px] font-bold">
+            <button type="button" onClick={() => answer(false)} className="gtr-press h-14 rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold">
               No, I slipped
             </button>
           </div>

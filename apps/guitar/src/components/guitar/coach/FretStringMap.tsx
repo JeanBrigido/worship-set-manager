@@ -16,7 +16,7 @@ const STYLE: Record<ItemState, string> = {
 
 /**
  * One string, frets 0 to 12: each note marked missed, slow or solid, so you
- * can see where the gap is. `marks` lights frets in cobalt for a trick step.
+ * can see where the gap is. `marks` lights frets in ink for a trick step.
  */
 export function FretStringMap({ string, stats, marks = [] }: { string: number; stats: Record<string, ItemStat | undefined>; marks?: number[] }) {
   const states = FRETS.map((f) => itemState(stats[`fret:n:${string}:${f}`]));
@@ -39,7 +39,7 @@ export function FretStringMap({ string, stats, marks = [] }: { string: number; s
               <span
                 key={f}
                 className={`flex h-10 items-center justify-center rounded-md border-2 text-xs font-extrabold transition-[background-color,color,border-color,transform] duration-300 motion-reduce:transition-none ${
-                  on ? 'border-gtr-cobalt bg-gtr-cobalt text-white' : STYLE[states[f]!]
+                  on ? 'border-gtr-ink bg-gtr-ink text-white' : STYLE[states[f]!]
                 }`}
                 style={{ transform: on ? 'translateY(-3px)' : 'none' }}
               >

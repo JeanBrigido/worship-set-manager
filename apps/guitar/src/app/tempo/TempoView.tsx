@@ -88,7 +88,7 @@ export function TempoView() {
                       setLastClean(false);
                       setRound((r) => r + 1);
                     }}
-                    className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-[14px] border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
+                    className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
                   >
                     Keep climbing: {row.next} bpm
                   </button>
@@ -98,7 +98,7 @@ export function TempoView() {
               <button
                 type="button"
                 onClick={() => setClimbing(true)}
-                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-[14px] bg-gtr-cobalt text-lg font-bold text-white"
+                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink text-lg font-display font-extrabold text-white"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 19V5" />
@@ -125,7 +125,7 @@ export function TempoView() {
                   type="button"
                   aria-pressed={on}
                   onClick={() => pick(r.change.id)}
-                  className={`flex min-h-[56px] w-full items-center gap-3 border-b border-gtr-rule px-2 text-left ${on ? 'bg-[#E4E8FE]' : ''}`}
+                  className={`flex min-h-[56px] w-full items-center gap-3 border-b border-gtr-rule px-2 text-left ${on ? 'bg-gtr-tint' : ''}`}
                 >
                   <span className={`flex-1 text-base ${on ? 'font-extrabold' : 'font-semibold'}`}>{r.name}</span>
                   <span className="text-sm text-gtr-muted">

@@ -188,12 +188,12 @@ export function FretDrill({
                 }`}
               >
                 {done ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2C46F0" strokeWidth="3" strokeLinecap="round" aria-label="mastered">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1E1B2E" strokeWidth="3" strokeLinecap="round" aria-label="mastered">
                     <path d="M5 12l5 5 9-10" />
                   </svg>
                 ) : null}
                 {l.name}
-                {current ? <span className="absolute bottom-0.5 left-2.5 right-2.5 h-[3px] rounded-sm bg-gtr-cobalt" /> : null}
+                {current ? <span className="absolute bottom-0.5 left-2.5 right-2.5 h-[3px] rounded-sm bg-gtr-amber" /> : null}
               </button>
             </li>
           );
@@ -213,11 +213,11 @@ export function FretDrill({
 
       <Neck string={q.string} fret={q.fret} answered={answered} right={right} numbersOnTop={level.id === 'strings'} label={answered ? (level.id === 'strings' ? STRING_LETTERS[q.string]! : pcNames(q.answerPc).sharp) : ''} />
 
-      <p aria-live="polite" className={`mt-3.5 min-h-[42px] text-[15px] leading-snug ${!answered ? (hint ? 'text-gtr-ink' : 'text-gtr-muted') : right ? 'text-gtr-cobalt' : 'text-gtr-mistake'}`}>
+      <p aria-live="polite" className={`mt-3.5 min-h-[42px] text-[15px] leading-snug ${!answered ? (hint ? 'text-gtr-ink' : 'text-gtr-muted') : right ? 'text-gtr-ink' : 'text-gtr-mistake'}`}>
         {feedback}
       </p>
       {!answered && !hint && level.id !== 'strings' ? (
-        <button type="button" onClick={() => setHint(true)} className="-mt-1 mb-1 flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-cobalt">
+        <button type="button" onClick={() => setHint(true)} className="-mt-1 mb-1 flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-ink">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
           </svg>
@@ -238,7 +238,7 @@ export function FretDrill({
               aria-label={names.flat ? `${names.sharp} or ${names.flat}` : names.sharp}
               className={`gtr-press flex h-12 flex-col items-center justify-center rounded-xl border-[1.5px] leading-none ${
                 isAnswer
-                  ? 'border-gtr-cobalt bg-gtr-cobalt text-white'
+                  ? 'border-gtr-ink bg-gtr-ink text-white'
                   : wrongPick
                     ? 'border-gtr-mistake text-gtr-mistake'
                     : 'border-gtr-rule2 bg-white text-gtr-ink'
@@ -255,7 +255,7 @@ export function FretDrill({
         <button
           type="button"
           onClick={() => next(itemId)}
-          className={`gtr-press h-14 flex-1 rounded-[14px] text-[17px] font-bold ${answered && !right ? 'bg-gtr-cobalt text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+          className={`gtr-press h-14 flex-1 rounded-btn text-[17px] font-display font-extrabold ${answered && !right ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
         >
           {answered ? 'Next note' : 'Skip'}
         </button>
@@ -267,7 +267,7 @@ export function FretDrill({
             setSound(on);
             localStorage.setItem(SOUND_PREF, on ? 'on' : 'off');
           }}
-          className={`h-14 rounded-[14px] px-4 text-sm font-semibold ${sound ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+          className={`h-14 rounded-btn px-4 text-sm font-semibold ${sound ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
         >
           {sound ? 'Sound on' : 'Sound off'}
         </button>
@@ -295,7 +295,7 @@ function Neck({
 }) {
   const first = fret === null || fret <= 7 ? 0 : 5;
   const rows = Array.from({ length: 8 }, (_, i) => first + i);
-  const dotColor = answered && !right ? 'bg-gtr-mistake' : 'bg-gtr-cobalt';
+  const dotColor = answered && !right ? 'bg-gtr-mistake' : 'bg-gtr-amber';
   const where = fret === null ? `the ${STRING_LABELS[string]} string` : fret === 0 ? `the open ${STRING_LABELS[string]} string` : `the ${STRING_LABELS[string]} string at fret ${fret}`;
 
   return (
@@ -305,7 +305,7 @@ function Neck({
         {STRING_LETTERS.map((n, i) => {
           const hidden = numbersOnTop && !answered;
           return (
-            <span key={i} className={`text-center text-sm font-extrabold ${i === string && !hidden ? 'text-gtr-cobalt' : 'text-gtr-faint'}`}>
+            <span key={i} className={`text-center text-sm font-extrabold ${i === string && !hidden ? 'text-gtr-ink' : 'text-gtr-faint'}`}>
               {hidden ? 6 - i : n}
             </span>
           );
@@ -321,7 +321,7 @@ function Neck({
             style={{
               gridTemplateColumns: '34px repeat(6, minmax(0, 1fr))',
               height: nut ? 34 : 36,
-              borderBottom: nut ? '6px solid #16181D' : '1.5px solid #C9CCD3',
+              borderBottom: nut ? '6px solid #1E1B2E' : '1.5px solid #B7B1C6',
             }}
           >
             <span className="flex items-center text-xs text-gtr-muted">{nut ? 'open' : f}</span>
@@ -337,7 +337,7 @@ function Neck({
               return (
                 <span key={s} className="relative flex items-center justify-center">
                   <span
-                    className={`absolute inset-y-0 left-1/2 -translate-x-1/2 ${lit ? 'bg-gtr-cobalt' : 'bg-gtr-ink'}`}
+                    className={`absolute inset-y-0 left-1/2 -translate-x-1/2 ${lit ? 'bg-gtr-amber' : 'bg-gtr-ink'}`}
                     style={{ width: lit ? 5 : `${(3 - s * 0.35).toFixed(2)}px` }}
                   />
                   {hit ? (

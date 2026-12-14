@@ -94,7 +94,7 @@ export function LoopStage({
           <span
             key={beat}
             aria-hidden="true"
-            className="gtr-head absolute -bottom-2 -top-2 w-[3px] rounded-sm bg-gtr-cobalt"
+            className="gtr-head absolute -bottom-2 -top-2 w-[3px] rounded-sm bg-gtr-amber"
             style={
               {
                 '--from': `${(inLoop / total) * 100}%`,

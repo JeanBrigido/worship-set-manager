@@ -129,7 +129,7 @@ export function EditView({ id }: { id: string }) {
             rows={16}
             spellCheck={false}
             autoCapitalize="off"
-            className="rounded-[14px] border-[1.5px] border-gtr-rule2 bg-white p-3.5 font-mono text-[15px] leading-snug focus:border-gtr-ink focus:outline-none"
+            className="rounded-btn border-[1.5px] border-gtr-rule2 bg-white p-3.5 font-mono text-[15px] leading-snug focus:border-gtr-ink focus:outline-none"
           />
           <span className="text-sm text-gtr-muted">
             {parsed.chart.sections.length} sections, {chordCount} chords.

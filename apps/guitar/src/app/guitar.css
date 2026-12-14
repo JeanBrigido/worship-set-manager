@@ -1,10 +1,28 @@
-/* Guitar practice section: "Chart" design system.
-   Motion only answers an action or the beat; reduced motion is respected. */
+/* Guitar app: "Celluloid" design system. Guitar picks you collect: a quiet
+   case-lining ground, and the color lives in the celluloid.
+   Motion "Flick": springy and physical, answering an action or the beat.
+   Reduced motion keeps the meaning and drops spins, arcs and bounces. */
+
+:root {
+  --gtr-lining: #eeeaf3;
+  --gtr-card: #ffffff;
+  --gtr-ink: #1e1b2e;
+  --gtr-amber: #e0942f;
+  --gtr-mint: #33bfa0;
+  /* Motion tokens */
+  --gtr-flick: cubic-bezier(0.2, 1.6, 0.4, 1); /* 260 ms: a hit flicks the pick up */
+  --gtr-settle: cubic-bezier(0.2, 0.8, 0.2, 1); /* UI state changes */
+  --gtr-t-flick: 260ms;
+  --gtr-t-tilt: 160ms; /* early or late */
+  --gtr-t-toss: 420ms; /* a won pick arcs to the counter */
+  --gtr-t-drop: 500ms; /* a pick drops into its slot */
+  --gtr-t-fill: 600ms; /* XP fills a pick */
+}
 
 .gtr {
-  font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
-  color: #16181d;
-  background: #ffffff;
+  font-family: 'Lexend Variable', system-ui, sans-serif;
+  color: #1e1b2e;
+  background: #eeeaf3;
   -webkit-tap-highlight-color: transparent;
   font-feature-settings: 'tnum' 0;
 }
@@ -15,20 +33,26 @@
 .gtr textarea:focus-visible,
 .gtr select:focus-visible,
 .gtr summary:focus-visible {
-  outline: 3px solid #2c46f0;
+  outline: 3px solid #1e1b2e;
   outline-offset: 3px;
+}
+
+/* Display type: titles and numbers are Gabarito, chunky and round. Heavy weights
+   are display by definition here, so a bold number never falls back to Lexend. */
+.gtr :where(h1, h2, h3, .font-display, .font-extrabold, .font-black) {
+  font-family: 'Gabarito Variable', 'Lexend Variable', system-ui, sans-serif;
 }
 
 /* Plain links inside running text. Styled links (buttons, rows) carry their own classes. */
 .gtr a:not([class]) {
-  color: #2c46f0;
+  color: #1e1b2e;
   font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
 .gtr a:not([class]):hover {
-  color: #1a2fc4;
+  color: #3c3852;
 }
 
 /* Zero specificity so Tailwind utilities on these elements still win. */
@@ -61,13 +85,13 @@
 .gtr-draw { transform-origin: bottom; animation: gtr-draw 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .gtr-fill { animation: gtr-fill 0.5s ease-out both; }
 
-.gtr-press { transition: transform 0.1s; }
-.gtr-press:active { transform: scale(0.98); }
+.gtr-press { transition: transform 0.16s var(--gtr-flick); }
+.gtr-press:active { transform: scale(0.97); transition-duration: 0.08s; }
 
-/* Today in the week row: a slow blue pulse, the one thing on the page that moves on its own. */
+/* Today in the week row: a slow amber pulse, the one thing on the page that moves on its own. */
 @keyframes gtr-today {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(44, 70, 240, 0.35); }
-  50% { box-shadow: 0 0 0 6px rgba(44, 70, 240, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 148, 47, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(224, 148, 47, 0); }
 }
 .gtr-today { animation: gtr-today 2.4s ease-in-out infinite; }
 
@@ -82,14 +106,14 @@
   display: flex;
   align-items: center;
   padding-left: 12px;
-  border-left: 2px solid #16181d;
+  border-left: 2px solid #1e1b2e;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.5px;
 }
 .gtr-bar-end {
   /* Final double bar: thick on the outside, a gap, then thin. */
-  box-shadow: inset -5px 0 0 #16181d, inset -7px 0 0 #ffffff, inset -9px 0 0 #16181d;
+  box-shadow: inset -5px 0 0 #1e1b2e, inset -7px 0 0 var(--gtr-bar-gap, #ffffff), inset -9px 0 0 #1e1b2e;
 }
 
 .gtr-lyric {
@@ -130,12 +154,12 @@
   from { opacity: 0; transform: scale(0.4); }
   to { opacity: 1; transform: none; }
 }
-.gtr-pop { animation: gtr-pop 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.gtr-pop { animation: gtr-pop var(--gtr-t-flick) var(--gtr-flick) both; }
 
 /* Ear training: a ring spreads from the play button while the round sounds. */
 @keyframes gtr-listening {
-  from { box-shadow: 0 0 0 0 rgba(44, 70, 240, 0.45); }
-  to { box-shadow: 0 0 0 18px rgba(44, 70, 240, 0); }
+  from { box-shadow: 0 0 0 0 rgba(224, 148, 47, 0.5); }
+  to { box-shadow: 0 0 0 18px rgba(224, 148, 47, 0); }
 }
 .gtr-listening { animation: gtr-listening 1.1s ease-out infinite; }
 
@@ -170,4 +194,90 @@
 .gtr-wipe { animation: gtr-wipe 0.4s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .gtr-wipe { animation: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Celluloid motion: "Flick". Springy and physical; every move answers a strum,
+   a tap or the beat. Reduced motion keeps the meaning (shape, tilt, fill) and
+   drops spins, arcs and bounces: marks appear in place with a 120 ms fade.
+   --------------------------------------------------------------------------- */
+
+/* A hit: the pick flicks up and settles. */
+@keyframes gtr-flick {
+  0% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-8px) rotate(-6deg); }
+  100% { transform: none; }
+}
+.gtr-flick { transform-origin: 50% 90%; animation: gtr-flick var(--gtr-t-flick) var(--gtr-flick) both; }
+
+/* Early or late: the pick tips toward the side it missed by. */
+.gtr-tilt-l, .gtr-tilt-r { transform-origin: 50% 90%; transition: transform var(--gtr-t-tilt) var(--gtr-flick); }
+.gtr-tilt-l { transform: rotate(-20deg); }
+.gtr-tilt-r { transform: rotate(20deg); }
+
+/* A pick earned or a string in tune: it drops into its slot with a little bounce. */
+@keyframes gtr-drop {
+  0% { opacity: 0; transform: translateY(-28px) rotate(-10deg); }
+  55% { opacity: 1; transform: translateY(4px) rotate(2deg); }
+  78% { transform: translateY(-2px) rotate(0); }
+  100% { opacity: 1; transform: none; }
+}
+.gtr-drop { animation: gtr-drop var(--gtr-t-drop) cubic-bezier(0.3, 0, 0.3, 1) both; }
+
+/* XP: celluloid fills a pick from the tip up. */
+.gtr-meter { transition: transform var(--gtr-t-fill) cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Rendered picks and badges: their soft shadow fades out instead of ending in a square. */
+.gtr-render {
+  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+}
+
+@keyframes gtr-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Today's pick in the week row: a slow amber glow, the one thing on Today that moves on its own. */
+@keyframes gtr-today-pick {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(224, 148, 47, 0)); }
+  50% { filter: drop-shadow(0 0 5px rgba(224, 148, 47, 0.95)); }
+}
+.gtr-today-pick { animation: gtr-today-pick 2.4s ease-in-out infinite; }
+
+/* Level-up: the number lands on the pick as it settles, and the words rise after it. */
+@keyframes gtr-land {
+  0%, 60% { opacity: 0; transform: scale(1.4); }
+  100% { opacity: 1; transform: none; }
+}
+.gtr-land { animation: gtr-land 1.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes gtr-rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-rise-in { animation: gtr-rise-in 0.45s var(--gtr-settle) both; }
+
+/* Tuner: the pick needle follows the pitch, and seats with a small drop when in tune. */
+.gtr-needle { transform-box: view-box; transform-origin: 175px 228px; transition: transform 120ms linear, opacity 200ms ease; }
+@keyframes gtr-seat {
+  0% { transform: translateY(-12px); }
+  100% { transform: none; }
+}
+.gtr-seat { animation: gtr-seat var(--gtr-t-drop, 500ms) var(--gtr-flick) both; }
+/* A reference note ringing: the pick swings a little, like a plucked string. */
+@keyframes gtr-ring {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+.gtr-ring { display: inline-block; animation: gtr-ring 0.6s ease-in-out infinite; transform-origin: 50% 90%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gtr-needle { transition: none; }
+  .gtr-seat, .gtr-ring { animation: none; }
+  .gtr-today-pick { animation: none; }
+  .gtr-land, .gtr-rise-in { animation: gtr-fade 120ms linear both; }
+  .gtr-flick, .gtr-drop { animation: gtr-fade 120ms linear both; }
+  .gtr-tilt-l, .gtr-tilt-r { transition: none; }
+  .gtr-meter { transition: none; }
 }

@@ -94,7 +94,7 @@ function makePlan(minutes: number, s: Parameters<typeof planSession>[1], lesson:
   return lesson ? planSessionWithLesson(minutes, s, lesson) : planSession(minutes, s);
 }
 
-const AWAY_TINT = '#8E9BF7';
+const AWAY_TINT = '#8FD9C6';
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -246,14 +246,14 @@ export function SessionView() {
               <span
                 key={i}
                 className="rounded-[3px] transition-[flex-grow,background-color] duration-300 motion-reduce:transition-none"
-                style={{ flexGrow: step.minutes, flexBasis: 0, background: stepIsAway(step) ? AWAY_TINT : '#2C46F0' }}
+                style={{ flexGrow: step.minutes, flexBasis: 0, background: stepIsAway(step) ? AWAY_TINT : '#E0942F' }}
               />
             ))}
           </div>
           <div className="mt-2 flex gap-4 text-[13px] text-gtr-text">
             {away ? null : (
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-gtr-cobalt" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-gtr-amber" />
                 Guitar
               </span>
             )}
@@ -271,7 +271,7 @@ export function SessionView() {
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-[17px] font-bold">{sentence(STEP_TITLES[step.kind])}</span>
-                  {!away && stepIsAway(step) ? <span className="rounded-[5px] bg-[#E4E8FE] px-1.5 py-0.5 text-xs font-bold text-gtr-cobalt-hover">No guitar</span> : null}
+                  {!away && stepIsAway(step) ? <span className="rounded-[5px] bg-gtr-tint px-1.5 py-0.5 text-xs font-bold text-gtr-ink">No guitar</span> : null}
                 </span>
                 <span className="block text-[15px] text-gtr-ink">{stepSummary(step)}</span>
                 <span className="mt-0.5 block text-sm leading-snug text-gtr-muted">{whyLine(step)}</span>
@@ -344,7 +344,7 @@ export function SessionView() {
               </section>
             ) : null}
             {wrap.debrief.tip ? (
-              <section className="mt-6 rounded-[14px] bg-gtr-soft px-4 py-3.5">
+              <section className="mt-6 rounded-btn bg-gtr-soft px-4 py-3.5">
                 <h2 className="text-[15px] font-extrabold">Tip for next time</h2>
                 <p className="mt-1 text-[15px] leading-normal text-gtr-ink">{wrap.debrief.tip}</p>
               </section>
@@ -401,7 +401,7 @@ export function SessionView() {
         {plan.map((s, i) => (
           <span key={i} className="flex items-end border-l-2 border-gtr-ink px-1.5 pb-1">
             <span
-              className="h-1 rounded-sm bg-gtr-cobalt transition-[width] duration-1000 ease-linear"
+              className="h-1 rounded-sm bg-gtr-amber transition-[width] duration-1000 ease-linear"
               style={{ width: `${i < index ? 100 : i > index ? 0 : Math.min(100, ((elapsed[i] ?? 0) / (s.minutes * 60)) * 100)}%` }}
             />
           </span>
@@ -448,12 +448,12 @@ export function SessionView() {
       </div>
 
       <div className="mt-8">
-        {timeUp ? <p className="mb-2 text-center text-sm font-semibold text-gtr-cobalt">Time’s up for this step. Move on when you’re ready.</p> : null}
+        {timeUp ? <p className="mb-2 text-center text-sm font-semibold text-gtr-ink">Time’s up for this step. Move on when you’re ready.</p> : null}
         <button
           type="button"
           onClick={() => (last ? finish() : setIndex(index + 1))}
-          className={`gtr-press flex h-16 w-full items-center justify-center rounded-[14px] text-lg font-bold text-white ${
-            timeUp ? 'bg-gtr-cobalt' : 'bg-gtr-cobalt/90'
+          className={`gtr-press flex h-16 w-full items-center justify-center rounded-btn text-lg font-bold text-white ${
+            timeUp ? 'bg-gtr-ink' : 'bg-gtr-ink/90'
           }`}
         >
           {last ? 'Finish' : `Next: ${STEP_TITLES[plan[index + 1]!.kind]}`}

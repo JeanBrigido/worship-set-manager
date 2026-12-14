@@ -5,7 +5,7 @@ import type { StripCell } from '@/lib/guitar/practice/quiz';
 /**
  * A row of measure boxes, like a Nashville chart: the scale or the half steps
  * walked to reach an answer. Cells fill in as they're shown, the answer turns
- * cobalt, and the cells walked on the way are tinted.
+ * ink, and the cells walked on the way are tinted.
  */
 export function Strip({
   cells,
@@ -35,7 +35,7 @@ export function Strip({
               key={i}
               className={`flex items-center justify-center border-y border-gtr-rule2 transition-colors duration-300 motion-reduce:transition-none ${i < cells.length - 1 ? 'border-r' : ''} ${
                 size === 'lg' ? 'h-16' : 'h-12'
-              } ${isHit ? 'bg-gtr-cobalt text-white' : tinted ? (tint.includes(i) ? 'bg-[#E4E8FE]' : 'bg-gtr-soft') : 'bg-white text-gtr-ink'}`}
+              } ${isHit ? 'bg-gtr-ink text-white' : tinted ? (tint.includes(i) ? 'bg-gtr-tint' : 'bg-gtr-soft') : 'bg-white text-gtr-ink'}`}
             >
               <span
                 className={`font-black tracking-[-0.4px] transition-[opacity,transform] duration-300 motion-reduce:transition-none ${size === 'lg' ? 'text-[20px]' : 'text-[15px]'}`}
@@ -49,7 +49,7 @@ export function Strip({
       </div>
       <div className="mt-1 grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
         {cells.map((c, i) => (
-          <span key={i} className={`text-center text-xs font-extrabold ${hit === i && i < shown ? 'text-gtr-cobalt' : i < shown ? 'text-gtr-ink' : 'text-gtr-faint'}`}>
+          <span key={i} className={`text-center text-xs font-extrabold ${hit === i && i < shown ? 'text-gtr-ink' : i < shown ? 'text-gtr-ink' : 'text-gtr-faint'}`}>
             {c.num}
           </span>
         ))}
