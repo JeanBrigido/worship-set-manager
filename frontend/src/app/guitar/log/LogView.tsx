@@ -4,7 +4,7 @@ import { CHORD_LEVELS, FIND1_LEVELS, KEY_LEVELS } from '@wsm/theory';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyGrid, WeekBars } from '@/components/guitar/ProgressCharts';
-import { Chip, Page, SectionHeading, Tip } from '@/components/guitar/ui';
+import { BackLink, Chip, Page, SectionHeading, Tip } from '@/components/guitar/ui';
 import { readEarLevel } from '@/lib/guitar/practice/earLevels';
 import { currentLevel } from '@/lib/guitar/practice/fretDrill';
 import { groupByDay, localDay, streakDays, useDrillStats, usePracticeSince } from '@/lib/guitar/practice/log';
@@ -93,8 +93,9 @@ export function LogView() {
   }, [loaded, fretStats, list, now, keys, earLevels]);
 
   return (
-    <Page className="pt-8">
-      <h1 className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">Practice</h1>
+    <Page>
+      <BackLink href="/guitar/tools" label="Back to tools" />
+      <h1 className="mt-2 text-[44px] font-extrabold leading-none tracking-[-1.5px]">Practice</h1>
 
       <div className="mt-6 grid grid-cols-2 border-y border-gtr-rule">
         <div className="border-r border-gtr-rule py-4 pr-4">

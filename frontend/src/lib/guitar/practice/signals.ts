@@ -7,8 +7,10 @@ import type { PlanSignals } from './plan';
  */
 
 export interface StepResult {
-  kind: 'warmup' | 'fretboard' | 'looper' | 'ear';
+  kind: 'lesson' | 'warmup' | 'fretboard' | 'looper' | 'ear';
   seconds: number;
+  /** Course lesson id, for a lesson step. */
+  lesson?: string;
   pair?: string;
   key?: string;
   reps?: number;

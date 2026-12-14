@@ -135,3 +135,21 @@
   .gtr-head { animation: none; left: var(--from); }
   .gtr-rise, .gtr-pop, .gtr-listening { animation: none; }
 }
+
+/* Tap-to-explain sheet rises from the bottom. */
+@keyframes gtr-sheet {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-sheet { animation: gtr-sheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Demo captions cross-fade as they change. */
+@keyframes gtr-caption {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-caption { animation: gtr-caption 0.4s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gtr-sheet, .gtr-caption { animation: none; }
+}
