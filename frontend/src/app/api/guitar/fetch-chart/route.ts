@@ -1,8 +1,8 @@
-import { lookup } from 'node:dns/promises';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
-import { USER_AGENT, extractChart, isBlockedHost, isPrivateAddress, robotsAllows } from '@/lib/guitar/linkImport';
+import { USER_AGENT, extractChart, isBlockedHost, robotsAllows } from '@/lib/guitar/linkImport';
+import { BlockedAddressError, ResponseTooLargeError, safeGet, type SafeResponse } from '@/lib/guitar/safeFetch';
 
 /**
  * POST { url } → { data: { text, title } } or { error: { message, code } }.
@@ -21,7 +21,7 @@ const refuse = (r: Refusal) => NextResponse.json({ error: { message: r.message, 
 
 const PASTE = 'Copy the chart from the page and paste it instead.';
 
-async function checkUrl(raw: string): Promise<URL | Refusal> {
+function checkUrl(raw: string): URL | Refusal {
   let url: URL;
   try {
     url = new URL(raw);
@@ -37,58 +37,25 @@ async function checkUrl(raw: string): Promise<URL | Refusal> {
   if (isBlockedHost(url.hostname)) {
     return { message: `${url.hostname} doesn’t allow apps to read its charts. ${PASTE}`, code: 'SITE_NOT_ALLOWED', status: 422 };
   }
-  try {
-    const addresses = await lookup(url.hostname, { all: true });
-    if (!addresses.length || addresses.some((a) => isPrivateAddress(a.address))) {
-      return { message: 'That link can’t be imported.', code: 'BAD_URL', status: 400 };
-    }
-  } catch {
-    return { message: 'Couldn’t find that site. Check the link.', code: 'NOT_FOUND', status: 422 };
-  }
   return url;
 }
 
-async function fetchLimited(url: URL): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    return await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,text/plain,*/*;q=0.5' },
-      redirect: 'manual',
-      signal: controller.signal,
-      cache: 'no-store',
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const get = (url: URL) => safeGet(url, { maxBytes: MAX_BYTES, timeoutMs: TIMEOUT_MS, userAgent: USER_AGENT });
 
-async function readLimited(res: Response): Promise<string | null> {
-  const reader = res.body?.getReader();
-  if (!reader) return '';
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
+const BLOCKED: Refusal = { message: 'That link can’t be imported.', code: 'BAD_URL', status: 400 };
 
-async function robotsOk(url: URL): Promise<boolean> {
+/** robots.txt verdict, or a refusal when the address itself is blocked. */
+async function robotsOk(url: URL): Promise<boolean | Refusal> {
   try {
-    const res = await fetchLimited(new URL('/robots.txt', url.origin));
+    const res = await get(new URL('/robots.txt', url.origin));
     if (res.status >= 400 && res.status < 500) return true; // No robots.txt: allowed.
-    if (!res.ok) return false; // Server error: be cautious.
-    const text = await readLimited(res);
-    return text === null ? false : robotsAllows(text, url.pathname + url.search);
-  } catch {
+    if (res.status < 200 || res.status >= 300) return false; // Redirect or server error: be cautious.
+    return robotsAllows(res.body, url.pathname + url.search);
+  } catch (e) {
+    if (e instanceof BlockedAddressError) return BLOCKED;
+    if (e instanceof Error && 'code' in e && (e as NodeJS.ErrnoException).code === 'ENOTFOUND') {
+      return { message: 'Couldn’t find that site. Check the link.', code: 'NOT_FOUND', status: 422 };
+    }
     return false;
   }
 }
@@ -103,28 +70,31 @@ export async function POST(request: NextRequest) {
     return refuse({ message: 'Paste a link to a chart.', code: 'BAD_URL', status: 400 });
   }
 
-  let target = await checkUrl(raw.trim());
+  let target = checkUrl(raw.trim());
   for (let hop = 0; hop < 4; hop++) {
     if (!(target instanceof URL)) return refuse(target);
-    if (!(await robotsOk(target))) {
+    const robots = await robotsOk(target);
+    if (robots !== true) {
+      if (robots !== false) return refuse(robots);
       return refuse({ message: `${target.hostname} asks apps not to read this page. ${PASTE}`, code: 'ROBOTS', status: 422 });
     }
-    let res: Response;
+    let res: SafeResponse;
     try {
-      res = await fetchLimited(target);
-    } catch {
+      res = await get(target);
+    } catch (e) {
+      if (e instanceof BlockedAddressError) return refuse(BLOCKED);
+      if (e instanceof ResponseTooLargeError) return refuse({ message: `That page is too big. ${PASTE}`, code: 'TOO_LARGE', status: 422 });
       return refuse({ message: `The page didn’t load. ${PASTE}`, code: 'FETCH_FAILED', status: 502 });
     }
-    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-      target = await checkUrl(new URL(res.headers.get('location')!, target).toString());
+    if (res.status >= 300 && res.status < 400 && res.location) {
+      target = checkUrl(new URL(res.location, target).toString());
       continue;
     }
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       return refuse({ message: `The page didn’t load (${res.status}). ${PASTE}`, code: 'FETCH_FAILED', status: 502 });
     }
-    const body = await readLimited(res);
-    if (body === null) return refuse({ message: `That page is too big. ${PASTE}`, code: 'TOO_LARGE', status: 422 });
-    const chart = extractChart(body, res.headers.get('content-type') ?? '');
+    const body = res.body;
+    const chart = extractChart(body, res.contentType);
     if (!chart) return refuse({ message: `No chord chart found on that page. ${PASTE}`, code: 'NO_CHART', status: 422 });
     return NextResponse.json({ data: { ...chart, url: target.toString() } });
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeEntities, extractChart, isBlockedHost, isPrivateAddress, robotsAllows } from '@/lib/guitar/linkImport';
+import { decodeEntities, extractChart, isBlockedHost, isPrivateAddress, robotsAllows, robotsRuleMatches } from '@/lib/guitar/linkImport';
 
 describe('isBlockedHost', () => {
   it('blocks chord sites that forbid automated access, including subdomains', () => {
@@ -97,5 +97,67 @@ describe('isPrivateAddress', () => {
 
   it('allows public addresses', () => {
     for (const ip of ['8.8.8.8', '151.101.1.69', '2606:4700::1111']) expect(isPrivateAddress(ip)).toBe(false);
+  });
+});
+
+describe('isPrivateAddress: IPv6 forms that carry an IPv4 address', () => {
+  it('unwraps mapped, compatible, NAT64 and 6to4 addresses', () => {
+    for (const ip of [
+      '::ffff:127.0.0.1',
+      '::ffff:7f00:1',
+      '0:0:0:0:0:ffff:a9fe:a9fe', // 169.254.169.254
+      '::127.0.0.1',
+      '::',
+      '::1',
+      '64:ff9b::10.0.0.1',
+      '64:ff9b::a00:1',
+      '64:ff9b:1::8.8.8.8',
+      '2002:7f00:1::',
+      '2002:c0a8:101::1', // 192.168.1.1
+      '2001:0:4136:e378::1', // Teredo
+      '2001:db8::1',
+      'fe80::1%eth0',
+      'fd12:3456::1',
+      'ff02::1',
+      '100.64.0.1',
+      '198.18.0.1',
+      '0.1.2.3',
+      'not an ip',
+      '1:2:3:4:5:6:7:8:9',
+    ]) {
+      expect(isPrivateAddress(ip), ip).toBe(true);
+    }
+  });
+
+  it('allows public addresses in those forms', () => {
+    for (const ip of ['::ffff:8.8.8.8', '64:ff9b::808:808', '2002:808:808::1', '2606:4700::1111', '2a00:1450:4001:80b::200e']) {
+      expect(isPrivateAddress(ip), ip).toBe(false);
+    }
+  });
+});
+
+describe('robots matching on hostile input', () => {
+  it('matches wildcards like the regex version did', () => {
+    expect(robotsRuleMatches('/a*b*c', '/axxbyyc/zzz')).toBe(true);
+    expect(robotsRuleMatches('/a*b*c$', '/axxbyyc/zzz')).toBe(false);
+    expect(robotsRuleMatches('/a*b*c$', '/axxbyyc')).toBe(true);
+    expect(robotsRuleMatches('/*.pdf$', '/files/x.pdf')).toBe(true);
+    expect(robotsRuleMatches('/*.pdf$', '/files/x.pdf?y')).toBe(false);
+    expect(robotsRuleMatches('/private', '/public')).toBe(false);
+    expect(robotsRuleMatches('*', '/anything')).toBe(true);
+  });
+
+  it('stays fast on patterns built to backtrack', () => {
+    const rules = Array.from({ length: 5000 }, () => `Disallow: /${'*a'.repeat(120)}b`).join('\n');
+    const started = Date.now();
+    robotsAllows(`User-agent: *\n${rules}`, `/${'a'.repeat(5000)}`);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('stays fast on HTML with unclosed tags', () => {
+    const html = '<pre>'.repeat(50_000) + '<script>'.repeat(50_000) + '<title>'.repeat(20_000);
+    const started = Date.now();
+    expect(extractChart(html, 'text/html')).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });
