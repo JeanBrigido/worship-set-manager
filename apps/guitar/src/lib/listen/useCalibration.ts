@@ -25,6 +25,8 @@ export interface CalibrationRun {
   /** Input loudness, 0 to 1, for the "listening" meter. */
   level: number;
   result: CalibrationResult | null;
+  /** The browser's own words when the mic or sound fails to start. */
+  detail: string;
   start: (method: CalibrationMethod) => Promise<void>;
   cancel: () => void;
 }
@@ -37,6 +39,8 @@ export function useCalibration(): CalibrationRun {
   const [live, setLive] = useState<Array<number | null>>([]);
   const [level, setLevel] = useState(0);
   const [result, setResult] = useState<CalibrationResult | null>(null);
+  /** The browser's own words when the mic or sound fails to start, for the error screen. */
+  const [detail, setDetail] = useState('');
   const mic = useRef<Mic | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const run = useRef(0);
@@ -62,19 +66,23 @@ export function useCalibration(): CalibrationRun {
       const id = run.current;
       setMethod(m);
       setResult(null);
+      setDetail('');
       setLive(Array<number | null>(CLICKS).fill(null));
       setState('starting');
       try {
-        const { kit } = await startAudio();
         const onsets: number[] = [];
         let clicks: number[] = [];
         let detector: OnsetDetector | null = null;
         let blocks = 0;
+        let sampleRate = 0;
+        // The mic opens before the app's sound starts, as on the tuner: some
+        // phones refuse the mic once the page is already playing audio.
         const opened = await openMic(() => {}, {
           windowSize: 512,
           hop: 512,
           onBlock: (block, endTime) => {
-            detector ??= new OnsetDetector({ sampleRate: opened.sampleRate });
+            if (!sampleRate) return;
+            detector ??= new OnsetDetector({ sampleRate });
             // The meter only needs ~20 updates a second.
             if (++blocks % 4 === 0) setLevel(meterLevel(block));
             for (const o of detector.push(block, endTime)) {
@@ -92,6 +100,9 @@ export function useCalibration(): CalibrationRun {
           return;
         }
         mic.current = opened;
+        const { kit } = await startAudio();
+        if (id !== run.current) return;
+        sampleRate = opened.sampleRate;
 
         // Let the mic settle, then a bar of count-in (play-along) and the measured clicks.
         const lead = m === 'play-along' ? COUNT_IN : 0;
@@ -120,6 +131,7 @@ export function useCalibration(): CalibrationRun {
       } catch (err) {
         if (id !== run.current) return;
         halt();
+        setDetail(err instanceof Error ? err.message : String(err));
         setState(err instanceof MicError ? err.problem : 'failed');
       }
     },
@@ -138,5 +150,5 @@ export function useCalibration(): CalibrationRun {
     };
   }, [cancel, halt]);
 
-  return { state, method, beat, live, level, result, start, cancel };
+  return { state, method, beat, live, level, result, detail, start, cancel };
 }
