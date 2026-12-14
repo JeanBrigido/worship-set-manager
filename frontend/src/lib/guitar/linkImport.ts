@@ -130,9 +130,23 @@ export function decodeEntities(s: string): string {
   });
 }
 
+/** Drops tags and turns <br> into line breaks. One pass; an unclosed tag ends the text. */
 function stripTags(html: string): string {
-  // Both patterns are linear: [^>] can't overlap with the closing >.
-  return decodeEntities(html.replace(/<br\s{0,10}\/?>/gi, '\n').replace(/<[^>]*>/g, ''));
+  const parts: string[] = [];
+  let pos = 0;
+  for (;;) {
+    const lt = html.indexOf('<', pos);
+    if (lt < 0) {
+      parts.push(html.slice(pos));
+      break;
+    }
+    parts.push(html.slice(pos, lt));
+    const gt = html.indexOf('>', lt + 1);
+    if (gt < 0) break;
+    if (/^<br[\s/]*$/i.test(html.slice(lt, Math.min(gt, lt + 16)))) parts.push('\n');
+    pos = gt + 1;
+  }
+  return decodeEntities(parts.join(''));
 }
 
 /**
@@ -162,30 +176,35 @@ function blocks(html: string, lower: string, tag: string, limit: number): string
   return out;
 }
 
-/** Removes <script>, <style> and <noscript> blocks (and anything after an unclosed one). */
+/** Removes <script>, <style> and <noscript> blocks (and anything after an unclosed one). One pass. */
 function withoutScripts(html: string): string {
-  let out = '';
-  let lower = html.toLowerCase();
-  let rest = html;
+  const lower = html.toLowerCase();
+  const tags = ['script', 'style', 'noscript'];
+  // Next known start of each tag at or after `pos`; -1 once a tag is gone for good.
+  const next = tags.map((t) => lower.indexOf(`<${t}`));
+  const parts: string[] = [];
+  let pos = 0;
   for (;;) {
-    let next = -1;
-    let tag = '';
-    for (const t of ['script', 'style', 'noscript']) {
-      const i = lower.indexOf(`<${t}`);
-      if (i >= 0 && (next < 0 || i < next)) {
-        next = i;
-        tag = t;
-      }
+    for (let k = 0; k < tags.length; k++) {
+      if (next[k]! >= 0 && next[k]! < pos) next[k] = lower.indexOf(`<${tags[k]}`, pos);
     }
-    if (next < 0) return out + rest;
-    out += rest.slice(0, next);
-    const end = lower.indexOf(`</${tag}`, next);
-    if (end < 0) return out;
+    let k = -1;
+    for (let j = 0; j < tags.length; j++) {
+      if (next[j]! >= 0 && (k < 0 || next[j]! < next[k]!)) k = j;
+    }
+    if (k < 0) {
+      parts.push(html.slice(pos));
+      break;
+    }
+    const start = next[k]!;
+    parts.push(html.slice(pos, start));
+    const end = lower.indexOf(`</${tags[k]}`, start);
+    if (end < 0) break;
     const closeEnd = lower.indexOf('>', end);
-    if (closeEnd < 0) return out;
-    rest = rest.slice(closeEnd + 1);
-    lower = lower.slice(closeEnd + 1);
+    if (closeEnd < 0) break;
+    pos = closeEnd + 1;
   }
+  return parts.join('');
 }
 
 function chordCount(text: string): number {

@@ -160,4 +160,19 @@ describe('robots matching on hostile input', () => {
     expect(extractChart(html, 'text/html')).toBeNull();
     expect(Date.now() - started).toBeLessThan(1000);
   });
+
+  it('stays fast on stray < characters and many script blocks', () => {
+    const lt = '<'.repeat(200_000);
+    const scripts = '<script>x</script><b>'.repeat(30_000) + '<style>';
+    for (const html of [`<pre>${lt}</pre>`, lt, scripts]) {
+      const started = Date.now();
+      extractChart(html, 'text/html');
+      expect(Date.now() - started).toBeLessThan(1000);
+    }
+  });
+
+  it('still strips tags and keeps line breaks', () => {
+    const html = '<pre>G<br>Amazing <b>grace</b> how sweet<br/>C  D\nthe sound<script>G C D</script></pre>';
+    expect(extractChart(html, 'text/html')?.text).toBe('G\nAmazing grace how sweet\nC  D\nthe sound\n');
+  });
 });
