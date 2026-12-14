@@ -57,8 +57,9 @@ const globalLimiter = rateLimit({
 });
 app.use(globalLimiter);
 
-// Request body size limits
-app.use(express.json({ limit: '10kb' }));
+// Request body size limits. Guitar routes parse their own, larger bodies (charts).
+const jsonBody = express.json({ limit: '10kb' });
+app.use((req, res, next) => (req.path.startsWith('/api/guitar') ? next() : jsonBody(req, res, next)));
 
 // Request logging middleware
 app.use((req, res, next) => {
@@ -112,6 +113,7 @@ const routes = [
   { path: "/api/suggestion-slots", file: "./routes/suggestionSlots", name: "Suggestion Slots" },
   { path: "/api/default-assignments", file: "./routes/defaultAssignments", name: "Default Assignments" },
   { path: "/api/singer-song-keys", file: "./routes/singerSongKeys", name: "Singer Song Keys" },
+  { path: "/api/guitar", file: "./routes/guitar", name: "Guitar" },
   { path: "/api", file: "./routes/chordSheets", name: "Chord Sheets" },
 ];
 

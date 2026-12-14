@@ -37,6 +37,9 @@ model User {
   suggestionSlots     SuggestionSlot[]
   userInstruments     UserInstrument[]
   worshipSetsLed      WorshipSet[]          @relation("WorshipSetLeader")
+  guitarSongs         GuitarSong[]
+  guitarPractice      GuitarPracticeEntry[]
+  guitarDrillStats    GuitarDrillStat[]
 }
 
 /// ///////////////////////////////////////////////////
@@ -409,4 +412,81 @@ enum Proficiency {
 enum Channel {
   email
   sms
+}
+
+/// Guitar practice: a song or progression in a user's personal library.
+/// Charts are stored as Nashville numbers plus a key (see packages/theory).
+/// The id is generated on the device so songs can be created offline.
+model GuitarSong {
+  id                      String           @id
+  userId                  String
+  title                   String
+  artist                  String?
+  /// Key as shown to the user, e.g. "G" or "Em".
+  key                     String
+  capo                    Int              @default(0)
+  tempo                   Int?
+  timeSignature           String?
+  /// Chart document: { v: 1, sections: [...] }
+  chart                   Json
+  source                  GuitarSongSource
+  sourceUrl               String?
+  setManagerSongVersionId String?
+  kind                    GuitarSongKind   @default(song)
+  /// Device clock time of the last edit; used for last-write-wins sync.
+  clientUpdatedAt         DateTime
+  deletedAt               DateTime?
+  createdAt               DateTime         @default(now())
+  /// Server time of the last write; the sync cursor.
+  updatedAt               DateTime         @updatedAt
+  user                    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+/// One practice session in the guitar section, recorded automatically on the
+/// device (guided session, looper, fretboard drill...). Ids come from the device.
+model GuitarPracticeEntry {
+  id              String    @id
+  userId          String
+  /// session, looper, fretboard, warmup, ear, song
+  kind            String
+  startedAt       DateTime
+  seconds         Int
+  /// What was practiced: steps, keys, progression, accuracy...
+  details         Json
+  clientUpdatedAt DateTime
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+/// Spaced-repetition state for one drill item (e.g. "fret:n:0:5"), per user.
+model GuitarDrillStat {
+  userId          String
+  itemId          String
+  /// { box, due, seen, correct, avgMs, last }
+  stat            Json
+  clientUpdatedAt DateTime
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
+  @@index([userId, updatedAt])
+}
+
+enum GuitarSongSource {
+  paste
+  chordpro
+  link
+  setmanager
+  seed
+}
+
+enum GuitarSongKind {
+  song
+  progression
 }

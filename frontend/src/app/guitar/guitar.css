@@ -1,0 +1,137 @@
+/* Guitar practice section: "Chart" design system.
+   Motion only answers an action or the beat; reduced motion is respected. */
+
+.gtr {
+  font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  color: #16181d;
+  background: #ffffff;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'tnum' 0;
+}
+
+.gtr a:focus-visible,
+.gtr button:focus-visible,
+.gtr input:focus-visible,
+.gtr textarea:focus-visible,
+.gtr select:focus-visible,
+.gtr summary:focus-visible {
+  outline: 3px solid #2c46f0;
+  outline-offset: 3px;
+}
+
+/* Plain links inside running text. Styled links (buttons, rows) carry their own classes. */
+.gtr a:not([class]) {
+  color: #2c46f0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.gtr a:not([class]):hover {
+  color: #1a2fc4;
+}
+
+/* Zero specificity so Tailwind utilities on these elements still win. */
+:where(.gtr) :where(input, textarea, select, button) {
+  font: inherit;
+}
+
+/* A chord or number changed: it drops in. Two identical keyframes so the
+   animation restarts when the class alternates. */
+@keyframes gtr-flip-a {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gtr-flip-b {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-flip-a { display: inline-block; animation: gtr-flip-a 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gtr-flip-b { display: inline-block; animation: gtr-flip-b 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Bar lines draw in, then the content settles. */
+@keyframes gtr-draw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes gtr-fill {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-draw { transform-origin: bottom; animation: gtr-draw 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gtr-fill { animation: gtr-fill 0.5s ease-out both; }
+
+.gtr-press { transition: transform 0.1s; }
+.gtr-press:active { transform: scale(0.98); }
+
+/* A chart's bar: 2px ink line on the left. The last one closes with a double bar. */
+.gtr-bars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gtr-bar {
+  position: relative;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  border-left: 2px solid #16181d;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+.gtr-bar-end {
+  /* Final double bar: thick on the outside, a gap, then thin. */
+  box-shadow: inset -5px 0 0 #16181d, inset -7px 0 0 #ffffff, inset -9px 0 0 #16181d;
+}
+
+.gtr-lyric {
+  white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gtr-flip-a,
+  .gtr-flip-b,
+  .gtr-draw,
+  .gtr-fill {
+    animation: none;
+  }
+  .gtr *,
+  .gtr *::before,
+  .gtr *::after {
+    transition-duration: 0s !important;
+  }
+}
+
+/* Looper playhead: one beat's travel, restarted on every beat so it never drifts from the sound. */
+@keyframes gtr-head {
+  from { left: var(--from); }
+  to { left: var(--to); }
+}
+.gtr-head { animation: gtr-head var(--beat) linear both; }
+
+/* A big chord number arrives from below on each change. */
+@keyframes gtr-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-rise { display: inline-block; animation: gtr-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Fretboard: the answer dot pops in. */
+@keyframes gtr-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+.gtr-pop { animation: gtr-pop 0.25s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+
+/* Ear training: a ring spreads from the play button while the round sounds. */
+@keyframes gtr-listening {
+  from { box-shadow: 0 0 0 0 rgba(44, 70, 240, 0.45); }
+  to { box-shadow: 0 0 0 18px rgba(44, 70, 240, 0); }
+}
+.gtr-listening { animation: gtr-listening 1.1s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gtr-head { animation: none; left: var(--from); }
+  .gtr-rise, .gtr-pop, .gtr-listening { animation: none; }
+}
