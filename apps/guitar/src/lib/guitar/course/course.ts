@@ -792,6 +792,7 @@ export interface Tool {
 }
 
 export const TOOLS: readonly Tool[] = [
+  { id: 'tuner', href: '/tuner', title: 'Tuner', note: 'Listens through the mic and tunes you string by string' },
   { id: 'looper', href: '/looper', title: 'Looper', note: 'Play along with a progression in any key' },
   { id: 'chords', href: '/chords', title: 'Chord library', note: 'How to play any chord, and the songs that use it' },
   { id: 'fretboard', href: '/fretboard', title: 'Fretboard', note: 'Learn where the notes are' },
