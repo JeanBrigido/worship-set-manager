@@ -81,12 +81,17 @@ const KIND_NAMES: Record<PracticeEntry['kind'], string> = {
   warmup: 'Chord changes',
   ear: 'Ear',
   song: 'Song practice',
+  lesson: 'Lesson',
 };
 
 /** One line for the log: "Looper: 1 5 6m 4 in A" / "Fretboard: 18 of 20 right". */
 export function describeEntry(e: PracticeEntry): { title: string; detail: string | null } {
   const d = e.details as Partial<StepResult> & { level?: string; steps?: StepResult[] };
   const title = KIND_NAMES[e.kind];
+  if (e.kind === 'lesson') {
+    const l = e.details as { lesson?: string; key?: string };
+    return { title, detail: l.lesson ? `${l.lesson.replace(/-/g, ' ')}${l.key ? ` in ${l.key}` : ''}` : null };
+  }
   if (e.kind === 'looper' && d.progression) return { title, detail: `${d.progression} in ${d.key ?? '?'}` };
   const drills = (e.details as { drills?: Record<string, unknown> }).drills;
   if (e.kind === 'ear' && drills && d.answered) {

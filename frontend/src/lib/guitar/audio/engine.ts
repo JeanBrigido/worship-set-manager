@@ -128,6 +128,30 @@ export async function strum(midi: number[], spread = 0.035): Promise<void> {
   midi.forEach((m, i) => k.pluck.triggerAttackRelease(freq(T, m), 2.2, t0 + i * spread, 0.8));
 }
 
+/**
+ * Plays tab steps in time. Calls `onStep` as each step sounds (for
+ * highlighting) and resolves when done. `capo` raises every fret.
+ */
+export async function playSteps(
+  steps: Array<{ midi: number[]; beats: number }>,
+  bpm: number,
+  onStep?: (i: number) => void,
+): Promise<void> {
+  const { T, kit: k } = await startAudio();
+  const beat = 60 / bpm;
+  const t0 = T.now() + 0.05;
+  let t = 0;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  steps.forEach((s, i) => {
+    s.midi.forEach((m, j) => k.pluck.triggerAttackRelease(freq(T, m), Math.max(0.4, s.beats * beat * 1.4), t0 + t + j * 0.03, 0.8));
+    const at = t;
+    timers.push(setTimeout(() => onStep?.(i), at * 1000 + 50));
+    t += s.beats * beat;
+  });
+  await new Promise((r) => setTimeout(r, t * 1000 + 300));
+  onStep?.(-1);
+}
+
 /** A held chord under other sounds, e.g. the drone in ear training. */
 export async function holdPad(midi: number[], seconds: number): Promise<void> {
   const { T, kit: k } = await startAudio();

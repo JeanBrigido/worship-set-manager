@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { BarRow, NumberLabel, numberSpeech } from '@/components/guitar/Chart';
+import { SecondGuitar } from '@/components/guitar/SecondGuitar';
 import { BackLink, Page, PageTitle, SectionHeading, Tip } from '@/components/guitar/ui';
 import { explainNumber } from '@/lib/guitar/explain';
 import { useSong } from '@/lib/guitar/songs';
@@ -103,6 +104,8 @@ export function PracticeView({ id }: { id: string }) {
           </section>
         ))}
       </div>
+
+      <SecondGuitar songKey={key} mainCapo={capo} sections={sections} />
 
       <SectionHeading className="mt-12">Chords in this song</SectionHeading>
       <ul className="mt-2">

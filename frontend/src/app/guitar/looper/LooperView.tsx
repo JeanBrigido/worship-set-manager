@@ -6,6 +6,7 @@ import {
   formatNumber,
   keyName,
   loopChords,
+  loopPosition,
   parseKey,
   parseNumber,
   parseProgression,
@@ -17,6 +18,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
 import { LoopStage } from '@/components/guitar/LoopStage';
+import { ImprovPanel } from '@/components/guitar/ImprovPanel';
 import { BackLink, Chip, Page, SectionHeading, Stepper, Tip } from '@/components/guitar/ui';
 import type { LoopMix } from '@/lib/guitar/audio/engine';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
@@ -70,6 +72,7 @@ export function LooperView() {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [from, setFrom] = useState<string | undefined>();
   const [custom, setCustom] = useState(false);
+  const [improv, setImprov] = useState(false);
   const recorder = usePracticeRecorder('looper');
 
   // Start from the link's preset, else from last time.
@@ -84,6 +87,7 @@ export function LooperView() {
     const { from: label, ...rest } = preset;
     setSettings((s) => ({ ...s, ...saved, ...rest, mix: { ...s.mix, ...saved.mix } }));
     setFrom(label);
+    if (params?.get('improv') === '1') setImprov(true);
     // Only on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -127,6 +131,25 @@ export function LooperView() {
         <div className="mt-5">
           <LoopStage chords={chords} shape={shape} beat={loop.beat} bpm={settings.bpm} showNames={settings.names} />
         </div>
+
+        <button
+          type="button"
+          aria-expanded={improv}
+          onClick={() => setImprov((v) => !v)}
+          className={`gtr-press mt-5 h-12 w-full rounded-[12px] text-[15px] font-bold ${improv ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
+        >
+          {improv ? 'Hide the scale' : 'Show the scale to improvise'}
+        </button>
+        {improv ? (
+          <ImprovPanel
+            songKey={key}
+            chord={chords[loop.beat === null ? 0 : loopPosition(loop.beat, shape).chord]!.chord}
+            chordLabel={(() => {
+              const c = chords[loop.beat === null ? 0 : loopPosition(loop.beat, shape).chord]!;
+              return `${c.numberText} (${c.name})`;
+            })()}
+          />
+        ) : null}
 
         <div className="mt-7 grid grid-cols-2 gap-3">
           <Stepper

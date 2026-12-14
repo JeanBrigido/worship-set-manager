@@ -12,3 +12,4 @@ export * from './fretboard';
 export * from './loop';
 export * from './shapes';
 export * from './ear';
+export * from './lead';

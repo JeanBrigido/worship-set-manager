@@ -79,7 +79,7 @@ const detailsSchema = z
 export const practiceIdSchema = z.string().uuid();
 
 export const upsertPracticeEntrySchema = z.object({
-  kind: z.enum(["session", "looper", "fretboard", "warmup", "ear", "song"]),
+  kind: z.enum(["session", "looper", "fretboard", "warmup", "ear", "song", "lesson"]),
   startedAt: z.coerce.date(),
   seconds: z.number().int().min(0).max(6 * 3600),
   details: detailsSchema,

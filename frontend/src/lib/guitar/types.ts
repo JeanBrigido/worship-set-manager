@@ -30,7 +30,7 @@ export interface GuitarSong {
 
 export type NewSong = Omit<GuitarSong, 'id' | 'clientUpdatedAt' | 'deletedAt' | 'createdAt' | 'dirty' | 'builtIn'>;
 
-export type PracticeKind = 'session' | 'looper' | 'fretboard' | 'warmup' | 'ear' | 'song';
+export type PracticeKind = 'session' | 'looper' | 'fretboard' | 'warmup' | 'ear' | 'song' | 'lesson';
 
 /** One practice session, recorded automatically. */
 export interface PracticeEntry {

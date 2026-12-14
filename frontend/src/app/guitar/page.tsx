@@ -98,6 +98,7 @@ export default function TodayPage() {
           { href: '/guitar/looper', title: 'Looper', note: 'Play along with a progression in any key' },
           { href: '/guitar/fretboard', title: 'Fretboard', note: 'Learn where the notes are' },
           { href: '/guitar/ear', title: 'Ear training', note: 'Find the 1, name the numbers, name the key' },
+          { href: '/guitar/lessons', title: 'Lead and color', note: 'Scales, fills and voicings for the second guitar' },
           { href: '/guitar/spontaneous', title: 'Spontaneous worship', note: 'The band changes without warning; follow it by ear' },
           { href: '/guitar/log', title: 'Progress', note: 'Streaks, accuracy, your keys and what to work on' },
         ].map((t) => (

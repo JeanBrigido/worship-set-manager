@@ -30,6 +30,9 @@ const GUITAR_PAGES = [
   '/guitar/ear',
   '/guitar/spontaneous',
   '/guitar/chords',
+  '/guitar/scales',
+  '/guitar/lessons',
+  '/guitar/lesson',
 ];
 
 /** Song pages differ only by ?id=, so cache them by path alone. */
