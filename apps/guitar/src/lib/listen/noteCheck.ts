@@ -1,4 +1,4 @@
-import { STRING_LABELS, pcNames } from '@wsm/theory';
+import { STRING_LABELS, STRING_LETTERS, pcNames } from '@wsm/theory';
 import { hzToMidi } from './notes';
 import type { PitchReading } from './pitch';
 
@@ -149,7 +149,7 @@ export function verdictText(v: NoteVerdict, target: NoteTarget): { title: string
   if (v.kind === 'octave') {
     return {
       title: `Right note, ${v.octaves > 0 ? 'too high' : 'too low'}`,
-      detail: `That ${want} was an octave ${v.octaves > 0 ? 'up' : 'down'}. Find it on ${where}: ${spot}.`,
+      detail: `That ${want} was ${Math.abs(v.octaves) === 1 ? 'an octave' : `${Math.abs(v.octaves) === 2 ? 'two' : Math.abs(v.octaves)} octaves`} ${v.octaves > 0 ? 'up' : 'down'}. Find it on ${where}: ${target.fret ? `it’s at fret ${target.fret}` : 'it’s the open string'}.`,
     };
   }
   const heard = name(v.heard.midi);
@@ -159,6 +159,11 @@ export function verdictText(v: NoteVerdict, target: NoteTarget): { title: string
       title: `That was ${heard}`,
       detail: `${want} is ${frets(n)} ${v.semitones > 0 ? 'lower, toward the head' : 'higher, toward the body'}. Try again.`,
     };
+  }
+  if (target.fret === null) {
+    // String names: say which string it is, counted the way it's taught.
+    const count = STRING_LETTERS.slice(0, target.string + 1).join(', ');
+    return { title: `That was ${heard}`, detail: `${want} is string ${6 - target.string}. From the thickest: ${count}. Try again.` };
   }
   return { title: `That was ${heard}`, detail: `${want} is ${spot}. Try again.` };
 }

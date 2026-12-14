@@ -133,7 +133,12 @@ describe('judgeNote and verdictText', () => {
   it('calls the right note in another octave the wrong spot', () => {
     const v = judgeNote(heard(41), fOnA);
     expect(v).toMatchObject({ kind: 'octave', octaves: -1 });
-    expect(verdictText(v, fOnA).title).toBe('Right note, too low');
+    expect(verdictText(v, fOnA)).toEqual({ title: 'Right note, too low', detail: 'That F was an octave down. Find it on the A string: it’s at fret 8.' });
+  });
+
+  it('counts octaves', () => {
+    const lowE: NoteTarget = { midi: 40, string: 0, fret: null };
+    expect(verdictText(judgeNote(heard(64), lowE), lowE)).toEqual({ title: 'Right note, too high', detail: 'That E was two octaves up. Find it on the low E string: it’s the open string.' });
   });
 
   it('counts the frets to a near miss', () => {
@@ -143,9 +148,9 @@ describe('judgeNote and verdictText', () => {
     expect(verdictText(judgeNote(heard(55), fOnA), fOnA).detail).toBe('F is two frets lower, toward the head. Try again.');
   });
 
-  it('gives the spot for a far miss or an open string', () => {
+  it('gives the spot for a far miss, and counts strings for string names', () => {
     expect(verdictText(judgeNote(heard(60), fOnA), fOnA).detail).toBe('F is fret 8 on the A string. Try again.');
     const openD: NoteTarget = { midi: 50, string: 2, fret: null };
-    expect(verdictText(judgeNote(heard(49), openD), openD).detail).toBe('D is open on the D string. Try again.');
+    expect(verdictText(judgeNote(heard(45), openD), openD).detail).toBe('D is string 4. From the thickest: E, A, D. Try again.');
   });
 });
