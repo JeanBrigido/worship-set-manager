@@ -47,7 +47,7 @@ router.post(
 );
 
 // Public login
-router.post("/login", loginLimiter, usersController.login);
+router.post("/login", loginLimiter, validateRequest("loginSchema"), usersController.login);
 
 // Rate limiter for password reset
 const passwordResetLimiter = rateLimit({
