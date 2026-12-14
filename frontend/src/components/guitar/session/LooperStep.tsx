@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { LoopStage } from '@/components/guitar/LoopStage';
 import { Chip, Stepper } from '@/components/guitar/ui';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
+import { StepGuide } from '@/components/guitar/course/StepGuide';
+import type { DemoSpec } from '@/lib/guitar/course/course';
 import type { LooperParams } from '@/lib/guitar/practice/plan';
 
 /** Play along with today's progression in today's key, then do it without the names. */
@@ -24,6 +26,20 @@ export function LooperStep({ params }: { params: LooperParams }) {
     [chords, bpm],
   );
   const loop = useLoopPlayer(config);
+  const demo = useMemo<DemoSpec>(
+    () => ({
+      kind: 'loop',
+      bpm: params.bpm,
+      segments: [{ key: params.key, numbers: [...params.progression.numbers], loops: 3 }],
+      captions: [
+        `This loop is ${params.progression.numbers.join(', ')}. Each box is one [[bar|bar]], four beats.`,
+        'Strum on the beat and say each number out loud as its bar starts.',
+        'When the 1 comes round, you’re home. Once it’s easy, hide the names and go by numbers.',
+      ],
+      homeFrom: 2,
+    }),
+    [params],
+  );
   const shape = { chords: chords.length, beatsPerBar: 4, barsPerChord: 1 };
   const capo = suggestCapo(key);
 
@@ -32,9 +48,13 @@ export function LooperStep({ params }: { params: LooperParams }) {
       <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">
         {params.progression.name} in {keyName(key, 'unicode')}
       </h1>
-      <p className="mt-2 text-base leading-[1.45] text-gtr-text">
-        Play along and say each number as it comes. When it feels easy, hide the names and keep going.
-      </p>
+      <StepGuide
+        doText="Play along and say each number out loud as it comes. When that feels easy, tap Hide names and keep going."
+        why={params.progression.note}
+        gotIt="You can play the whole [[loop|loop]] with the names hidden, without stopping."
+        demo={demo}
+        onWatch={loop.stop}
+      />
       {capo.capo > 0 ? <p className="mt-1 text-sm text-gtr-muted">Or capo {capo.capo} and play {keyName(capo.shapeKey, 'unicode')} shapes.</p> : null}
 
       <div className="mt-6">
@@ -48,9 +68,6 @@ export function LooperStep({ params }: { params: LooperParams }) {
         </Chip>
       </div>
 
-      <p className="mt-5 text-[15px] leading-normal text-gtr-text">
-        <strong className="text-gtr-ink">Why this matters.</strong> {params.progression.note}
-      </p>
 
       {loop.error ? <p className="mt-3 text-sm text-gtr-mistake">{loop.error}</p> : null}
       <button

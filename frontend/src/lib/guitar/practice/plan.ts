@@ -6,7 +6,7 @@ import { COMMON_PROGRESSIONS, type CommonProgression } from '@wsm/theory';
  * more of it. Pure, so it can be tested and planned offline.
  */
 
-export type StepKind = 'warmup' | 'fretboard' | 'looper' | 'ear';
+export type StepKind = 'lesson' | 'warmup' | 'fretboard' | 'looper' | 'ear';
 
 export interface WarmupPair {
   id: string;
@@ -63,13 +63,20 @@ export interface EarParams {
   key: string;
 }
 
+export interface LessonParams {
+  /** A Start here course lesson id. */
+  id: string;
+}
+
 export type PlanStep =
+  | { kind: 'lesson'; minutes: number; params: LessonParams }
   | { kind: 'warmup'; minutes: number; params: WarmupParams }
   | { kind: 'fretboard'; minutes: number; params: Record<string, never> }
   | { kind: 'looper'; minutes: number; params: LooperParams }
   | { kind: 'ear'; minutes: number; params: EarParams };
 
 export const STEP_TITLES: Record<StepKind, string> = {
+  lesson: 'lesson',
   warmup: 'warm-up',
   fretboard: 'fretboard',
   looper: 'looper',
@@ -129,6 +136,23 @@ export function planSession(minutes: number, s: PlanSignals): PlanStep[] {
     { kind: 'looper', minutes: mLoop, params: { progression, key: loopKey, bpm: 72 } },
     { kind: 'ear', minutes: mEar, params: { key: earKey } },
   ];
+}
+
+/**
+ * While the Start here course is under way, a session is the next lesson
+ * followed by just the warm-up and the looper, so there's less to take in.
+ */
+export function planSessionWithLesson(minutes: number, s: PlanSignals, lesson: { id: string; minutes: number }): PlanStep[] {
+  const rest = Math.max(6, minutes - lesson.minutes);
+  const [mWarm, mLoop] = splitMinutes(rest, [0.4, 0.6]) as [number, number];
+  const full = planSession(minutes, s);
+  const warm = full.find((x) => x.kind === 'warmup')!;
+  const loop = full.find((x) => x.kind === 'looper')!;
+  return [
+    { kind: 'lesson', minutes: lesson.minutes, params: { id: lesson.id } },
+    { ...warm, minutes: mWarm },
+    { ...loop, minutes: mLoop },
+  ] as PlanStep[];
 }
 
 /** Local calendar day number, for rotating plans. */

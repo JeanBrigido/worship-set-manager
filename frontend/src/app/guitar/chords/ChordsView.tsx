@@ -22,7 +22,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ChordDiagram } from '@/components/guitar/ChordDiagram';
-import { Page, Segmented } from '@/components/guitar/ui';
+import { BackLink, Page, Segmented } from '@/components/guitar/ui';
 import { strum } from '@/lib/guitar/audio/engine';
 import { useLibrary } from '@/lib/guitar/songs';
 import type { GuitarSong } from '@/lib/guitar/types';
@@ -108,8 +108,9 @@ export function ChordsView() {
   const other = all.length > 1 ? all.map((s, i) => ({ s, i })).filter(({ i }) => i !== Math.min(variant, all.length - 1)) : [];
 
   return (
-    <Page className="pb-12 pt-8">
-      <h1 className="text-[44px] font-extrabold leading-none tracking-[-1.5px]">Chords</h1>
+    <Page className="pb-12">
+      <BackLink href="/guitar/tools" label="Back to tools" />
+      <h1 className="mt-2 text-[44px] font-extrabold leading-none tracking-[-1.5px]">Chords</h1>
 
       <Segmented label="Chord family" options={TABS} value={tab} onChange={pickTab} className="mt-5" />
 

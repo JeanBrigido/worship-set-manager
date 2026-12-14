@@ -20,6 +20,17 @@ const TABS = [
     ),
   },
   {
+    href: '/guitar/learn',
+    label: 'Learn',
+    match: (p: string) => p === '/guitar/learn',
+    icon: (
+      <>
+        <path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z" />
+        <path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" />
+      </>
+    ),
+  },
+  {
     href: '/guitar/songs',
     label: 'Songs',
     match: (p: string) => p === '/guitar/songs',
@@ -30,23 +41,6 @@ const TABS = [
         <circle cx="17" cy="16" r="3" />
       </>
     ),
-  },
-  {
-    href: '/guitar/chords',
-    label: 'Chords',
-    match: (p: string) => p === '/guitar/chords',
-    icon: (
-      <>
-        <rect x="5" y="3" width="14" height="18" rx="1" />
-        <path d="M5 8h14M5 13h14M10 3v18M14 3v18" />
-      </>
-    ),
-  },
-  {
-    href: '/guitar/log',
-    label: 'Practice',
-    match: (p: string) => p === '/guitar/log',
-    icon: <path d="M5 20V12M10 20V6M15 20v-9M20 20V4" />,
   },
 ];
 
@@ -83,7 +77,7 @@ function useServiceWorker() {
 export function GuitarShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/guitar';
   useServiceWorker();
-  const showTabs = TABS.some((t) => t.match(pathname));
+  const showTabs = TABS.some((t) => t.match(pathname)) || pathname === '/guitar/tools';
 
   return (
     <div className="gtr min-h-[100dvh]">
