@@ -27,6 +27,9 @@ const GUITAR_PAGES = [
   '/guitar/looper',
   '/guitar/fretboard',
   '/guitar/log',
+  '/guitar/ear',
+  '/guitar/spontaneous',
+  '/guitar/chords',
 ];
 
 /** Song pages differ only by ?id=, so cache them by path alone. */

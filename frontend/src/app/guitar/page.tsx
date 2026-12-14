@@ -97,7 +97,9 @@ export default function TodayPage() {
         {[
           { href: '/guitar/looper', title: 'Looper', note: 'Play along with a progression in any key' },
           { href: '/guitar/fretboard', title: 'Fretboard', note: 'Learn where the notes are' },
-          { href: '/guitar/log', title: 'Practice log', note: 'Streaks and minutes, saved by themselves' },
+          { href: '/guitar/ear', title: 'Ear training', note: 'Find the 1, name the numbers, name the key' },
+          { href: '/guitar/spontaneous', title: 'Spontaneous worship', note: 'The band changes without warning; follow it by ear' },
+          { href: '/guitar/log', title: 'Progress', note: 'Streaks, accuracy, your keys and what to work on' },
         ].map((t) => (
           <Link key={t.href} href={t.href} className="flex min-h-[60px] items-center justify-between gap-4 border-b border-gtr-rule py-2 text-gtr-ink">
             <span>

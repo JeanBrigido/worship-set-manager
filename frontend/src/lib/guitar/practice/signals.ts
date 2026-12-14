@@ -88,6 +88,11 @@ export function describeEntry(e: PracticeEntry): { title: string; detail: string
   const d = e.details as Partial<StepResult> & { level?: string; steps?: StepResult[] };
   const title = KIND_NAMES[e.kind];
   if (e.kind === 'looper' && d.progression) return { title, detail: `${d.progression} in ${d.key ?? '?'}` };
+  const drills = (e.details as { drills?: Record<string, unknown> }).drills;
+  if (e.kind === 'ear' && drills && d.answered) {
+    const names: Record<string, string> = { find1: 'find the 1', chords: 'chord numbers', key: 'name the key', spontaneous: 'spontaneous' };
+    return { title, detail: `${d.correct ?? 0} of ${d.answered} right, ${Object.keys(drills).map((k) => names[k] ?? k).join(', ')}` };
+  }
   if ((e.kind === 'fretboard' || e.kind === 'ear') && d.answered) {
     return { title, detail: `${d.correct ?? 0} of ${d.answered} right${d.level ? `, ${d.level.toLowerCase()}` : ''}` };
   }

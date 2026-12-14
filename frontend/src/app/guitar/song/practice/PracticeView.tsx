@@ -2,6 +2,7 @@
 
 import {
   chordsUsed,
+  shapesFor,
   formatChord,
   keyName,
   numberToChord,
@@ -120,6 +121,19 @@ export function PracticeView({ id }: { id: string }) {
                 </span>
                 <span className="mt-1 block text-[15px] leading-normal text-gtr-text">{explainNumber(c)}</span>
               </span>
+              {(() => {
+                const played = numberToChord(c, shapeKey ?? key);
+                if (!shapesFor(played).length) return null;
+                return (
+                  <Link
+                    href={`/guitar/chords?c=${encodeURIComponent(formatChord(played))}`}
+                    className="flex h-11 flex-none items-center self-center rounded-[10px] bg-gtr-soft px-3 text-sm font-bold text-gtr-ink"
+                    aria-label={`How to play ${formatChord(played, 'unicode')}`}
+                  >
+                    Shape
+                  </Link>
+                );
+              })()}
             </li>
           );
         })}

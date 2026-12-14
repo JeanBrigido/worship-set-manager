@@ -121,6 +121,19 @@ export async function playSequence(events: Array<{ midi: number[]; at: number; d
   return end;
 }
 
+/** A chord strummed down, low string first, like a pick across the strings. */
+export async function strum(midi: number[], spread = 0.035): Promise<void> {
+  const { T, kit: k } = await startAudio();
+  const t0 = T.now() + 0.03;
+  midi.forEach((m, i) => k.pluck.triggerAttackRelease(freq(T, m), 2.2, t0 + i * spread, 0.8));
+}
+
+/** A held chord under other sounds, e.g. the drone in ear training. */
+export async function holdPad(midi: number[], seconds: number): Promise<void> {
+  const { T, kit: k } = await startAudio();
+  k.pad.triggerAttackRelease(midi.map((m) => freq(T, m)), seconds, T.now() + 0.05, 0.6);
+}
+
 export function stopAllSound(): void {
   if (!kit) return;
   kit.pad.releaseAll();
@@ -143,6 +156,8 @@ export interface LoopConfig {
   beatsPerBar: 3 | 4;
   barsPerChord: 1 | 2;
   mix: LoopMix;
+  /** Passed back with each beat, so the screen knows which config is sounding. */
+  tag?: number;
 }
 
 /**
@@ -155,11 +170,12 @@ export class LoopPlayer {
   private beat = 0;
   private eventId: number | null = null;
   private resetPending = false;
+  private queued: Partial<LoopConfig> | null = null;
   playing = false;
 
   constructor(
     config: LoopConfig,
-    private readonly onBeat: (beatCount: number) => void,
+    private readonly onBeat: (beatCount: number, tag: number | undefined) => void,
   ) {
     this.config = config;
   }
@@ -181,6 +197,18 @@ export class LoopPlayer {
     });
   }
 
+  /**
+   * Changes the loop when it next comes round to its first chord, the way a
+   * band switches at the top of a progression. Replaces any queued change.
+   */
+  queueAtTop(next: Partial<LoopConfig>): void {
+    if (!this.playing) {
+      this.config = { ...this.config, ...next };
+      return;
+    }
+    this.queued = next;
+  }
+
   async start(): Promise<void> {
     const { T, kit: k } = await startAudio();
     const transport = T.getTransport();
@@ -190,8 +218,18 @@ export class LoopPlayer {
     transport.timeSignature = this.config.beatsPerBar;
     this.beat = 0;
     this.resetPending = false;
+    this.queued = null;
 
     this.eventId = transport.scheduleRepeat((time) => {
+      if (this.queued) {
+        const shape0 = { chords: this.config.chords.length, beatsPerBar: this.config.beatsPerBar, barsPerChord: this.config.barsPerChord };
+        if (loopPosition(this.beat, shape0).progress === 0 || this.beat === 0) {
+          this.config = { ...this.config, ...this.queued };
+          this.queued = null;
+          this.beat = 0;
+          transport.timeSignature = this.config.beatsPerBar;
+        }
+      }
       const c = this.config;
       if (this.resetPending) {
         this.beat = 0;
@@ -232,7 +270,8 @@ export class LoopPlayer {
       if (c.mix.click) k.click.triggerAttackRelease(pos.beat === 0 ? 1600 : 1000, 0.03, time, pos.beat === 0 ? 1 : 0.6);
 
       const count = this.beat;
-      T.getDraw().schedule(() => this.onBeat(count), time);
+      const tag = c.tag;
+      T.getDraw().schedule(() => this.onBeat(count, tag), time);
       this.beat++;
     }, '4n');
 

@@ -1,16 +1,33 @@
 'use client';
 
+import { CHORD_LEVELS, FIND1_LEVELS, KEY_LEVELS } from '@wsm/theory';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
-import { Page, SectionHeading, Tip } from '@/components/guitar/ui';
-import { groupByDay, localDay, streakDays, usePracticeSince } from '@/lib/guitar/practice/log';
-import { describeEntry, formatDuration } from '@/lib/guitar/practice/signals';
+import { useEffect, useMemo, useState } from 'react';
+import { KeyGrid, WeekBars } from '@/components/guitar/ProgressCharts';
+import { Chip, Page, SectionHeading, Tip } from '@/components/guitar/ui';
+import { readEarLevel } from '@/lib/guitar/practice/earLevels';
+import { currentLevel } from '@/lib/guitar/practice/fretDrill';
+import { groupByDay, localDay, streakDays, useDrillStats, usePracticeSince } from '@/lib/guitar/practice/log';
+import { WARMUP_PAIRS } from '@/lib/guitar/practice/plan';
+import { type FocusInputs, bestStreak, focusAreas, keyComfort, weekly } from '@/lib/guitar/practice/progress';
+import { describeEntry, formatDuration, planSignals } from '@/lib/guitar/practice/signals';
+import { LEARNED_BOX } from '@/lib/guitar/practice/srs';
+import { useOwnSongs } from '@/lib/guitar/songs';
 
 const DAY_MS = 86_400_000;
 
-/** The practice log: streak, this week as bars, then every session by day. */
+const EAR_DRILLS = [
+  { id: 'find1', name: 'Find the 1', max: FIND1_LEVELS.length },
+  { id: 'chords', name: 'Chord numbers', max: CHORD_LEVELS.length },
+  { id: 'key', name: 'Name the key', max: KEY_LEVELS.length },
+] as const;
+
+/**
+ * Progress: streaks, minutes, drill accuracy over time, the keys you're at
+ * home in and what to work on next; then every session by day.
+ */
 export function LogView() {
-  const [since] = useState(() => new Date(Date.now() - 90 * DAY_MS));
+  const [since] = useState(() => new Date(Date.now() - 365 * DAY_MS));
   const { data: entries, loaded } = usePracticeSince(since);
   const list = useMemo(() => entries ?? [], [entries]);
   const days = useMemo(() => groupByDay(list), [list]);
@@ -28,6 +45,52 @@ export function LogView() {
   const weekMinutes = week.reduce((a, d) => a + d.minutes, 0);
   const max = Math.max(15, ...week.map((d) => d.minutes));
   const streak = streakDays(list);
+  const best = useMemo(() => bestStreak(list), [list]);
+  const [range, setRange] = useState<'week' | 'weeks'>('week');
+
+  const { data: songs } = useOwnSongs();
+  const { data: fretStats } = useDrillStats('fret:');
+  const [earLevels, setEarLevels] = useState<Record<string, number>>({});
+  useEffect(() => setEarLevels({ find1: readEarLevel('find1'), chords: readEarLevel('chords'), key: readEarLevel('key') }), []);
+
+  const now = useMemo(() => new Date(), []);
+  const weeksMinutes = useMemo(() => weekly(list, { now }), [list, now]);
+  const fretWeeks = useMemo(() => weekly(list, { now, drill: 'fretboard' }), [list, now]);
+  const earWeeks = useMemo(() => weekly(list, { now, drill: 'ear' }), [list, now]);
+  const keys = useMemo(() => keyComfort(list, (songs ?? []).map((s) => s.key)), [list, songs]);
+
+  const focus = useMemo(() => {
+    if (!loaded) return [];
+    const stats = fretStats ?? {};
+    const level = currentLevel(stats);
+    const signals = planSignals(list, { now, day: 0, songKeys: [] });
+    const twoWeeks = list.filter((e) => Date.parse(e.startedAt) >= now.getTime() - 14 * DAY_MS);
+    const earAcc = (id: string) => {
+      let a = 0;
+      let c = 0;
+      for (const e of twoWeeks) {
+        const d = (e.details as { drills?: Record<string, { answered?: number; correct?: number }> }).drills?.[id];
+        a += d?.answered ?? 0;
+        c += d?.correct ?? 0;
+      }
+      return a >= 10 ? c / a : null;
+    };
+    const last = list.length ? Math.max(...list.map((e) => Date.parse(e.startedAt))) : null;
+    const pair = [...WARMUP_PAIRS].sort((a, b) => (signals.warmupReps[a.id] ?? 0) - (signals.warmupReps[b.id] ?? 0))[0]!;
+    const inputs: FocusInputs = {
+      daysSincePractice: last === null ? null : Math.floor((now.getTime() - last) / DAY_MS),
+      fret: {
+        level: level.name,
+        learned: level.items.filter((id) => (stats[id]?.box ?? 0) >= LEARNED_BOX).length,
+        total: level.items.length,
+        accuracy: signals.fretAccuracy,
+      },
+      ear: EAR_DRILLS.map((d) => ({ ...d, level: earLevels[d.id] ?? 1, accuracy: earAcc(d.id) })),
+      keys,
+      warmup: { pair: `${pair.from} to ${pair.to}`, reps: signals.warmupReps[pair.id] ?? 0 },
+    };
+    return focusAreas(inputs);
+  }, [loaded, fretStats, list, now, keys, earLevels]);
 
   return (
     <Page className="pt-8">
@@ -36,7 +99,10 @@ export function LogView() {
       <div className="mt-6 grid grid-cols-2 border-y border-gtr-rule">
         <div className="border-r border-gtr-rule py-4 pr-4">
           <div className="text-[44px] font-black leading-none tracking-[-1px]">{loaded ? streak : ''}</div>
-          <div className="mt-1 text-sm text-gtr-muted">{streak === 1 ? 'day in a row' : 'days in a row'}</div>
+          <div className="mt-1 text-sm text-gtr-muted">
+            {streak === 1 ? 'day in a row' : 'days in a row'}
+            {best > streak ? `, best ${best}` : ''}
+          </div>
         </div>
         <div className="py-4 pl-4">
           <div className="text-[44px] font-black leading-none tracking-[-1px]">{loaded ? weekMinutes : ''}</div>
@@ -44,7 +110,21 @@ export function LogView() {
         </div>
       </div>
 
-      <div role="img" aria-label={`Minutes practiced each day this week: ${week.map((d) => d.minutes).join(', ')}`} className="mt-6">
+      <div className="mt-6 flex gap-1.5" role="group" aria-label="Range">
+        <Chip on={range === 'week'} onClick={() => setRange('week')}>
+          This week
+        </Chip>
+        <Chip on={range === 'weeks'} onClick={() => setRange('weeks')}>
+          8 weeks
+        </Chip>
+      </div>
+
+      {range === 'weeks' ? (
+        <div className="mt-4">
+          <WeekBars points={weeksMinutes} value={(p) => p.minutes} format={(v) => `${v} min`} max={Math.max(60, ...weeksMinutes.map((p) => p.minutes))} label="Minutes practiced" />
+        </div>
+      ) : (
+      <div role="img" aria-label={`Minutes practiced each day this week: ${week.map((d) => d.minutes).join(', ')}`} className="mt-4">
         <div className="grid h-32 grid-cols-7 items-end border-r-[5px] border-gtr-ink">
           {week.map((d) => (
             <div key={d.key} className="flex h-full flex-col justify-end border-l-2 border-gtr-ink px-2">
@@ -64,6 +144,69 @@ export function LogView() {
           ))}
         </div>
       </div>
+      )}
+
+      {focus.length ? (
+        <section className="mt-10" aria-labelledby="focus-h">
+          <SectionHeading>
+            <span id="focus-h">Focus next</span>
+          </SectionHeading>
+          <ul className="mt-1">
+            {focus.map((f) => (
+              <li key={f.title} className="border-b border-gtr-rule">
+                <Link href={f.href} className="flex min-h-[64px] items-center justify-between gap-3 py-3 text-gtr-ink">
+                  <span className="min-w-0">
+                    <span className="block text-base font-bold">{f.title}</span>
+                    <span className="block text-sm leading-snug text-gtr-muted">{f.detail}</span>
+                  </span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="flex-none text-gtr-faint">
+                    <path d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {loaded && list.length ? (
+        <section className="mt-10" aria-labelledby="acc-h">
+          <SectionHeading>
+            <span id="acc-h">Drill accuracy</span>
+          </SectionHeading>
+          <p className="mt-1 text-sm text-gtr-muted">Share of answers right each week. Weeks with fewer than 5 answers show a flat line.</p>
+          <h3 className="mt-4 text-[15px] font-bold">Fretboard</h3>
+          <div className="mt-2">
+            <WeekBars points={fretWeeks} value={(p) => p.accuracy} format={(v) => `${Math.round(v * 100)}%`} max={1} label="Fretboard accuracy" />
+          </div>
+          <h3 className="mt-5 text-[15px] font-bold">Ear</h3>
+          <div className="mt-2">
+            <WeekBars points={earWeeks} value={(p) => p.accuracy} format={(v) => `${Math.round(v * 100)}%`} max={1} label="Ear training accuracy" />
+          </div>
+          <ul className="mt-3 text-sm text-gtr-text">
+            {EAR_DRILLS.map((d) => (
+              <li key={d.id} className="flex justify-between border-b border-gtr-rule py-2">
+                <span>{d.name}</span>
+                <span className="font-semibold">
+                  Level {earLevels[d.id] ?? 1} of {d.max}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {loaded ? (
+        <section className="mt-10" aria-labelledby="keys-h">
+          <SectionHeading>
+            <span id="keys-h">Your keys</span>
+          </SectionHeading>
+          <p className="mb-3 mt-1 text-sm text-gtr-muted">Time spent looping and warming up in each key. An hour makes it comfortable.</p>
+          <KeyGrid keys={keys} />
+        </section>
+      ) : null}
+
+      {days.length ? <h2 className="mt-12 text-[22px] font-extrabold tracking-[-0.4px]">Every session</h2> : null}
 
       {loaded && !list.length ? (
         <p className="mt-10 text-[17px] leading-normal text-gtr-text">

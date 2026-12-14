@@ -32,6 +32,17 @@ const TABS = [
     ),
   },
   {
+    href: '/guitar/chords',
+    label: 'Chords',
+    match: (p: string) => p === '/guitar/chords',
+    icon: (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="1" />
+        <path d="M5 8h14M5 13h14M10 3v18M14 3v18" />
+      </>
+    ),
+  },
+  {
     href: '/guitar/log',
     label: 'Practice',
     match: (p: string) => p === '/guitar/log',
