@@ -32,6 +32,13 @@ export function ToolsView() {
             {chevron}
           </Link>
         ))}
+        <Link href="/parts" className="flex min-h-[64px] items-center justify-between gap-4 border-b border-gtr-rule py-2.5 text-gtr-ink">
+          <span>
+            <span className="block text-[17px] font-bold">Song parts</span>
+            <span className="block text-sm text-gtr-muted">Your intros and fills for Sunday’s songs, practiced at the song’s tempo.</span>
+          </span>
+          {chevron}
+        </Link>
         <Link href="/free" className="flex min-h-[64px] items-center justify-between gap-4 border-b border-gtr-rule py-2.5 text-gtr-ink">
           <span>
             <span className="block text-[17px] font-bold">Free play</span>

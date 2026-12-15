@@ -46,8 +46,9 @@ export function TakeView() {
     return () => playing.current?.stop();
   }, [id]);
 
-  const skill = take ? skillById(take.skillId) : undefined;
-  const ex = skill?.exercise.kind === 'tab' ? skill.exercise : null;
+  const road = take ? skillById(take.skillId) : undefined;
+  const skill = take && (road || take.ex) ? { title: take.title ?? road?.title ?? '', back: take.back ?? `/road/play?id=${take.skillId}` } : undefined;
+  const ex = take?.ex ?? (road?.exercise.kind === 'tab' ? road.exercise : null);
   const wave = useMemo(() => (take ? peaks(take.audio, BARS) : []), [take]);
 
   const stop = () => {
@@ -98,7 +99,7 @@ export function TakeView() {
   return (
     <Page className="flex min-h-[100dvh] flex-col pb-8 pt-3">
       <div className="flex min-h-[52px] items-center justify-between">
-        <BackLink href={`/road/play?id=${skill.id}`} label={`Back to ${skill.title}`} />
+        <BackLink href={skill.back} label={`Back to ${skill.title}`} />
         <h1 className="font-display text-[20px] font-extrabold">Your take</h1>
         <span className="w-9" />
       </div>
@@ -180,7 +181,7 @@ export function TakeView() {
       </p>
       <div className="mt-auto pt-6">
         <Link
-          href={`/road/play?id=${skill.id}`}
+          href={skill.back}
           className="gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white no-underline hover:text-white"
         >
           Go again

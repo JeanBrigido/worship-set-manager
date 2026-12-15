@@ -40,7 +40,8 @@ export function SundayCard() {
   const ready = states.filter((k) => k === 'ready').length;
   const best = store.records[plan.id]?.best;
   const when = plan.date ? new Date(plan.date) : null;
-  const soon = when && when.getTime() - Date.now() < 7 * 86_400_000 ? `This ${when.toLocaleDateString(undefined, { weekday: 'long' })}` : 'Next set';
+  // A service date is a calendar day kept at midnight UTC: name its weekday in UTC, not this phone's zone.
+  const soon = when && when.getTime() - Date.now() < 7 * 86_400_000 ? `This ${when.toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' })}` : 'Next set';
   return (
     <Link href={`/set/play?id=${encodeURIComponent(plan.id)}`} className={card}>
       <span className="flex items-baseline justify-between gap-3">
