@@ -35,7 +35,14 @@ export function BarsEditor({
         const head = k === 0 || rows[k - 1]!.section !== r.section ? song.sections[r.section] : null;
         return (
           <div key={k} className="mt-4">
-            {head ? <h2 className="mb-1.5 text-[13px] font-bold">{head}</h2> : null}
+            {head ? (
+              <h2 className="mb-1.5 flex items-baseline gap-1.5 text-[13px] font-bold">
+                {head}
+                {(song.repeats[r.section] ?? 1) > 1 ? (
+                  <span className="font-semibold text-gtr-muted">×{song.repeats[r.section]}, the band plays it again</span>
+                ) : null}
+              </h2>
+            ) : null}
             {words ? <p className="text-[14px] text-gtr-text">{words}</p> : null}
             <div className="mt-2 flex flex-wrap gap-2">
               {r.idx.map((i) => {

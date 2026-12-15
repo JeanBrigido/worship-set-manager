@@ -9,7 +9,7 @@ import { Pick } from '@/components/guitar/Pick';
 import { BandChip, PRIMARY_BTN, QUIET_BTN, partNumbers, useBand } from '@/components/guitar/parts/PartBits';
 import { BpmBadge, Card, PartHeader, PartTab, SongCells, laneLabels, marksOf } from '@/components/guitar/parts/PartLook';
 import { BackLink, Page, Stepper } from '@/components/guitar/ui';
-import { type AlongSong, type AlongSummary, chordStarts } from '@/lib/guitar/along/along';
+import { type AlongSong, type AlongSummary, chordStarts, playOrder, sectionLabel, writtenIndex } from '@/lib/guitar/along/along';
 import { type RunEnd, useAlongRun } from '@/lib/guitar/along/useAlongRun';
 import { type SongPart, partNeed, partState, partTab } from '@/lib/guitar/parts/parts';
 import { recordPartTry, useParts } from '@/lib/guitar/parts/store';
@@ -54,7 +54,24 @@ export function PartInSongView() {
   return <InSong key={part.id} part={part} song={song} lengths={lengths} setKey={setKey} />;
 }
 
-function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSong; lengths: number[]; setKey: string | null }) {
+function InSong({
+  part,
+  song: written,
+  lengths: writtenLengths,
+  setKey,
+}: {
+  part: SongPart;
+  song: AlongSong;
+  lengths: number[];
+  setKey: string | null;
+}) {
+  // Played with its repeats; the part sits in its section's first time through.
+  const order = useMemo(() => playOrder(written, writtenLengths), [written, writtenLengths]);
+  const { song, lengths } = order;
+  const partAt = useMemo(() => {
+    const i = song.chords.findIndex((_, k) => writtenIndex(song, k) === part.at);
+    return i < 0 ? Math.min(part.at, lengths.length - 1) : i;
+  }, [song, lengths.length, part.at]);
   const bpb = song.beatsPerBar;
   const target = song.tempo;
   const [tempo, setTempo] = useState(target);
@@ -64,7 +81,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
   const back = `/parts/part?id=${part.id}${setKey ? `&key=${encodeURIComponent(setKey)}` : ''}`;
 
   const ex: TabExercise = useMemo(() => ({ ...partTab(part, keyName(song.key), song.capo), capo: song.capo || undefined }), [part, song]);
-  const start = chordStarts(lengths)[Math.min(part.at, lengths.length - 1)] ?? 0;
+  const start = chordStarts(lengths)[partAt] ?? 0;
   const lanes = useMemo(() => laneLabels(song, lengths, start, part.bars), [song, lengths, start, part.bars]);
   const numbers = useMemo(() => partNumbers(part.notes, song), [part.notes, song]);
   // The part placed in the song, for grading against the run's beats.
@@ -178,7 +195,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
           <ListeningPill on={run.listener.state === 'listening'} level={run.listener.level} />
         </p>
         <p className="flex justify-between text-[14px]">
-          <span className="font-bold text-gtr-muted">{song.sections[song.chords[run.current]!.section]}</span>
+          <span className="font-bold text-gtr-muted">{sectionLabel(song, run.current)}</span>
           <span className="font-extrabold">
             {run.landed} of {run.heard.length} changes on time
           </span>

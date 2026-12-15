@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
 import { AlongLane } from '@/components/guitar/along/AlongLane';
-import type { AlongSong } from '@/lib/guitar/along/along';
+import { type AlongSong, sectionLabel } from '@/lib/guitar/along/along';
 import { type AlongRun, changeText } from '@/lib/guitar/along/useAlongRun';
 
 /**
@@ -39,7 +39,7 @@ export function AlongPlaying({
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gtr-rule">
           <div className="h-1.5 bg-gtr-ink transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
         </div>
-        <span className="text-[13px] text-gtr-muted">{song.sections[c.section]}</span>
+        <span className="text-[13px] text-gtr-muted">{sectionLabel(song, current)}</span>
       </div>
       {above}
       {listen ? (

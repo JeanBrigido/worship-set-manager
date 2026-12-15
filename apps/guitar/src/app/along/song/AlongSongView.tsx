@@ -23,7 +23,9 @@ import {
   changeIndexes,
   chordStarts,
   nextPickAt,
+  playOrder,
   saveBars,
+  writtenIndex,
   slipLine,
   startBpm,
 } from '@/lib/guitar/along/along';
@@ -65,15 +67,18 @@ export function AlongSongView({ id }: { id: string }) {
   return <Along song={song} />;
 }
 
-function Along({ song }: { song: AlongSong }) {
-  const bpb = song.beatsPerBar;
+function Along({ song: written }: { song: AlongSong }) {
+  const bpb = written.beatsPerBar;
   const records = useAlongRecords();
-  const record = records?.[song.id];
+  const record = records?.[written.id];
   const best = bestOf(record);
 
-  const [lengths, setLengths] = useState(() => barsFor(song).lengths);
-  const [barsSet, setBarsSet] = useState(() => barsFor(song).set);
-  const [phase, setPhase] = useState<Phase>(() => (barsFor(song).set ? 'setup' : 'bars'));
+  // Bars are set on the written chords; the band plays them with the repeats.
+  const [lengths, setLengths] = useState(() => barsFor(written).lengths);
+  const [barsSet, setBarsSet] = useState(() => barsFor(written).set);
+  const [phase, setPhase] = useState<Phase>(() => (barsFor(written).set ? 'setup' : 'bars'));
+  const order = useMemo(() => playOrder(written, lengths), [written, lengths]);
+  const song = order.song;
   const [bpm, setBpm] = useState<number | null>(null);
   const [mix, setMix] = useState<LoopMix>({ pad: true, bass: true, drums: false, click: true });
   const [note, setNote] = useState('');
@@ -104,10 +109,10 @@ function Along({ song }: { song: AlongSong }) {
     },
     [recorder, song.id],
   );
-  const run = useAlongRun({ song, lengths, tempo, mix, recorder, onEnd });
+  const run = useAlongRun({ song, lengths: order.lengths, tempo, mix, recorder, onEnd });
   const { listener, canListen, latencyMs, preview } = run;
   const total = run.total;
-  const starts = useMemo(() => chordStarts(lengths), [lengths]);
+  const starts = useMemo(() => chordStarts(order.lengths), [order.lengths]);
   const changes = useMemo(() => changeIndexes(song), [song]);
 
   const begin = async (withMic: boolean) => {
@@ -155,7 +160,7 @@ function Along({ song }: { song: AlongSong }) {
   if (phase === 'bars') {
     const done = () => {
       if (preview) run.togglePreview();
-      saveBars(song, lengths);
+      saveBars(written, lengths);
       setBarsSet(true);
       setPhase('setup');
     };
@@ -171,7 +176,12 @@ function Along({ song }: { song: AlongSong }) {
         <p className="mt-1 text-[15px] leading-[1.45] text-gtr-text">
           Each chord gets a bar. Tap one to make it {bpb === 4 ? 'half a bar' : 'a beat or two'} or two bars, so the band changes where the song does.
         </p>
-        <BarsEditor song={song} lengths={lengths} onChange={setLengths} current={preview && run.songBeat !== null && run.songBeat >= 0 ? run.current : null} />
+        <BarsEditor
+          song={written}
+          lengths={lengths}
+          onChange={setLengths}
+          current={preview && run.songBeat !== null && run.songBeat >= 0 ? writtenIndex(song, run.current) : null}
+        />
         <BottomAction>
           <button
             type="button"
@@ -198,7 +208,7 @@ function Along({ song }: { song: AlongSong }) {
     return (
       <Page className="pb-32">
         {header(run.listen ? <ListeningPill on={listener.state === 'listening'} level={listener.level} /> : undefined, '/along', stopPlaying)}
-        <AlongPlaying song={song} lengths={lengths} tempo={tempo} run={run} />
+        <AlongPlaying song={song} lengths={order.lengths} tempo={tempo} run={run} />
         <BottomAction>
           {run.state === 'grading' ? (
             <p className="flex h-14 items-center justify-center text-[15px] font-semibold text-gtr-muted">Counting your picks…</p>
