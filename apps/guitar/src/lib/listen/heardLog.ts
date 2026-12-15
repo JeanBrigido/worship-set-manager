@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { requestSync } from '@/lib/guitar/sync';
 
 /**
- * Every chord change a listening check heard, kept on this device for the
- * coach. Like the phone's delay, it belongs to the device (each phone hears
- * differently), so it isn't synced. The newest MAX are kept.
+ * Every chord change a listening check heard, for the coach and what needs
+ * work. Kept on the device and, signed in, merged into the account
+ * (progressSync.ts). The newest MAX are kept.
  */
 
 export type HeardKind = 'ok' | 'late' | 'early' | 'stuck' | 'missed';
@@ -59,6 +60,7 @@ export function addHeard(changes: readonly HeardChange[]): void {
     const all = [...loadHeard(), ...changes].slice(-HEARD_MAX);
     localStorage.setItem(KEY, JSON.stringify(all));
     window.dispatchEvent(new Event(EVENT));
+    requestSync();
   } catch {
     // Private mode or storage full: the coach just won't see this minute.
   }

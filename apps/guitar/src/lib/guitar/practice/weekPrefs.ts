@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_GOAL, GOAL_CHOICES, type ReminderPrefs } from './week';
+import { requestSync } from '@/lib/guitar/sync';
 
-/** The weekly goal and the reminder settings, kept on this device. */
+/** The weekly goal and the reminder settings, kept on this device and synced to the account. */
 
 const GOAL_KEY = 'wsm-guitar-week-goal';
 const REMINDER_KEY = 'wsm-guitar-reminder';
@@ -25,6 +26,7 @@ function write(key: string, value: unknown) {
     // Storage unavailable: the choice lasts for this visit.
   }
   window.dispatchEvent(new Event(EVENT));
+  requestSync();
 }
 
 const parseGoal = (v: unknown) => (GOAL_CHOICES.includes(v as never) ? (v as number) : null);

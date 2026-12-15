@@ -108,3 +108,37 @@ export const putDrillStatsSchema = z.object({
     .min(1)
     .max(200),
 });
+
+/** Progress values kept per key. Keys are the app's storage keys. */
+export const PROGRESS_KEYS = [
+  "wsm-guitar-course-done",
+  "wsm-guitar-course-skipped",
+  "gtr-start-v1",
+  "gtr-stop-tries-v1",
+  "gtr-heard-v1",
+  "gtr-along-v1",
+  "gtr-along-bars-v1",
+  "gtr-set-runs-v1",
+  "gtr-own-sets-v1",
+  "wsm-guitar-week-goal",
+  "wsm-guitar-reminder",
+  "wsm-guitar-intros-seen",
+] as const;
+
+/** One value's JSON can be at most this long (the heard log is the biggest, ~60kb). */
+export const PROGRESS_VALUE_MAX = 200_000;
+
+export const putProgressSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        key: z.enum(PROGRESS_KEYS),
+        value: z.unknown().refine((v) => v !== undefined && JSON.stringify(v).length <= PROGRESS_VALUE_MAX, {
+          message: "Value missing or too big",
+        }),
+        clientUpdatedAt: z.coerce.date(),
+      })
+    )
+    .min(1)
+    .max(PROGRESS_KEYS.length),
+});

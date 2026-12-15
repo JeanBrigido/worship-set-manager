@@ -5,6 +5,7 @@ import type { PracticeEntry } from '../types';
 import { savePractice, usePracticeSince } from '../practice/log';
 import { COURSE, type CourseLesson, LEVELS, TOOLS, type Tool } from './course';
 import { clearedBy, lessonsThrough } from './stops';
+import { requestSync } from '@/lib/guitar/sync';
 
 /**
  * Which course lessons are done (their check passed). Kept on this device for
@@ -31,6 +32,7 @@ function readSet(key: string): Set<string> {
 function writeSet(key: string, set: Set<string>) {
   localStorage.setItem(key, JSON.stringify(Array.from(set)));
   window.dispatchEvent(new Event(EVENT));
+  requestSync();
 }
 
 /**
@@ -82,6 +84,7 @@ export async function markPlaced(through: number, seconds: number): Promise<void
 /** Remembers that the first-launch choice was made, on this device. */
 export function chooseStart(how: 'level1' | 'placed'): void {
   localStorage.setItem(START_KEY, how);
+  requestSync();
   window.dispatchEvent(new Event(EVENT));
 }
 

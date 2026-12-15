@@ -1,3 +1,5 @@
+import { requestSync } from '@/lib/guitar/sync';
+
 /**
  * Which drill walkthroughs have been seen on this device, so a new drill opens
  * with its walkthrough once and goes straight to questions after that.
@@ -22,7 +24,10 @@ export function introSeen(id: string): boolean {
 export function markIntroSeen(id: string): void {
   try {
     const seen = read();
-    if (!seen.includes(id)) localStorage.setItem(KEY, JSON.stringify([...seen, id]));
+    if (!seen.includes(id)) {
+      localStorage.setItem(KEY, JSON.stringify([...seen, id]));
+      requestSync();
+    }
   } catch {
     /* private mode: the walkthrough shows again next time */
   }
