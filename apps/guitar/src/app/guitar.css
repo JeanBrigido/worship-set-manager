@@ -354,3 +354,10 @@
   .gtr-burst { display: none; }
 }
 .gtr-fade-in { animation: gtr-fade 0.2s linear both; }
+
+/* Roads: a ring fills on first show. */
+@keyframes gtr-ring-in { from { stroke-dashoffset: var(--c); } }
+.gtr-ring-in { animation: gtr-ring-in 1s cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-ring-in { animation: none; }
+}

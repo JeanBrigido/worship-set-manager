@@ -115,6 +115,7 @@ export const PROGRESS_KEYS = [
   "wsm-guitar-course-skipped",
   "gtr-start-v1",
   "gtr-stop-tries-v1",
+  "gtr-skill-tries-v1",
   "gtr-heard-v1",
   "gtr-along-v1",
   "gtr-along-bars-v1",

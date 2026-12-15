@@ -11,6 +11,8 @@
  * newer edit. The phone's delay stays on the phone: it isn't in the list.
  */
 
+import { keepTries } from './roads/mastery';
+
 type Json = unknown;
 
 interface KeySpec {
@@ -63,6 +65,19 @@ const playScore = (p: Json) => {
   const o = obj(p);
   return num(o.picks) * 10 + (num(o.total) ? num(o.landed) / num(o.total) : 0);
 };
+
+/** Skill tries from both, by skill: the latest, plus each skill's best clean go so mastery is kept. */
+export function mergeSkillTries(local: Json, remote: Json): Json {
+  const l = obj(local);
+  const r = obj(remote);
+  const out: Record<string, Json> = {};
+  for (const id of Array.from(new Set([...Object.keys(l), ...Object.keys(r)]))) {
+    const all = [...arr(l[id]), ...arr(r[id])].map(obj);
+    const byAt = new Map(all.map((t) => [String(t.at), t]));
+    out[id] = keepTries(Array.from(byAt.values()).map((t) => ({ ...t, at: num(t.at), bpm: num(t.bpm), clean: t.clean === true })));
+  }
+  return out;
+}
 
 /** Play-along bests: the better play at each tempo, the latest tempo played. */
 export function mergeAlong(local: Json, remote: Json): Json {
@@ -120,6 +135,7 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
   'wsm-guitar-course-skipped': {},
   'gtr-start-v1': { raw: true },
   'gtr-stop-tries-v1': { merge: mergeTries },
+  'gtr-skill-tries-v1': { merge: mergeSkillTries },
   'gtr-heard-v1': { merge: mergeHeard },
   'gtr-along-v1': { merge: mergeAlong },
   'gtr-along-bars-v1': { merge: mergeBars },
@@ -131,7 +147,7 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
 };
 
 /** Events the stores listen to, so open screens pick up what sync brought in. */
-const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries'];
+const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills'];
 
 export interface RemoteItem {
   key: string;
