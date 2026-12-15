@@ -162,7 +162,7 @@ describe('course progress', () => {
   it('starts at lesson 1 with the basic tools open', () => {
     const s = courseState(new Set(), false);
     expect(s.next?.id).toBe('numbers');
-    expect(s.openTools.map((t) => t.id)).toEqual(['tuner', 'timing', 'looper', 'along', 'chords', 'fretboard', 'tempo', 'keys', 'capo', 'progress']);
+    expect(s.openTools.map((t) => t.id)).toEqual(['tuner', 'timing', 'looper', 'along', 'set', 'chords', 'fretboard', 'tempo', 'keys', 'capo', 'progress']);
     expect(s.lockedTools).toHaveLength(4);
   });
 

@@ -1,20 +1,19 @@
 'use client';
 
-import { type Chord, formatChord, keyName } from '@wsm/theory';
+import { keyName } from '@wsm/theory';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
 import { ListeningPill } from '@/components/guitar/ListeningPill';
 import { Pick } from '@/components/guitar/Pick';
-import { AlongLane } from '@/components/guitar/along/AlongLane';
+import { AlongPlaying } from '@/components/guitar/along/AlongPlaying';
 import { BarsEditor } from '@/components/guitar/along/BarsEditor';
 import { PicksRow } from '@/components/guitar/along/PicksRow';
+import { ListenButtons, MicProblem, PRIMARY, SOFT, TextLink } from '@/components/guitar/along/buttons';
 import { BackLink, BottomAction, Chip, Page, Stepper } from '@/components/guitar/ui';
 import {
   type AlongSong,
   type AlongSummary,
-  type ChangeHeard,
-  type ChangeKind,
   MIN_BPM,
   PICK_WORDS,
   RUNG,
@@ -24,33 +23,18 @@ import {
   changeIndexes,
   chordStarts,
   nextPickAt,
-  notePlayed,
-  recordPlay,
   saveBars,
   slipLine,
-  songPosition,
   startBpm,
-  summarizeAlong,
-  totalBeats,
 } from '@/lib/guitar/along/along';
 import { useAlongRecords } from '@/lib/guitar/along/useAlongRecords';
+import { type RunEnd, useAlongRun } from '@/lib/guitar/along/useAlongRun';
 import type { LoopMix } from '@/lib/guitar/audio/engine';
-import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
-import { heardSpots } from '@/lib/guitar/practice/coach';
 import { usePracticeRecorder } from '@/lib/guitar/practice/log';
-import { changeIdFor } from '@/lib/guitar/practice/tempo';
-import { gradeBars } from '@/lib/listen/barGrade';
-import { addHeard, loadHeard } from '@/lib/listen/heardLog';
-import { loadLatency } from '@/lib/listen/latency';
-import { useChangeListener } from '@/lib/listen/useChangeListener';
 import { useSong } from '@/lib/guitar/songs';
 
-type Phase = 'setup' | 'bars' | 'play' | 'grading' | 'result' | 'quiet';
+type Phase = 'setup' | 'bars' | 'play' | 'result' | 'quiet';
 
-/** Changes with no strum heard before it stops and says it can't hear. */
-const QUIET_CHANGES = 3;
-/** A chord is judged on its first beat, so the pick drops right after the change. */
-const JUDGE_BEATS = 1;
 const MAX_BPM = 220;
 
 interface Played {
@@ -60,19 +44,6 @@ interface Played {
   bpm: number;
   /** The weak spot the coach now has for the slip, if it has one. */
   fixId: string | null;
-}
-
-function kindOf(r: ReturnType<typeof gradeBars>[number]): ChangeKind {
-  if (r.chord === 'wrong') return 'stuck';
-  return r.timing === 'on' ? 'ok' : r.timing;
-}
-
-function changeText(h: ChangeHeard, s: AlongSong): string {
-  const to = s.chords[h.index]!.name;
-  if (h.kind === 'ok') return `Into ${to} on time.`;
-  if (h.kind === 'stuck') return `Into ${to}: still on ${s.chords[h.index - 1]!.name}.`;
-  if (h.kind === 'missed') return `Into ${to}: no strum heard.`;
-  return `Into ${to}: ${Math.abs(h.offsetMs ?? 0)} ms ${h.kind}.`;
 }
 
 export function AlongSongView({ id }: { id: string }) {
@@ -105,11 +76,8 @@ function Along({ song }: { song: AlongSong }) {
   const [phase, setPhase] = useState<Phase>(() => (barsFor(song).set ? 'setup' : 'bars'));
   const [bpm, setBpm] = useState<number | null>(null);
   const [mix, setMix] = useState<LoopMix>({ pad: true, bass: true, drums: false, click: true });
-  const [listen, setListen] = useState(false);
   const [note, setNote] = useState('');
-  const [heard, setHeard] = useState<ChangeHeard[]>([]);
   const [played, setPlayed] = useState<Played | null>(null);
-  const [preview, setPreview] = useState(false);
 
   // Tempo: where you left it, else a little under the song's.
   useEffect(() => {
@@ -117,199 +85,54 @@ function Along({ song }: { song: AlongSong }) {
   }, [bpm, records, record, song.tempo]);
   const tempo = bpm ?? startBpm(song.tempo);
 
-  // The mic and this phone's delay are only known in the browser.
-  const [canListen, setCanListen] = useState(false);
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
-  useEffect(() => {
-    setCanListen(typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia);
-    setLatencyMs(loadLatency()?.ms ?? null);
-  }, []);
-
-  const listener = useChangeListener();
-  const { start: micStart, stop: micStop, reset: micReset, heard: micHeard } = listener;
   const recorder = usePracticeRecorder('song');
-
-  const countIn = bpb;
-  const total = totalBeats(lengths);
+  const onEnd = useCallback(
+    (end: RunEnd) => {
+      if (end.kind === 'quiet') {
+        setPhase('quiet');
+        return;
+      }
+      if (end.kind === 'self') {
+        recorder.setDetails({ along: { song: song.id, bpm: end.bpm } });
+        setPlayed(null);
+      } else {
+        const { summary } = end;
+        recorder.setDetails({ along: { song: song.id, bpm: end.bpm, picks: summary.picks, landed: summary.landed, total: summary.total } });
+        setPlayed({ summary, before: end.before, bpm: end.bpm, fixId: end.fixId });
+      }
+      setPhase('result');
+    },
+    [recorder, song.id],
+  );
+  const run = useAlongRun({ song, lengths, tempo, mix, recorder, onEnd });
+  const { listener, canListen, latencyMs, preview } = run;
+  const total = run.total;
   const starts = useMemo(() => chordStarts(lengths), [lengths]);
   const changes = useMemo(() => changeIndexes(song), [song]);
-  const distinct = useMemo(() => {
-    const m = new Map<string, Chord>();
-    for (const c of song.chords) m.set(formatChord(c.chord), c.chord);
-    return Array.from(m.values());
-  }, [song]);
-
-  const config = useMemo(
-    () => ({
-      chords: song.chords.map((c) => c.chord),
-      bpm: tempo,
-      beatsPerBar: bpb,
-      barsPerChord: 1 as const,
-      lengths,
-      countIn,
-      mix: preview ? { pad: true, bass: true, drums: false, click: true } : mix,
-      listenTick: listen && !preview,
-    }),
-    [song, tempo, bpb, lengths, countIn, mix, preview, listen],
-  );
-  const beatTimes = useRef<Array<{ time: number; len: number }>>([]);
-  const loop = useLoopPlayer(config, (on) => recorder.setRunning(on), (count, time, len) => {
-    beatTimes.current[count] = { time, len };
-  });
-  const { start, stop } = loop;
-
-  const songBeat = loop.beat === null ? null : loop.beat - countIn;
-  const pos = songBeat !== null && songBeat >= 0 ? songPosition(songBeat, lengths, bpb) : null;
-  const current = pos?.chord ?? 0;
-
-  // ------------------------------------------------------------ grading
-
-  const gradeChange = useCallback(
-    (i: number): ChangeHeard | null => {
-      const b = beatTimes.current[countIn + starts[i]!];
-      if (!b) return null;
-      const judge = Math.min(lengths[i]!, JUDGE_BEATS);
-      const [r] = gradeBars({
-        bars: [{ at: b.time, end: b.time + judge * b.len, chord: song.chords[i]!.chord }],
-        chords: distinct,
-        ...micHeard(),
-        latency: (latencyMs ?? 0) / 1000,
-      });
-      return { index: i, kind: kindOf(r!), offsetMs: r!.offsetMs };
-    },
-    [countIn, starts, lengths, song, distinct, micHeard, latencyMs],
-  );
-
-  // While listening: grade each change once its first beats have sounded and been heard.
-  useEffect(() => {
-    if (phase !== 'play' || !listen || loop.beat === null) return;
-    const next: ChangeHeard[] = [];
-    for (let k = heard.length; k < changes.length; k++) {
-      const i = changes[k]!;
-      if (loop.beat < countIn + starts[i]! + Math.min(lengths[i]!, JUDGE_BEATS) + 1) break;
-      const h = gradeChange(i);
-      if (!h) break;
-      next.push(h);
-    }
-    if (!next.length) return;
-    const all = [...heard, ...next];
-    setHeard(all);
-    if (all.length >= QUIET_CHANGES && all.slice(0, QUIET_CHANGES).every((h) => h.kind === 'missed')) {
-      stop();
-      micStop();
-      setPhase('quiet');
-    }
-  }, [phase, listen, loop.beat, heard, changes, countIn, starts, lengths, gradeChange, stop, micStop]);
-
-  const finish = useCallback(
-    (all: ChangeHeard[]) => {
-      micStop();
-      setHeard(all);
-      const summary = summarizeAlong(song, all);
-      const at = Date.now();
-      const before = recordPlay(song.id, tempo, { picks: summary.picks, landed: summary.landed, total: summary.total, at });
-      const handsKey = keyName(song.shapeKey);
-      addHeard(
-        all.map((h) => ({
-          at,
-          key: handsKey,
-          from: song.chords[h.index - 1]!.numberText,
-          to: song.chords[h.index]!.numberText,
-          kind: h.kind,
-          bpm: tempo,
-        })),
-      );
-      recorder.setDetails({ along: { song: song.id, bpm: tempo, picks: summary.picks, landed: summary.landed, total: summary.total } });
-      let fixId: string | null = null;
-      if (summary.slip) {
-        const want = `heard:${changeIdFor(handsKey, summary.slip.from.numberText, summary.slip.to.numberText)}`;
-        fixId = heardSpots({ heard: loadHeard(), now: at }).some((s) => s.id === want) ? want : null;
-      }
-      setPlayed({ summary, before, bpm: tempo, fixId });
-      setPhase('result');
-    },
-    [micStop, song, tempo, recorder],
-  );
-
-  // The song is over: stop the band, then grade what's left once its sound is in.
-  useEffect(() => {
-    if (loop.beat === null || loop.beat < countIn + total) return;
-    if (preview) {
-      stop();
-      setPreview(false);
-      return;
-    }
-    if (phase !== 'play') return;
-    stop();
-    if (listen) setPhase('grading');
-    else {
-      notePlayed(song.id, tempo);
-      recorder.setDetails({ along: { song: song.id, bpm: tempo } });
-      setPlayed(null);
-      setPhase('result');
-    }
-  }, [loop.beat, countIn, total, preview, phase, stop, listen, song.id, tempo, recorder]);
-
-  const finishRef = useRef(() => {});
-  finishRef.current = () => {
-    const rest: ChangeHeard[] = [];
-    for (let k = heard.length; k < changes.length; k++) {
-      const h = gradeChange(changes[k]!);
-      if (!h) break;
-      rest.push(h);
-    }
-    finish([...heard, ...rest]);
-  };
-  useEffect(() => {
-    if (phase !== 'grading') return;
-    const t = setTimeout(() => finishRef.current(), 500);
-    return () => clearTimeout(t);
-  }, [phase]);
 
   const begin = async (withMic: boolean) => {
     setNote('');
-    setHeard([]);
     setPlayed(null);
-    setPreview(false);
-    beatTimes.current = [];
-    setListen(withMic);
-    if (withMic) {
-      // The mic opens before any sound: iOS won't record once audio is playing.
-      const ok = await micStart();
-      if (!ok) {
-        setPhase('setup');
-        return;
-      }
-      micReset();
-    }
-    setPhase('play');
-    void start();
+    const ok = await run.begin(withMic);
+    setPhase(ok ? 'play' : 'setup');
   };
 
   // "Try it at 84 bpm": start once the band has the new tempo.
   const [startAt, setStartAt] = useState<number | null>(null);
   useEffect(() => {
-    if (startAt !== null && config.bpm === startAt) {
+    if (startAt !== null && tempo === startAt) {
       setStartAt(null);
       void begin(true);
     }
     // begin is recreated each render; the tempo is what matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startAt, config.bpm]);
+  }, [startAt, tempo]);
 
   const stopPlaying = () => {
-    stop();
-    micStop();
+    run.halt();
     setPhase('setup');
     setNote('Stopped. That play didn’t count.');
   };
-
-  const marks = useMemo(() => new Map(heard.map((h) => [h.index, h.kind])), [heard]);
-  let streak = 0;
-  for (let k = heard.length - 1; k >= 0 && heard[k]!.kind === 'ok'; k--) streak++;
-  const bestNow = summarizeAlong(song, heard).bestStreak;
-  const last = heard[heard.length - 1];
-  const micProblem = listener.state === 'denied' || listener.state === 'no-mic' || listener.state === 'unsupported' || listener.state === 'failed';
 
   // ------------------------------------------------------------ screens
 
@@ -331,8 +154,7 @@ function Along({ song }: { song: AlongSong }) {
 
   if (phase === 'bars') {
     const done = () => {
-      if (preview) stop();
-      setPreview(false);
+      if (preview) run.togglePreview();
       saveBars(song, lengths);
       setBarsSet(true);
       setPhase('setup');
@@ -349,21 +171,11 @@ function Along({ song }: { song: AlongSong }) {
         <p className="mt-1 text-[15px] leading-[1.45] text-gtr-text">
           Each chord gets a bar. Tap one to make it {bpb === 4 ? 'half a bar' : 'a beat or two'} or two bars, so the band changes where the song does.
         </p>
-        <BarsEditor song={song} lengths={lengths} onChange={setLengths} current={preview && pos ? current : null} />
+        <BarsEditor song={song} lengths={lengths} onChange={setLengths} current={preview && run.songBeat !== null && run.songBeat >= 0 ? run.current : null} />
         <BottomAction>
           <button
             type="button"
-            onClick={() => {
-              if (preview) {
-                stop();
-                setPreview(false);
-              } else {
-                setListen(false);
-                setPreview(true);
-                beatTimes.current = [];
-                void start();
-              }
-            }}
+            onClick={run.togglePreview}
             className="gtr-press flex h-14 w-full items-center justify-center gap-2 rounded-btn bg-gtr-soft font-display text-[18px] font-extrabold text-gtr-ink"
           >
             {preview ? (
@@ -382,92 +194,16 @@ function Along({ song }: { song: AlongSong }) {
     );
   }
 
-  if (phase === 'play' || phase === 'grading') {
-    const c = song.chords[current]!;
-    const n = song.chords[current + 1];
-    const words = song.lines[c.section]?.[c.line] ?? [];
-    const progress = songBeat === null ? 0 : Math.max(0, Math.min(1, songBeat / total));
+  if (phase === 'play') {
     return (
       <Page className="pb-32">
-        {header(listen ? <ListeningPill on={listener.state === 'listening'} level={listener.level} /> : undefined, '/along', stopPlaying)}
-        <div className="mt-0.5 flex items-center gap-2.5">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gtr-rule">
-            <div className="h-1.5 bg-gtr-ink transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
-          </div>
-          <span className="text-[13px] text-gtr-muted">{song.sections[c.section]}</span>
-        </div>
-        {listen ? (
-          <div className="mt-3 flex items-end justify-between">
-            <div>
-              <div className="text-[13px] text-gtr-muted">In a row</div>
-              <div className="font-display text-[40px] font-black leading-none tabular-nums">{streak}</div>
-            </div>
-            <div className="text-right text-[13px] text-gtr-muted">
-              best this time
-              <br />
-              <b className="text-[18px] text-gtr-ink tabular-nums">{bestNow}</b>
-            </div>
-          </div>
-        ) : null}
-        <div className="mt-3">
-          <AlongLane song={song} lengths={lengths} songBeat={songBeat} beatLen={60 / tempo} current={current} marks={marks} />
-        </div>
-        <p role="status" className="mt-2.5 flex min-h-[22px] items-center gap-2 text-[15px] text-gtr-text">
-          {songBeat !== null && songBeat < 0 ? (
-            `Count in: the song starts on the next 1.`
-          ) : last && listen ? (
-            <>
-              <span className={`h-2 w-2 flex-none rounded-full ${last.kind === 'ok' ? 'bg-gtr-mint' : 'bg-gtr-amber'}`} />
-              {changeText(last, song)}
-              {last.kind !== 'ok' && heard.length > 1 && heard[heard.length - 2]!.kind === 'ok' ? ' Streak starts over.' : ''}
-            </>
-          ) : null}
-        </p>
-        <div className="mt-3 flex items-end gap-4">
-          <span className="font-display text-[88px] font-black leading-[0.82] tracking-[-3px]">
-            <NumberLabel chord={c.number} />
-          </span>
-          <span className="pb-1">
-            <span className="block text-[22px] font-bold">{c.name}</span>
-            {n ? (
-              <span className="block text-[15px] text-gtr-muted">
-                then {n.numberText}, {n.name}
-              </span>
-            ) : (
-              <span className="block text-[15px] text-gtr-muted">the last chord</span>
-            )}
-          </span>
-        </div>
-        <div aria-hidden="true" className="mt-3.5 grid border-l-2 border-r-4 border-gtr-ink" style={{ gridTemplateColumns: `repeat(${bpb}, minmax(0, 1fr))` }}>
-          {Array.from({ length: bpb }, (_, i) => {
-            const beatNow = loop.beat === null ? -1 : loop.beat % bpb;
-            return (
-              <span
-                key={i}
-                className={`flex h-10 items-center justify-center border-r border-gtr-rule font-extrabold transition-colors duration-75 last:border-r-0 ${
-                  beatNow === i ? 'bg-gtr-ink text-white' : ''
-                }`}
-              >
-                {i + 1}
-              </span>
-            );
-          })}
-        </div>
-        {words.some((w) => w.lyric.trim()) ? (
-          <p className="mt-3.5 text-[17px] leading-[1.4]">
-            {words.map((w, g) => (
-              <span key={g} className={g === c.segment ? 'font-bold' : undefined}>
-                {w.lyric}
-              </span>
-            ))}
-          </p>
-        ) : null}
-        {loop.error ? <p className="mt-2 text-[15px] font-semibold text-gtr-mistake">{loop.error}</p> : null}
+        {header(run.listen ? <ListeningPill on={listener.state === 'listening'} level={listener.level} /> : undefined, '/along', stopPlaying)}
+        <AlongPlaying song={song} lengths={lengths} tempo={tempo} run={run} />
         <BottomAction>
-          {phase === 'grading' ? (
+          {run.state === 'grading' ? (
             <p className="flex h-14 items-center justify-center text-[15px] font-semibold text-gtr-muted">Counting your picks…</p>
           ) : (
-            <button type="button" onClick={stopPlaying} className="gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-soft font-display text-[18px] font-extrabold text-gtr-ink">
+            <button type="button" onClick={stopPlaying} className={SOFT}>
               Stop
             </button>
           )}
@@ -490,7 +226,7 @@ function Along({ song }: { song: AlongSong }) {
           </div>
         </div>
         <BottomAction>
-          <PlayButtons primary="Try again" onMic={() => void begin(true)} onSelf={() => void begin(false)} selfLabel="Play without the mic" />
+          <ListenButtons canListen={canListen} latencyMs={latencyMs} micState={listener.state} label="Try again" onMic={() => void begin(true)} onSelf={() => void begin(false)} />
         </BottomAction>
       </Page>
     );
@@ -666,92 +402,19 @@ function Along({ song }: { song: AlongSong }) {
           </span>
         ) : null}
       </div>
-      {micProblem ? (
-        <p role="alert" className="mt-3 text-[15px] font-semibold text-gtr-mistake">
-          {listener.state === 'denied'
-            ? 'The browser blocked the mic. Allow it for this site in your browser settings, or play without it.'
-            : listener.state === 'no-mic'
-              ? 'There’s no mic on this device. Play without it instead.'
-              : 'The mic didn’t start. Try again, or play without it.'}
-        </p>
-      ) : note ? (
-        <p className="mt-3 text-[15px] font-semibold">{note}</p>
-      ) : null}
+      <MicProblem state={listener.state} />
+      {note && !['denied', 'no-mic', 'unsupported', 'failed'].includes(listener.state) ? <p className="mt-3 text-[15px] font-semibold">{note}</p> : null}
       <BottomAction>
-        {canListen && latencyMs === null ? (
-          <div className="flex flex-col gap-1.5">
-            <Link href="/timing" className={PRIMARY}>
-              Set up timing first
-            </Link>
-            <TextButton onClick={() => void begin(false)}>Play without the mic</TextButton>
-          </div>
-        ) : canListen ? (
-          <PlayButtons
-            primary={listener.state === 'starting' ? 'Opening the mic…' : 'Play along, and listen'}
-            disabled={listener.state === 'starting'}
-            onMic={() => void begin(true)}
-            onSelf={() => void begin(false)}
-            selfLabel="Play without the mic"
-          />
-        ) : (
-          <button type="button" onClick={() => void begin(false)} className={PRIMARY}>
-            Play along
-          </button>
-        )}
+        <ListenButtons
+          canListen={canListen}
+          latencyMs={latencyMs}
+          micState={listener.state}
+          label="Play along, and listen"
+          onMic={() => void begin(true)}
+          onSelf={() => void begin(false)}
+        />
       </BottomAction>
     </Page>
   );
 }
 
-const PRIMARY =
-  'gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[20px] font-extrabold text-white no-underline hover:text-white disabled:opacity-60';
-
-function PlayButtons({
-  primary,
-  disabled,
-  onMic,
-  onSelf,
-  selfLabel,
-}: {
-  primary: string;
-  disabled?: boolean;
-  onMic: () => void;
-  onSelf: () => void;
-  selfLabel: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <button type="button" onClick={onMic} disabled={disabled} className={PRIMARY}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-        </svg>
-        {primary}
-      </button>
-      <TextButton onClick={onSelf}>{selfLabel}</TextButton>
-    </div>
-  );
-}
-
-function TextButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-text underline decoration-gtr-rule2 underline-offset-[3px]"
-    >
-      {children}
-    </button>
-  );
-}
-
-function TextLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-text underline decoration-gtr-rule2 underline-offset-[3px]"
-    >
-      {children}
-    </Link>
-  );
-}
