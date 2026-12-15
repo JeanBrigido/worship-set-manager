@@ -31,7 +31,10 @@ export interface SectionHeader {
 
 /** "Verse 1", "[Coro]", "CORO:", "Coro x2", "-Puente-", "Estrofa 1" give a section; anything else gives null. */
 export function sectionHeader(line: string): SectionHeader | null {
-  const m = HEADER_RE.exec(line);
+  // Labels are short; squashing spaces and capping the length keeps the pattern cheap on long lines.
+  const s = line.replace(/\s+/g, ' ');
+  if (s.length > 48) return null;
+  const m = HEADER_RE.exec(s);
   if (!m) return null;
   const name = tidyName(m[1] as string, m[2]);
   const times = Number(m[3] ?? m[4] ?? m[5] ?? m[6] ?? m[7] ?? m[8] ?? 0);
@@ -87,8 +90,10 @@ export function isCopyrightLine(line: string): boolean {
 
 /** Pulls "Key: G", "Capo 2", "Tempo 72", "72 bpm", "Artist: ..." and "CCLI ..." into meta. */
 export function readMetaLine(line: string, meta: SongMeta): boolean {
-  const s = line.trim();
+  const s = line.trim().replace(/\s+/g, ' ');
   let m: RegExpExecArray | null;
+  // The short patterns stay cheap on short lines; long lines can only be artist, title, author or copyright.
+  if (s.length > 64) return readLongMetaLine(s, meta);
   if ((m = /^key\s*(?:of)?\s*[:\-]?\s*([A-G](?:#|b|♯|♭)?m?)\s*$/i.exec(s))) {
     meta.key = m[1];
     return true;
@@ -112,11 +117,6 @@ export function readMetaLine(line: string, meta: SongMeta): boolean {
     meta.time = m[1];
     return true;
   }
-  if ((m = /^(?:autor(?:es)?|letra y m[uú]sica|compositor)\s*[:\-]\s*(.+)$/i.exec(s))) {
-    meta.author = m[1]!.trim();
-    return true;
-  }
-  if (/^(?:[aá]lbum|disco)\s*[:\-]/i.test(s)) return true;
   if ((m = /^capo\s*(?:on)?\s*[:\-]?\s*(\d{1,2})(?:st|nd|rd|th)?(?:\s*fret)?\s*$/i.exec(s))) {
     meta.capo = Number(m[1]);
     return true;
@@ -129,6 +129,17 @@ export function readMetaLine(line: string, meta: SongMeta): boolean {
     meta.time = m[1];
     return true;
   }
+  return readLongMetaLine(s, meta);
+}
+
+/** Meta lines that can be long: artist, title, author, copyright. */
+function readLongMetaLine(s: string, meta: SongMeta): boolean {
+  let m: RegExpExecArray | null;
+  if ((m = /^(?:autor(?:es)?|letra y m[uú]sica|compositor)\s*[:\-]\s*(.+)$/i.exec(s))) {
+    meta.author = m[1]!.trim();
+    return true;
+  }
+  if (/^(?:[aá]lbum|disco)\s*[:\-]/i.test(s)) return true;
   if ((m = /^(?:artist|by|words and music by|written by)\s*[:\-]?\s+(.+)$/i.exec(s))) {
     meta.artist = m[1]!.trim();
     return true;
