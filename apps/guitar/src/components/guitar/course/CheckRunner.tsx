@@ -10,6 +10,7 @@ import { type CheckSpec, type CourseLesson, checkSummary } from '@/lib/guitar/co
 import { type StopTry, heardNeed } from '@/lib/guitar/course/stops';
 import { CleanMinutes } from './CleanMinutes';
 import { RichText } from './Explain';
+import { RunCheck } from './RunCheck';
 
 /**
  * A lesson's check: the thing you do to pass it. `onPass` runs once, when
@@ -21,6 +22,7 @@ export function CheckRunner({
   title = 'The check',
   onPass,
   onTry,
+  fixHint,
 }: {
   lesson: Pick<CourseLesson, 'id' | 'check'>;
   /** The check to run; the lesson's own by default. */
@@ -29,6 +31,8 @@ export function CheckRunner({
   onPass: (detail?: string) => void;
   /** Each heard minute or quiz round, for the stop's record of tries. */
   onTry?: (t: StopTry) => void;
+  /** For a scale run: what happens to the spot that slipped. */
+  fixHint?: string;
 }) {
   return (
     <section aria-labelledby="check-h">
@@ -36,7 +40,7 @@ export function CheckRunner({
         {title}
       </h2>
       <p className="mt-1 text-base leading-[1.55] text-gtr-text">
-        {check.kind === 'clean' ? (
+        {check.kind === 'clean' || check.kind === 'run' ? (
           <>
             <strong className="text-gtr-ink">{checkSummary(check)}.</strong> <RichText text={check.play} />
           </>
@@ -61,6 +65,8 @@ export function CheckRunner({
             onHeard={onTry ? (m) => onTry({ at: Date.now(), score: m.ok, of: m.bars, need: heardNeed(m.bars), clean: m.clean }) : undefined}
             onPassed={(heard) => onPass(heard ? `${heard.summary.ok} of ${heard.summary.bars} changes landed, heard by the app.` : undefined)}
           />
+        ) : check.kind === 'run' ? (
+          <RunCheck check={check} onTry={onTry} onPass={onPass} fixHint={fixHint} />
         ) : check.kind === 'quiz' ? (
           <QuizCheck check={check} onPass={onPass} onTry={onTry} />
         ) : (

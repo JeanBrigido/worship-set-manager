@@ -8,13 +8,17 @@ import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import type { DemoSpec } from '@/lib/guitar/course/course';
 import { captionAt, demoClock, loopTimeline } from '@/lib/guitar/course/demo';
 import { lessonById } from '@/lib/guitar/lessons';
+import { buildRun } from '@/lib/guitar/scaleRuns';
 import { RichText } from './Explain';
+import { RunNeck } from './RunNeck';
 
 type LoopDemo = Extract<DemoSpec, { kind: 'loop' }>;
 type TabDemo = Extract<DemoSpec, { kind: 'tab' }>;
+type RunDemo = Extract<DemoSpec, { kind: 'run' }>;
 
 /** A demo you watch and hear: the chart moves with the sound and captions explain it. */
 export function DemoPlayer({ demo, title, onFinish }: { demo: DemoSpec; title?: string; onFinish?: () => void }) {
+  if (demo.kind === 'run') return <RunDemoPlayer demo={demo} title={title} onFinish={onFinish} />;
   return demo.kind === 'loop' ? <LoopDemoPlayer demo={demo} title={title} onFinish={onFinish} /> : <TabDemoPlayer demo={demo} title={title} onFinish={onFinish} />;
 }
 
@@ -262,6 +266,71 @@ function TabDemoPlayer({ demo, title, onFinish }: { demo: TabDemo; title?: strin
     >
       <div className="overflow-x-auto rounded-xl bg-gtr-lining px-2 py-2">
         <Tab steps={part.steps} active={active} label={part.title} />
+      </div>
+    </Shell>
+  );
+}
+
+/** A scale run: the box on the neck, each dot lighting up as its note plays. */
+function RunDemoPlayer({ demo, title, onFinish }: { demo: RunDemo; title?: string; onFinish?: () => void }) {
+  const notes = useMemo(() => buildRun(demo.run), [demo.run]);
+  const [active, setActive] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const run = useRef(0);
+  const total = notes.length * (60 / demo.bpm);
+  const home = demo.run.shape === 'six' ? 6 : 1;
+
+  useEffect(() => () => {
+    run.current++;
+    stopAllSound();
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const t0 = performance.now();
+    const id = setInterval(() => setElapsed(Math.min(total, (performance.now() - t0) / 1000)), 250);
+    return () => clearInterval(id);
+  }, [playing, total]);
+
+  const play = async () => {
+    if (playing) {
+      run.current++;
+      stopAllSound();
+      setPlaying(false);
+      setActive(null);
+      return;
+    }
+    const id = ++run.current;
+    setPlaying(true);
+    setElapsed(0);
+    await playSteps(
+      notes.map((n) => ({ midi: [n.midi], beats: 1 })),
+      demo.bpm,
+      (i) => run.current === id && setActive(i < 0 ? null : i),
+    );
+    if (run.current !== id) return;
+    setPlaying(false);
+    setActive(null);
+    setElapsed(total);
+    onFinish?.();
+  };
+
+  const n = demo.captions.length;
+  const chapter = active === null ? (elapsed >= total && total > 0 ? n - 1 : 0) : Math.min(n - 1, Math.floor((active * n) / notes.length));
+
+  return (
+    <Shell
+      heading={title ?? `Watch and listen in ${demo.run.key}`}
+      time={`${demoClock(elapsed)} / ${demoClock(total)}`}
+      playing={playing}
+      onToggle={() => void play()}
+      chapters={n}
+      chapter={chapter}
+      caption={demo.captions[chapter]!}
+    >
+      <div className="rounded-xl bg-gtr-card px-1 pt-2">
+        <RunNeck run={notes} home={home} current={active} label={`The run in ${demo.run.key}, ${notes.length} notes`} />
       </div>
     </Shell>
   );

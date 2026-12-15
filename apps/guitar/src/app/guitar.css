@@ -314,3 +314,10 @@
 @media (prefers-reduced-motion: reduce) {
   .gtr-stop-ring, .gtr-grow { animation: none; }
 }
+
+/* The note due now in a scale run swells once as it arrives. */
+@keyframes gtr-now { from { transform: scale(1.25); } to { transform: none; } }
+.gtr-now { animation: gtr-now 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-now { animation: none; }
+}
