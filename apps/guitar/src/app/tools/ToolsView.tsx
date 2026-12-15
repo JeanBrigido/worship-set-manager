@@ -32,6 +32,13 @@ export function ToolsView() {
             {chevron}
           </Link>
         ))}
+        <Link href="/free" className="flex min-h-[64px] items-center justify-between gap-4 border-b border-gtr-rule py-2.5 text-gtr-ink">
+          <span>
+            <span className="block text-[17px] font-bold">Free play</span>
+            <span className="block text-sm text-gtr-muted">Play over a loop and see it written down. Uses detailed listening.</span>
+          </span>
+          {chevron}
+        </Link>
       </nav>
 
       {course.lockedTools.length ? (

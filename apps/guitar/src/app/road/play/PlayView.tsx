@@ -6,7 +6,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pick } from '@/components/guitar/Pick';
 import { Ring } from '@/components/guitar/roads/parts';
 import { type GoResult, GoStrip, NoteStrip, SkillPlayer } from '@/components/guitar/roads/SkillPlayer';
+import { StrokeChart, strokeCallout } from '@/components/guitar/roads/StrokeChart';
 import { StrumLane } from '@/components/guitar/roads/StrumLane';
+import type { StrokeBeat, StrokeSummary } from '@/lib/listen/written';
 import { TabView } from '@/components/guitar/roads/TabView';
 import { BackLink, Page } from '@/components/guitar/ui';
 import { CELLULOID } from '@/lib/guitar/pick';
@@ -140,7 +142,7 @@ export function PlayView() {
             {go.score} of {go.of}
           </p>
           <p className="mt-1.5 text-[14px] text-gtr-muted">
-            {ex.kind === 'tab' ? 'in time' : 'goes clean'}, at {go.bpm} bpm.{' '}
+            {ex.kind === 'tab' ? (go.written ? 'right and in time' : 'in time') : 'goes clean'}, at {go.bpm} bpm.{' '}
             {go.clean
               ? state.status === 'mastered' && before.status !== 'mastered'
                 ? 'Clean at the target: mastered.'
@@ -152,21 +154,37 @@ export function PlayView() {
         </div>
         <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
           {ex.kind === 'tab' ? (
-            <TabView ex={ex} results={go.tab ?? []} spot={go.spotRange} label={`${skill.title}: how each note went`} />
+            <TabView
+              ex={ex}
+              results={go.tab ?? []}
+              written={go.written?.results ?? null}
+              spot={go.spotRange}
+              label={`${skill.title}: how each note went`}
+            />
           ) : (
             <StrumLane ex={ex} marks={worstGo(go)} label={`${skill.title}: the go that slipped most`} />
           )}
         </div>
-        {ex.kind === 'tab' ? <NoteStrip ex={ex} results={go.tab ?? []} /> : <GoStrip ex={ex} grade={go.strum} />}
+        {go.written ? (
+          <WrittenLegend />
+        ) : ex.kind === 'tab' ? (
+          <NoteStrip ex={ex} results={go.tab ?? []} />
+        ) : (
+          <GoStrip ex={ex} grade={go.strum} />
+        )}
+        {go.written?.strokes ? <Strokes {...go.written.strokes} /> : null}
+        {go.writtenNote ? <p className="mt-2 text-[13px] leading-snug text-gtr-muted">{go.writtenNote}</p> : null}
         {fewHeard ? (
           <p className="mt-3 rounded-[22px] bg-gtr-tint px-3.5 py-3 text-[14.5px] leading-normal">
             <strong>The app heard very little.</strong> If you played it all, put the phone closer to the guitar, or use headphones so the
             click doesn’t cover you.
           </p>
-        ) : go.spot ? (
+        ) : go.written?.spot || go.spot ? (
           <div className="mt-3 rounded-[22px] bg-gtr-card p-3.5 shadow-[inset_0_0_0_2px_#E0942F]">
-            <p className="font-display text-[18px] font-extrabold leading-tight">{go.spot}</p>
-            <p className="mt-1 text-[14px] leading-normal text-gtr-text">Slow it down until that spot is easy, then come back up.</p>
+            <p className="font-display text-[18px] font-extrabold leading-tight">{go.written?.spot?.title ?? go.spot}</p>
+            <p className="mt-1 text-[14px] leading-normal text-gtr-text">
+              {go.written?.spot ? `${go.written.spot.text} ` : ''}Slow it down until that spot is easy, then come back up.
+            </p>
             {slower < go.bpm ? (
               <button
                 type="button"
@@ -209,6 +227,11 @@ export function PlayView() {
           >
             {go.clean && state.next > go.bpm ? `Next rung: ${state.next} bpm` : 'Go again'}
           </button>
+          {go.written?.takeId ? (
+            <Link href={`/road/take?id=${go.written.takeId}`} className="mt-1 block py-2.5 text-center text-[14px] font-bold text-gtr-ink">
+              Hear your take
+            </Link>
+          ) : null}
           <Link href={back} className="mt-1 block py-2.5 text-center text-[14px] font-bold text-gtr-ink">
             Back to the road
           </Link>
@@ -241,4 +264,58 @@ function worstGo(go: GoResult) {
   let worst = goes[0] ?? [];
   for (const g of goes) if (g.filter((m) => m !== 'ok').length > worst.filter((m) => m !== 'ok').length) worst = g;
   return worst;
+}
+
+/** What the colors on the "What you played" staff mean. */
+export function WrittenLegend() {
+  const items: Array<[string, string]> = [
+    ['bg-[#DDF3EC] ring-[1.5px] ring-inset ring-[#1F6E5C]', 'Right'],
+    ['bg-gtr-tint ring-[1.5px] ring-inset ring-gtr-amber', 'Early or late'],
+    ['bg-gtr-cherry', 'Another note'],
+    ['ring-[1.5px] ring-inset ring-gtr-faint', 'Not heard'],
+  ];
+  return (
+    <div className="mt-2 flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-[12.5px] text-gtr-muted" aria-hidden="true">
+      {items.map(([cls, text]) => (
+        <span key={text} className="flex items-center gap-1.5">
+          <span className={`h-[11px] w-[11px] rounded-[3px] ${cls}`} />
+          {text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Tremolo strokes, counted: two numbers, a bar per beat, and where they thinned out. */
+function Strokes({ beats, summary }: { beats: StrokeBeat[]; summary: StrokeSummary }) {
+  const call = strokeCallout(summary, beats);
+  return (
+    <>
+      <div className="mt-3 flex gap-2.5">
+        <div className="flex-1 rounded-[20px] bg-gtr-card px-3.5 py-3">
+          <span className="block text-[12.5px] text-gtr-muted">Strokes a beat</span>
+          <span className="font-display text-[30px] font-black">{summary.perBeat}</span>
+        </div>
+        <div className="flex-1 rounded-[20px] bg-gtr-card px-3.5 py-3">
+          <span className="block text-[12.5px] text-gtr-muted">Beats steady</span>
+          <span className="font-display text-[30px] font-black">
+            {summary.steady} of {summary.of}
+          </span>
+        </div>
+      </div>
+      <div className="mt-3 rounded-[22px] bg-gtr-card px-3 pb-2 pt-3">
+        <p className="text-[15px] font-extrabold">Strokes on each beat</p>
+        <div className="mt-1.5">
+          <StrokeChart beats={beats} summary={summary} />
+        </div>
+      </div>
+      {call ? (
+        <div className="mt-3 rounded-[22px] bg-gtr-card p-3.5 shadow-[inset_0_0_0_2px_#E0942F]">
+          <p className="font-display text-[18px] font-extrabold leading-tight">{call.title}</p>
+          <p className="mt-1 text-[14px] leading-normal text-gtr-text">{call.text}</p>
+        </div>
+      ) : null}
+      <p className="mt-2 text-[13px] leading-snug text-gtr-muted">Strokes are new to the app, so they don’t count against clean yet.</p>
+    </>
+  );
 }

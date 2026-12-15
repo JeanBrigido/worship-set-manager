@@ -13,6 +13,7 @@ import { streaks } from '@/lib/guitar/practice/badges';
 import { useAccolades } from '@/lib/guitar/practice/useBadges';
 import { useReport } from '@/lib/guitar/practice/useReport';
 import { useReminder, useWeekGoal } from '@/lib/guitar/practice/weekPrefs';
+import { useDetailed } from '@/lib/listen/detailed';
 import type { SyncStatus } from '@/lib/guitar/sync';
 import { useChartMode } from '@/lib/guitar/viewPrefs';
 import { loadLatency, type SavedLatency } from '@/lib/listen/latency';
@@ -108,6 +109,7 @@ const I_BELL = glyph(
     <path d="M10 20.5a2 2 0 0 0 4 0" />
   </>,
 );
+const I_WAVE = glyph(<path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4" />);
 const I_TIMER = glyph(
   <>
     <circle cx="12" cy="13" r="8" />
@@ -147,6 +149,7 @@ export function YouView() {
   const { reminder } = useReminder();
   const [mode, setMode] = useChartMode();
   const [latency, setLatency] = useState<SavedLatency | null>(null);
+  const detailed = useDetailed();
   useEffect(() => setLatency(loadLatency()), []);
 
   if (status === 'loading' || !report.ready || !acc.ready) return <Page className="pt-3">{null}</Page>;
@@ -264,6 +267,12 @@ export function YouView() {
                 : 'Not set up on this phone'
             }
             href="/timing"
+          />
+          <Row
+            icon={I_WAVE}
+            title="Listening"
+            sub={detailed?.on ? 'Detailed listening is on' : 'Standard. Detailed listening is off'}
+            href="/you/listening"
             last
           />
         </Rows>

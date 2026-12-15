@@ -9,17 +9,22 @@ import { playSteps, stopAllSound } from '@/lib/guitar/audio/engine';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import { type Skill, type StrumExercise, type TabExercise, exerciseBeats, isPicked, needOf, noteMidi } from '@/lib/guitar/roads/roads';
 import { recordSkillTry } from '@/lib/guitar/roads/store';
-import { gradeTab, tabScore, tabSpot } from '@/lib/guitar/roads/tabGrade';
+import { gradeTab, tabExpected, tabSteps, tabScore, tabSpot, tremNotes, writtenSpot } from '@/lib/guitar/roads/tabGrade';
+import { useDetailed } from '@/lib/listen/detailed';
+import { TakeRecorder } from '@/lib/listen/recorder';
+import { saveTake } from '@/lib/listen/takes';
+import { transcribe } from '@/lib/listen/transcribe';
+import { type StrokeBeat, type StrokeSummary, type WrittenResult, compareWritten, countStrokes, dropOvertones, strokeSummary, writtenScore } from '@/lib/listen/written';
 import { loadLatency } from '@/lib/listen/latency';
 import type { HeardNote } from '@/lib/listen/noteCheck';
 import type { NoteResult } from '@/lib/listen/runGrade';
-import { type StrumGrade, gradeStrums, strumSpot } from '@/lib/listen/strumGrade';
+import { type StrumGrade, gradeStrums, slotDue, strumSpot } from '@/lib/listen/strumGrade';
 import { TICK_ABOVE_HZ, useChangeListener } from '@/lib/listen/useChangeListener';
 import { useNoteListener } from '@/lib/listen/useNoteListener';
 import { StrumLane } from './StrumLane';
 import { TabView } from './TabView';
 
-type Phase = 'ready' | 'playing' | 'done';
+type Phase = 'ready' | 'playing' | 'writing' | 'done';
 
 export interface GoResult {
   score: number;
@@ -32,23 +37,22 @@ export interface GoResult {
   spotRange: { from: number; to: number } | null;
   tab: NoteResult[] | null;
   strum: StrumGrade | null;
+  /** Detailed listening's view of the go, when it's on and it worked. */
+  written?: WrittenGo | null;
+  /** Detailed listening was on but couldn't help this time: why, in a line. */
+  writtenNote?: string | null;
+}
+
+export interface WrittenGo {
+  results: WrittenResult[];
+  spot: { title: string; text: string; from: number; to: number } | null;
+  strokes: { beats: StrokeBeat[]; summary: StrokeSummary } | null;
+  takeId: string | null;
 }
 
 /** A click is the same for every exercise: only the high listening tick. */
 const clickChords = () => loopChords(parseProgression('1')!, parseKey('G')!).map((c) => c.chord);
 
-/** The tab as steps for the demo; tremolo notes as quick repeated picks. */
-function demoSteps(ex: TabExercise): Array<{ midi: number[]; beats: number }> {
-  const out: Array<{ midi: number[]; beats: number }> = [];
-  let t = 0;
-  for (const n of ex.notes) {
-    if (n.beat > t) out.push({ midi: [], beats: n.beat - t });
-    if (n.tech === 'trem') for (let k = 0; k < n.beats * 4; k++) out.push({ midi: [noteMidi(n)], beats: 0.25 });
-    else out.push({ midi: [noteMidi(n)], beats: n.beats });
-    t = n.beat + n.beats;
-  }
-  return out;
-}
 
 /**
  * Plays one skill's exercise to a click and grades what the mic hears: tab
@@ -80,9 +84,16 @@ export function SkillPlayer({
   useEffect(() => {
     setCanListen(typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia);
     setLatency((loadLatency()?.ms ?? 0) / 1000);
-    return () => stopAllSound();
+    const rec = recorder.current;
+    return () => {
+      stopAllSound();
+      rec.stop();
+    };
   }, []);
 
+  const prefs = useDetailed();
+  const detailedOn = ex.kind === 'tab' && prefs?.on === true;
+  const recorder = useRef(new TakeRecorder(120));
   const heardNotes = useRef<HeardNote[]>([]);
   const beatTimes = useRef<number[]>([]);
   const notes = useNoteListener((n) => heardNotes.current.push(n), { maxHz: TICK_ABOVE_HZ });
@@ -137,7 +148,59 @@ export function SkillPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, at, ending, latency, beatLen]);
 
-  const finish = () => {
+  /** Detailed listening: writes down the take and grades from that. Null when it can't. */
+  const written = async (std: GoResult): Promise<GoResult> => {
+    if (ex.kind !== 'tab') return std;
+    recorder.current.stop();
+    const due = (b: number) => slotDue(beatTimes.current, countIn, b, beatLen);
+    const take = recorder.current.take(due(-countIn) - 0.3, due(total) + 0.6);
+    if (!take) return { ...std, writtenNote: 'Detailed listening didn’t get a recording this time, so this go was graded the usual way.' };
+    try {
+      setPhase('writing');
+      const t = await transcribe(take);
+      const notesHeard = dropOvertones(t.notes);
+      const { results } = compareWritten({ expected: tabExpected(ex, beatTimes.current, countIn, beatLen), notes: notesHeard, latency });
+      const heardAny = results.filter((x) => x.mark !== 'missed' && x.mark !== 'free').length;
+      if (heardAny * 4 < of) {
+        return { ...std, writtenNote: 'Detailed listening heard too little to write down, so this go was graded the usual way.' };
+      }
+      const score = writtenScore(results);
+      const trem = tremNotes(ex);
+      const counted = trem.length ? countStrokes({ trem, beatTime: due, notes: notesHeard, latency }) : null;
+      // Strokes only mean something once tremolo was heard: single picks aren't counted.
+      const strokeBeats = counted && strokeSummary(counted).perBeat >= 2 ? counted : null;
+      let takeId: string | null = null;
+      if (prefs?.keepTakes !== false) {
+        takeId = `${Date.now()}`;
+        await saveTake({
+          id: takeId,
+          at: Date.now(),
+          skillId: skill.id,
+          bpm,
+          audio: t.audio,
+          audioRate: t.audioRate,
+          firstBeat: due(0) - take.startTime,
+          beatLen,
+          results,
+        }).catch(() => {
+          takeId = null;
+        });
+      }
+      const spot = writtenSpot(ex, results);
+      return {
+        ...std,
+        score,
+        clean: score >= need,
+        spot: null,
+        spotRange: spot,
+        written: { results, spot, strokes: strokeBeats ? { beats: strokeBeats, summary: strokeSummary(strokeBeats) } : null, takeId },
+      };
+    } catch {
+      return { ...std, writtenNote: 'Detailed listening couldn’t run this time, so this go was graded the usual way.' };
+    }
+  };
+
+  const finish = async () => {
     let r: GoResult;
     if (ex.kind === 'tab') {
       const res = gradeTab({ ex, beatTimes: beatTimes.current, countIn, heard: heardNotes.current, latency, beatLen });
@@ -159,6 +222,7 @@ export function SkillPlayer({
         strum: g,
       };
     }
+    if (detailedOn) r = await written(r);
     const hits = ex.kind === 'tab' ? r.score : (r.strum?.hits ?? 0);
     recordSkillTry(skill.id, { at: Date.now(), bpm, score: r.score, of, need, clean: r.clean, hits, ...(review ? { review: true } : {}) });
     setPhase('done');
@@ -182,7 +246,7 @@ export function SkillPlayer({
       endTimer.current = setTimeout(() => {
         endTimer.current = null;
         setEnding(false);
-        finishRef.current();
+        void finishRef.current();
       }, 400);
     }
   }, [phase, ending, loop.beat, countIn, total, loopStop]);
@@ -197,6 +261,7 @@ export function SkillPlayer({
     const ok = await mic.start();
     if (!ok) return;
     if (ex.kind === 'tab') notes.arm();
+    if (detailedOn) recorder.current.start();
     setPhase('playing');
     void loopStart();
   };
@@ -209,11 +274,25 @@ export function SkillPlayer({
       return;
     }
     setDemo(true);
-    await playSteps(demoSteps(ex), bpm);
+    await playSteps(tabSteps(ex), bpm);
     setDemo(false);
   };
 
   const micProblem = mic.state === 'denied' || mic.state === 'no-mic' || mic.state === 'unsupported' || mic.state === 'failed';
+
+  if (phase === 'writing') {
+    return (
+      <div className="mt-10 flex flex-col items-center text-center" role="status">
+        <span className="flex gap-1.5" aria-hidden="true">
+          {[0, 1, 2].map((k) => (
+            <span key={k} className="h-3 w-3 animate-pulse rounded-full bg-gtr-amber" style={{ animationDelay: `${k * 150}ms` }} />
+          ))}
+        </span>
+        <p className="mt-4 font-display text-[22px] font-extrabold">Writing down what you played</p>
+        <p className="mt-1 text-[15px] text-gtr-muted">A few seconds, on this phone.</p>
+      </div>
+    );
+  }
 
   // ---------------------------------------------------------------- playing
   if (phase === 'playing') {
