@@ -361,3 +361,17 @@
 @media (prefers-reduced-motion: reduce) {
   .gtr-ring-in { animation: none; }
 }
+
+/* Detailed listening: stroke bars rise on first show. */
+@keyframes gtr-bar-up { from { transform: scaleY(0); } }
+.gtr-bar-up { transform-origin: bottom; transform-box: fill-box; animation: gtr-bar-up 0.7s cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-bar-up { animation: none; }
+}
+
+/* Detailed listening intro: notes drop into the tab one by one. */
+@keyframes gtr-drop-in { from { opacity: 0; transform: translateY(-10px); } }
+.gtr-drop-in { animation: gtr-drop-in 0.45s cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-drop-in { animation: none; }
+}

@@ -69,6 +69,18 @@ export interface Mic {
   stop(): void;
 }
 
+type Tap = (block: Float32Array, endTime: number, sampleRate: number) => void;
+const taps = new Set<Tap>();
+
+/**
+ * Hears every block from whichever mic is open, alongside its listener: the
+ * take recorder uses this. Returns a function that removes the tap.
+ */
+export function addMicTap(tap: Tap): () => void {
+  taps.add(tap);
+  return () => taps.delete(tap);
+}
+
 function problemFor(err: unknown): MicProblem {
   const name = (err as { name?: string })?.name;
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'denied';
@@ -116,6 +128,7 @@ export async function openMic(onWindow: (w: MicWindow) => void, opts: MicOptions
     node.port.onmessage = (e: MessageEvent<{ samples: Float32Array; endFrame: number }>) => {
       const endTime = e.data.endFrame / sampleRate;
       onBlock?.(e.data.samples, endTime);
+      for (const t of Array.from(taps)) t(e.data.samples, endTime, sampleRate);
       const w = windows.push(e.data.samples);
       if (w) onWindow({ samples: w, sampleRate, endTime });
     };
