@@ -1,6 +1,8 @@
 import type { HeardChange, HeardKind } from '../../listen/heardLog';
 import { COURSE } from '../course/course';
 import { type StopTry, isLevelCheck } from '../course/stops';
+import { type SkillTry, masteredAt } from '../roads/mastery';
+import { skillById } from '../roads/roads';
 import type { PracticeEntry } from '../types';
 import { DAY, heardSpots } from './coach';
 import { type StepResult, stepsOf } from './signals';
@@ -17,6 +19,8 @@ export interface ReportInput {
   entries: PracticeEntry[];
   heard: HeardChange[];
   tries: Record<string, StopTry[]>;
+  /** Road skills' goes, by skill. */
+  skillTries?: Record<string, SkillTry[]>;
   now: number;
 }
 
@@ -25,7 +29,7 @@ export interface ReportInput {
 /** XP comes only from playing the app heard, never from time on the screen. */
 export const XP = { note: 1, clean: 10, rung: 25, stop: 50, level: 200 } as const;
 
-export type XpKind = 'changes' | 'notes' | 'clean' | 'rung' | 'stop' | 'level';
+export type XpKind = 'changes' | 'notes' | 'road' | 'clean' | 'rung' | 'stop' | 'skill' | 'level';
 
 export interface XpEvent {
   at: number;
@@ -42,8 +46,18 @@ const heardCheck = (id: string) => {
 };
 const isRunStop = (id: string) => lessonById.get(id)?.check.kind === 'run';
 
-export function xpEvents({ entries, heard, tries }: Omit<ReportInput, 'now'>): XpEvent[] {
+export function xpEvents({ entries, heard, tries, skillTries = {} }: Omit<ReportInput, 'now'>): XpEvent[] {
   const out: XpEvent[] = [];
+  for (const [id, list] of Object.entries(skillTries)) {
+    const skill = skillById(id);
+    if (!skill) continue;
+    for (const t of list) {
+      if (t.hits) out.push({ at: t.at, xp: t.hits * XP.note, kind: 'road' });
+      if (t.clean) out.push({ at: t.at, xp: XP.clean, kind: 'clean' });
+    }
+    const at = masteredAt(skill, list);
+    if (at !== null) out.push({ at, xp: XP.stop, kind: 'skill', what: skill.title });
+  }
   for (const h of heard) if (h.kind === 'ok') out.push({ at: h.at, xp: XP.note, kind: 'changes' });
 
   for (const [id, list] of Object.entries(tries)) {
@@ -101,9 +115,11 @@ export function xpByWeek(events: readonly XpEvent[], now: number, weeks = 8): Xp
 const XP_LINES: Record<XpKind, string> = {
   changes: 'Changes in time',
   notes: 'Run notes in time',
-  clean: 'Clean minutes and runs',
+  road: 'Road notes and strums in time',
+  clean: 'Clean minutes, runs and goes',
   rung: 'Tempo rungs climbed',
   stop: 'Stops cleared',
+  skill: 'Road skills mastered',
   level: 'Level checks passed',
 };
 
@@ -120,7 +136,7 @@ export function xpLines(events: readonly XpEvent[], since: number): XpLine[] {
   for (const e of events) {
     if (e.at < since) continue;
     const l = lines.get(e.kind) ?? { kind: e.kind, text: XP_LINES[e.kind], count: 0, xp: 0 };
-    l.count += e.kind === 'changes' || e.kind === 'notes' ? e.xp : 1;
+    l.count += e.kind === 'changes' || e.kind === 'notes' || e.kind === 'road' ? e.xp : 1;
     l.xp += e.xp;
     lines.set(e.kind, l);
   }

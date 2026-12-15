@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { RoadCard, roadSummaries } from '@/components/guitar/roads/parts';
+import { useSkillTries } from '@/lib/guitar/roads/store';
 import { Pick, PickMeter } from '@/components/guitar/Pick';
 import { Page } from '@/components/guitar/ui';
 import { Icon } from '@/components/guitar/icons';
@@ -16,6 +18,10 @@ const toolTitle = (id: string) => TOOLS.find((t) => t.opensWith === id)?.title;
 export function LearnView() {
   const course = useCourse();
   const [open, setOpen] = useState<number | null>(null);
+  const tries = useSkillTries();
+  const [now, setNow] = useState(0);
+  useEffect(() => setNow(Date.now()), []);
+  const roads = useMemo(() => (course.ready && tries && now ? roadSummaries(course, tries, now) : null), [course, tries, now]);
 
   // Open the level being worked on, once progress has loaded.
   useEffect(() => {
@@ -25,7 +31,21 @@ export function LearnView() {
   return (
     <Page className="pb-12 pt-8">
       <h1 className="font-display text-[40px] font-extrabold leading-none tracking-[-1px]">Learn</h1>
-      <p className="mt-3 text-[17px] leading-[1.45] text-gtr-text">
+      <p className="mt-3 text-[15px] leading-[1.45] text-gtr-text">
+        Four roads. Worship rhythm is the course your daily session follows; the others go at your own pace. Rings fill from what the app heard, not lessons opened.
+      </p>
+      {roads ? (
+        <div className="mt-1">
+          {roads.map((r) => (
+            <RoadCard key={r.road.id} s={r} href={r.road.id === 'worship' ? '#course' : `/road?id=${r.road.id}`} tag={r.road.id === 'worship' ? 'The course' : undefined} />
+          ))}
+        </div>
+      ) : null}
+
+      <h2 id="course" className="mt-8 scroll-mt-4 font-display text-[24px] font-extrabold leading-tight">
+        Worship rhythm
+      </h2>
+      <p className="mt-2 text-[17px] leading-[1.45] text-gtr-text">
         Six levels, six picks to earn. Each lesson is a stop on the level’s path, and a stop clears when you pass its check. The level check at the end earns the pick and opens the next level.
       </p>
 

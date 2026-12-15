@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useHeardChanges } from '../../listen/heardLog';
 import { useCourse, type CourseState } from '../course/progress';
 import { COURSE } from '../course/course';
+import { useSkillTries } from '../roads/store';
 import { type StopTry, TRIES_EVENT, lastRunSpot, loadAllTries } from '../course/stops';
 import type { PracticeEntry } from '../types';
 import type { WeakSpot } from './coach';
@@ -88,6 +89,7 @@ export function useReport(): Report {
   const coach = useCoach();
   const heard = useHeardChanges();
   const tries = useAllTries();
+  const skillTries = useSkillTries();
   const { data, loaded } = usePracticeSince(SINCE);
   const [now, setNow] = useState(0);
   useEffect(() => setNow(Date.now()), []);
@@ -95,7 +97,7 @@ export function useReport(): Report {
   return useMemo(() => {
     const entries = data ?? [];
     const t = tries ?? {};
-    const input = { entries, heard, tries: t, now };
+    const input = { entries, heard, tries: t, skillTries: skillTries ?? {}, now };
     const events = xpEvents(input);
 
     const work: WorkSpot[] = [];
@@ -117,7 +119,7 @@ export function useReport(): Report {
     }
 
     return {
-      ready: course.ready && coach.ready && loaded && tries !== null && now > 0,
+      ready: course.ready && coach.ready && loaded && tries !== null && skillTries !== null && now > 0,
       now,
       course,
       entries,
@@ -133,7 +135,7 @@ export function useReport(): Report {
       spots: coach.spots,
       heardCount: heard.length,
     };
-  }, [data, loaded, heard, tries, now, course, coach]);
+  }, [data, loaded, heard, tries, skillTries, now, course, coach]);
 }
 
 /** XP since Monday. */

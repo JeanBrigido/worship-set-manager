@@ -7,9 +7,9 @@ import { useReport, weekStartMs } from '@/lib/guitar/practice/useReport';
 
 const RULES: { xp: number; what: string; sub: string }[] = [
   { xp: XP.note, what: 'A change or note in time', sub: 'Every one the app hears, in any check or game' },
-  { xp: XP.clean, what: 'A clean heard minute', sub: 'Or a scale run that clears' },
+  { xp: XP.clean, what: 'A clean heard minute', sub: 'Or a scale run, or a go of a road skill, that clears' },
   { xp: XP.rung, what: 'A tempo rung climbed', sub: 'A clean minute faster than your best' },
-  { xp: XP.stop, what: 'A stop cleared', sub: 'Its check passed, heard' },
+  { xp: XP.stop, what: 'A stop cleared', sub: 'Its check passed, heard; or a road skill mastered' },
   { xp: XP.level, what: 'A level check passed', sub: 'Plus the level’s pick' },
 ];
 
