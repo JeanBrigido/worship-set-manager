@@ -32,7 +32,8 @@ export interface SectionHeader {
 /** "Verse 1", "[Coro]", "CORO:", "Coro x2", "-Puente-", "Estrofa 1" give a section; anything else gives null. */
 export function sectionHeader(line: string): SectionHeader | null {
   // Labels are short; squashing spaces and capping the length keeps the pattern cheap on long lines.
-  const s = line.replace(/\s+/g, ' ');
+  // "INTR0", "C0R0": a zero typed for an O inside a label word.
+  const s = line.replace(/\s+/g, ' ').replace(/[A-Za-z0]{3,}/g, (w) => (/[A-Za-z]{2}/.test(w) ? w.replace(/0/g, 'O') : w));
   if (s.length > 48) return null;
   const m = HEADER_RE.exec(s);
   if (!m) return null;
@@ -158,6 +159,9 @@ function readLongMetaLine(s: string, meta: SongMeta): boolean {
 }
 
 /** Builds sections line by line, dropping empty ones and naming unnamed ones. */
+const INSTRUMENTAL_RE = /^(intro|introducci[oó]n|interlud|instrumental|solo|riff|outro|ending|final)/i;
+const chordsOnly = (l: Line<Chord>) => l.segments.every((g) => !g.lyric.trim());
+
 export class SectionBuilder {
   private sections: Section<Chord>[] = [];
   private current: Section<Chord> | null = null;
@@ -190,11 +194,29 @@ export class SectionBuilder {
     return this.current !== null;
   }
 
+  /** "Intro" played again: an empty section that result() fills from the earlier one. */
+  cue(name: string, repeat?: number): void {
+    this.start(name, repeat);
+    this.current = null;
+  }
+
+  /** An earlier section by this name exists and has chords only, no words. */
+  isInstrumental(name: string): boolean {
+    const n = name.toLowerCase();
+    return this.sections.some((s) => s.name.toLowerCase() === n && s.lines.length > 0 && s.lines.every(chordsOnly));
+  }
+
+  /** The open section is a labeled intro, interlude or solo with only chords so far. */
+  openIsInstrumental(): boolean {
+    const c = this.current;
+    return !!c && c.lines.length > 0 && INSTRUMENTAL_RE.test(c.name) && c.lines.every(chordsOnly);
+  }
+
   /**
    * The sections with lines. A label with no lines under it that names an
    * earlier section ("Coro x2" at the end) plays that section again.
    */
-  result(): Section<Chord>[] {
+  result(opts: { keepCues?: boolean } = {}): Section<Chord>[] {
     const out: Section<Chord>[] = [];
     for (const s of this.sections) {
       if (s.lines.length > 0) {
@@ -209,7 +231,10 @@ export class SectionBuilder {
         continue;
       }
       const earlier = out.find((o) => o.name.toLowerCase() === name);
-      if (!earlier) continue;
+      if (!earlier) {
+        if (opts.keepCues) out.push({ ...s, cue: true });
+        continue;
+      }
       const { repeat: _r, ...copy } = earlier;
       out.push(s.repeat ? { ...copy, repeat: s.repeat } : copy);
     }

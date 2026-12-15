@@ -16,7 +16,7 @@ import {
   syllables,
   sectionKeyNotes,
 } from '../src';
-import { CLIPPED_INTRO, INLINE_INTRO, LABELS, LOST_SPACING, SANTO, SLASH_REPEAT, SOLFEGE } from './fixtures/pastes';
+import { CLIPPED_INTRO, INLINE_INTRO, TAB_INTRO, LABELS, LOST_SPACING, SANTO, SLASH_REPEAT, SOLFEGE } from './fixtures/pastes';
 
 const names = (sections: readonly Section<unknown>[]) => sections.map((s) => s.name);
 const chordsIn = (section: Section<Chord>) =>
@@ -311,5 +311,39 @@ describe('spreading chords when spacing was lost', () => {
     const p = parseChordsOverLyrics('E B C#m A\nTú eres santo Señor\n');
     const words = p.sections[0]!.lines[0]!.segments.filter((g) => g.chord).map((g) => g.lyric.trim());
     expect(words.every((w) => w.length > 0)).toBe(true);
+  });
+});
+
+describe('a tab intro, INTR0, and parts played again', () => {
+  const p = importPaste(TAB_INTRO);
+
+  it('skips every tab line, slides, hammer-ons and X included', () => {
+    expect(p.tabLines).toBe(8);
+    const kinds = p.parsed.lineKinds!;
+    const lines = TAB_INTRO.split('\n');
+    lines.forEach((l, i) => {
+      if (/^[EBGD][-0-9]/.test(l)) expect(kinds[i]).toBe('skip');
+    });
+  });
+
+  it('reads INTR0 as the Intro and keeps the chords joined by dashes', () => {
+    expect(p.sections[0]).toMatchObject({ name: 'Intro' });
+    expect(chordsIn(p.sections[0]!)).toEqual(['G', 'Em', 'C', 'G']);
+    expect(p.sections.flatMap((s) => chordsIn(s))).toEqual(expect.arrayContaining(['C/E', 'D/F#']));
+  });
+
+  it('splits verse from chorus, plays the intro again, and the chorus at the end', () => {
+    expect(names(p.sections)).toEqual(['Intro', 'Verso 1', 'Coro', 'Intro', 'Verso 2', 'Coro']);
+    expect(chordsIn(p.sections[3]!)).toEqual(chordsIn(p.sections[0]!));
+    expect(chordsIn(p.sections[5]!)).toEqual(chordsIn(p.sections[2]!));
+  });
+
+  it('keys on the whole song when the intro sits in its key', () => {
+    expect(keyName(p.displayKey)).toBe('G');
+  });
+
+  it('marks the bare CORO only when asked to keep cues', () => {
+    expect(parseChordsOverLyrics(TAB_INTRO).sections.some((s) => s.cue)).toBe(false);
+    expect(parseChordsOverLyrics(TAB_INTRO, { keepCues: true }).sections.some((s) => s.cue && s.lines.length === 0)).toBe(true);
   });
 });

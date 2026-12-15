@@ -27,6 +27,8 @@ export interface Line<C> {
 export interface Section<C> {
   name: string;
   lines: Line<C>[];
+  /** Import only: a label for a part played again that isn't written out here ("CORO" at the end). */
+  cue?: boolean;
   /** How many times the section is played in a row ("Coro x2"). Absent means once. */
   repeat?: number;
   /** Parse only: the name was worked out rather than read from a label. */
