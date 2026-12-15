@@ -129,13 +129,14 @@ export function TunerView() {
       />
     );
   }
-  if (state !== 'listening') {
-    return <IntroView starting={state === 'starting'} onStart={() => void start()} onByEar={() => setByEar(true)} />;
-  }
+  // Before the mic is on, the tuner shows as it will be, waiting: pick the tuning first.
+  const off = state !== 'listening';
+  const starting = state === 'starting';
 
   const count = tuned.filter(Boolean).length;
-  const quiet = reading.status === 'quiet';
-  const shown = target ?? heardIndex;
+  const quiet = off || reading.status === 'quiet';
+  // With the mic off, show the lowest string, faint, so the screen reads as it will.
+  const shown = target ?? (off ? 0 : heardIndex);
   const big =
     shown !== null
       ? noteName(strings[shown]!.midi)
@@ -148,22 +149,29 @@ export function TunerView() {
   const allSix = count === 6;
   const line = allSix && (quiet || locked) ? 'All six in tune' : instruction(cents, quiet, inZone, locked);
   // Screen readers get the gist, not 40 updates a second.
-  const gist = quiet ? 'Pluck a string' : locked ? 'In tune' : cents === null ? '' : cents < 0 ? 'Flat' : 'Sharp';
+  const gist = off ? '' : quiet ? 'Pluck a string' : locked ? 'In tune' : cents === null ? '' : cents < 0 ? 'Flat' : 'Sharp';
 
   return (
     <Page className="flex min-h-[100dvh] flex-col !pt-3 pb-5">
       <div className="flex min-h-[52px] items-center justify-between">
         <BackLink href="/tools" label="Back to tools" />
         <h1 className="font-display text-[22px] font-extrabold">Tuner</h1>
-        <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-ink">
-          <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
-            {[0.55, 1, 0.8].map((k, i) => {
-              const h = Math.max(3, Math.round(14 * Math.min(1, level * k * 1.4)));
-              return <span key={i} className={`w-[3px] rounded-[2px] transition-[height] duration-75 ${h > 4 ? 'bg-gtr-mint' : 'bg-gtr-rule2'}`} style={{ height: h }} />;
-            })}
+        {off ? (
+          <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-muted">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-gtr-rule2" />
+            Mic off
           </span>
-          Listening
-        </span>
+        ) : (
+          <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-ink">
+            <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
+              {[0.55, 1, 0.8].map((k, i) => {
+                const h = Math.max(3, Math.round(14 * Math.min(1, level * k * 1.4)));
+                return <span key={i} className={`w-[3px] rounded-[2px] transition-[height] duration-75 ${h > 4 ? 'bg-gtr-mint' : 'bg-gtr-rule2'}`} style={{ height: h }} />;
+              })}
+            </span>
+            Listening
+          </span>
+        )}
       </div>
 
       <Segmented
@@ -196,9 +204,15 @@ export function TunerView() {
       <span role="status" className="sr-only">
         {gist}
       </span>
-      <div key={line} aria-hidden="true" className={`text-center font-display text-[30px] font-extrabold leading-tight ${locked ? 'gtr-pop' : ''}`}>
-        {line}
-      </div>
+      {off ? (
+        <p className="mx-auto max-w-[300px] text-center text-[15px] leading-snug text-gtr-muted">
+          Listens through your phone’s mic. Nothing is recorded or sent anywhere.
+        </p>
+      ) : (
+        <div key={line} aria-hidden="true" className={`text-center font-display text-[30px] font-extrabold leading-tight ${locked ? 'gtr-pop' : ''}`}>
+          {line}
+        </div>
+      )}
 
       <div className="mt-3.5 flex items-baseline justify-between">
         <span className="text-[15px] font-semibold">{tuning.label} tuning</span>
@@ -228,7 +242,16 @@ export function TunerView() {
       </div>
 
       <div className="mt-auto pt-5">
-        {allSix ? (
+        {off ? (
+          <>
+            <PrimaryButton onClick={() => void start()} disabled={starting} className="w-full disabled:opacity-70">
+              {starting ? 'Turning on the mic…' : 'Turn on the mic'}
+            </PrimaryButton>
+            <button type="button" onClick={() => setByEar(true)} className="mx-auto mt-1 block min-h-11 text-[15px] font-semibold text-gtr-text">
+              Can’t use the mic? Tune by ear
+            </button>
+          </>
+        ) : allSix ? (
           <PrimaryButton
             onClick={() => {
               stop();
@@ -243,51 +266,6 @@ export function TunerView() {
             Pluck again
           </PrimaryButton>
         )}
-      </div>
-    </Page>
-  );
-}
-
-function IntroView({ starting, onStart, onByEar }: { starting: boolean; onStart: () => void; onByEar: () => void }) {
-  return (
-    <Page className="flex min-h-[100dvh] flex-col pb-6">
-      <BackLink href="/tools" label="Back to tools" />
-      <h1 className="mt-2 font-display text-[34px] font-extrabold leading-none">Tuner</h1>
-      <p className="mt-2.5 text-[17px] leading-normal text-gtr-text">
-        Play one string at a time and let it ring. The tuner hears which string it is and shows how far off it is.
-      </p>
-
-      <div className="mt-7 grid grid-cols-6 gap-1.5" aria-hidden="true">
-        {STRINGS.map((s, i) => (
-          <span key={s.index} className="flex flex-col items-center gap-1">
-            <StringPick letter={STRING_LETTERS[i]!} size={40} />
-            <span className="h-3 text-xs font-semibold text-gtr-muted">{i === 0 ? 'low' : i === 5 ? 'high' : ' '}</span>
-          </span>
-        ))}
-      </div>
-      <p className="mt-1 text-sm text-gtr-muted">Standard tuning, low string to high</p>
-
-      <Tile as="section" className="mt-7 py-1">
-        <ul>
-          {[
-            'Listens through your phone’s mic. Nothing is recorded or sent anywhere.',
-            'Hold the phone a foot from the sound hole, or near the amp.',
-            'Works with no connection.',
-          ].map((t) => (
-            <li key={t} className="border-b border-gtr-rule py-3 text-[15px] leading-snug last:border-b-0">
-              {t}
-            </li>
-          ))}
-        </ul>
-      </Tile>
-
-      <div className="mt-auto flex flex-col pt-8">
-        <PrimaryButton onClick={onStart} disabled={starting} className="disabled:opacity-70">
-          {starting ? 'Turning on the mic…' : 'Turn on the mic'}
-        </PrimaryButton>
-        <button type="button" onClick={onByEar} className="mt-1.5 min-h-11 self-center text-[15px] font-semibold text-gtr-text">
-          Can’t use the mic? Tune by ear
-        </button>
       </div>
     </Page>
   );
