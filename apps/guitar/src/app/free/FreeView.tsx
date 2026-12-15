@@ -160,7 +160,7 @@ export function FreeView() {
   if (!prefs.on) {
     return (
       <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Learn" />
+        <BackLink href="/learn" label="Back to Path" />
         <h1 className="mt-3 font-display text-[28px] font-black">Free play</h1>
         <p className="mt-2 text-[16px] leading-normal">
           Play anything over a loop, and the app writes it down as tab and numbers. It needs detailed listening, which is off on this phone.
@@ -201,7 +201,7 @@ export function FreeView() {
   return (
     <Page className="pb-10 pt-3">
       <div className="flex min-h-[52px] items-center justify-between">
-        <BackLink href="/learn" label="Back to Learn" />
+        <BackLink href="/learn" label="Back to Path" />
         <h1 className="font-display text-[20px] font-extrabold">Free play</h1>
         <span className="w-9" />
       </div>

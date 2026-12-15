@@ -55,7 +55,7 @@ export function CourseLessonView() {
 
   return (
     <Page className="pb-12">
-      <BackLink href="/learn" label="Back to Learn" />
+      <BackLink href="/learn" label="Back to Path" />
       {celebrating ? (
         <LevelUp
           level={lesson.level}

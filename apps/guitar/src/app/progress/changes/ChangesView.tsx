@@ -32,7 +32,7 @@ export function ChangesView() {
             No changes heard yet. Play a clean minute with the mic on, in a lesson or on the tempo ladder, and they show up here.
           </p>
           <PrimaryLink href="/learn" className="mt-5">
-            Go to Learn
+            Go to Path
           </PrimaryLink>
         </>
       ) : (

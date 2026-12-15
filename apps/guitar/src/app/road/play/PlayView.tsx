@@ -46,7 +46,7 @@ export function PlayView() {
   if (!skill || !road) {
     return (
       <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Learn" />
+        <BackLink href="/learn" label="Back to Path" />
         <p className="mt-4 text-[17px]">
           That skill isn’t here. <Link href="/learn">See every road</Link>
         </p>

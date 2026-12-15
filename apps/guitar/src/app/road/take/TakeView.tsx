@@ -84,7 +84,7 @@ export function TakeView() {
   if (!take || !skill || !ex) {
     return (
       <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Learn" />
+        <BackLink href="/learn" label="Back to Path" />
         <p className="mt-4 text-[17px] leading-normal">
           That take isn’t on this phone any more. The app keeps the last 5. <Link href="/learn">See every road</Link>
         </p>
