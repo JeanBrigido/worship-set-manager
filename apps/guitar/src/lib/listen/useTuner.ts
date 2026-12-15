@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MicError, openMic, type Mic, type MicProblem } from './mic';
 import { detectPitch } from './pitch';
 import { QUIET, TunerFilter, type TunerReading } from './tuner';
+import { STANDARD_TUNING } from '@wsm/theory';
 
 export type TunerState = 'off' | 'starting' | 'listening' | MicProblem;
 
@@ -21,7 +22,7 @@ export function meterLevel(samples: Float32Array): number {
  * The mic only opens on `start()` (it needs a tap) and closes when the page
  * is hidden or the component unmounts.
  */
-export function useTuner(target: number | null = null) {
+export function useTuner(target: number | null = null, tuning: readonly number[] = STANDARD_TUNING) {
   const [state, setState] = useState<TunerState>('off');
   const [reading, setReading] = useState<TunerReading>(QUIET);
   /** Input loudness, 0 to 1, for the "listening" meter. */
@@ -32,6 +33,17 @@ export function useTuner(target: number | null = null) {
   useEffect(() => {
     filter.current.setTarget(target);
   }, [target]);
+
+  useEffect(() => {
+    filter.current.setTuning(tuning);
+    setReading(QUIET);
+  }, [tuning]);
+
+  /** Drops the current reading so the next pluck is heard fresh. */
+  const listenAgain = useCallback(() => {
+    filter.current.reset();
+    setReading(QUIET);
+  }, []);
 
   const stop = useCallback(() => {
     mic.current?.stop();
@@ -69,5 +81,5 @@ export function useTuner(target: number | null = null) {
     };
   }, [stop]);
 
-  return { state, reading, level, start, stop };
+  return { state, reading, level, start, stop, listenAgain };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { midiToHz } from '@/lib/listen/notes';
+import { midiToHz, TUNINGS, tuningStrings } from '@/lib/listen/notes';
 import { TunerFilter } from '@/lib/listen/tuner';
 
 const at = (midi: number, cents = 0) => ({ hz: midiToHz(midi) * 2 ** (cents / 1200), clarity: 0.97, rms: 0.1 });
@@ -60,5 +60,23 @@ describe('TunerFilter', () => {
     expect(r.status).toBe('quiet');
     expect(r.note?.midi).toBe(64);
     expect(r.inTune).toBe(false);
+  });
+});
+
+describe('tunings', () => {
+  it('names requinto and drop D strings by their notes', () => {
+    const req = tuningStrings(TUNINGS.find((t) => t.id === 'requinto')!.midi).map((s) => s.label);
+    expect(req).toEqual(['low A', 'D', 'G', 'C', 'E', 'high A']);
+    const drop = tuningStrings(TUNINGS.find((t) => t.id === 'dropd')!.midi).map((s) => s.label);
+    expect(drop).toEqual(['low D', 'A', 'high D', 'G', 'B', 'E']);
+  });
+
+  it('hears a requinto high A as the sixth string after switching tunings', () => {
+    const f = new TunerFilter();
+    f.setTuning(TUNINGS.find((t) => t.id === 'requinto')!.midi);
+    let r = f.push(at(69), 0);
+    for (let t = 20; t < 200; t += 20) r = f.push(at(69), t);
+    expect(r.string?.index).toBe(5);
+    expect(r.inTune).toBe(true);
   });
 });

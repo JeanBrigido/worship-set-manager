@@ -7,7 +7,7 @@ import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
 import { playNote } from '@/lib/guitar/audio/engine';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
 import type { MicProblem } from '@/lib/listen/mic';
-import { noteName, tuningStrings } from '@/lib/listen/notes';
+import { noteName, TUNINGS, tuningStrings, type Tuning, type TuningId } from '@/lib/listen/notes';
 import { tunerWords } from '@/lib/listen/tunerText';
 import { useTuner } from '@/lib/listen/useTuner';
 
@@ -18,11 +18,11 @@ const MINT = '#33BFA0';
 const AMBER = '#E0942F';
 
 /** A string as a pick with its letter: mint once tuned, ringed while it's the one in play. */
-function StringPick({ letter, tuned, size = 34 }: { letter: string; tuned?: boolean; size?: number }) {
+function StringPick({ letter, tuned, current, size = 30 }: { letter: string; tuned?: boolean; current?: boolean; size?: number }) {
   return (
     <svg width={size} height={Math.round(size * 1.1)} viewBox={PICK_VIEWBOX} aria-hidden="true" className="overflow-visible">
-      <path d={PICK_PATH} fill={tuned ? MINT : '#FFFFFF'} stroke={tuned ? '#1E1B2E' : '#B7B1C6'} strokeWidth={7} strokeLinejoin="round" />
-      <text x="50" y="62" textAnchor="middle" fontFamily="'Gabarito Variable', sans-serif" fontWeight={800} fontSize={46} fill="#1E1B2E">
+      <path d={PICK_PATH} fill={tuned ? MINT : '#FFFFFF'} stroke={tuned || current ? '#1E1B2E' : '#B7B1C6'} strokeWidth={7} strokeLinejoin="round" />
+      <text x="50" y="60" textAnchor="middle" fontFamily="'Gabarito Variable', sans-serif" fontWeight={800} fontSize={46} fill="#1E1B2E">
         {letter}
       </text>
     </svg>
@@ -73,10 +73,23 @@ function PickGauge({ cents, inTune, quiet }: { cents: number | null; inTune: boo
   );
 }
 
+/** What to do, in one line, as the mock says it. */
+function instruction(cents: number | null, quiet: boolean, inZone: boolean, locked: boolean): string {
+  if (quiet || cents === null) return 'Pluck a string';
+  if (locked) return 'In tune';
+  if (inZone) return 'Hold it there';
+  const off = Math.abs(cents);
+  const way = cents < 0 ? 'up' : 'down';
+  return off > 50 ? `Tune ${way} a lot` : off > 20 ? `Tune ${way}` : `Tune ${way} a little`;
+}
+
 /** The tuner: listens through the mic and walks you through the six strings. */
 export function TunerView() {
+  const [tuningId, setTuningId] = useState<TuningId>('standard');
+  const tuning = TUNINGS.find((t) => t.id === tuningId)!;
+  const strings = useMemo(() => tuningStrings(tuning.midi), [tuning]);
   const [target, setTarget] = useState<number | null>(null);
-  const { state, reading, level, start, stop } = useTuner(target);
+  const { state, reading, level, start, stop, listenAgain } = useTuner(target, tuning.midi);
   const [tuned, setTuned] = useState<boolean[]>(NONE_TUNED);
   const [finished, setFinished] = useState(false);
   const [byEar, setByEar] = useState(false);
@@ -96,6 +109,7 @@ export function TunerView() {
   if (finished) {
     return (
       <DoneView
+        tuning={tuning}
         onAgain={() => {
           setTuned(NONE_TUNED);
           setFinished(false);
@@ -124,31 +138,26 @@ export function TunerView() {
   const shown = target ?? heardIndex;
   const big =
     shown !== null
-      ? { name: STRING_LETTERS[shown]!, octave: noteName(STRINGS[shown]!.midi).octave }
+      ? noteName(strings[shown]!.midi)
       : reading.note
         ? { name: reading.note.name, octave: reading.note.octave }
         : null;
-  const heading =
-    target !== null
-      ? `Tuning the ${STRINGS[target]!.label} string`
-      : quiet && !reading.note
-        ? 'Play any string'
-        : heardIndex !== null
-          ? `Hearing the ${STRINGS[heardIndex]!.label} string`
-          : `Hearing ${reading.note?.name ?? 'a note'}`;
   const cents = reading.cents;
   const locked = words.done && !quiet;
   const inZone = reading.inTune && !quiet;
+  const allSix = count === 6;
+  const line = allSix && (quiet || locked) ? 'All six in tune' : instruction(cents, quiet, inZone, locked);
   // Screen readers get the gist, not 40 updates a second.
-  const gist = quiet ? 'Play a string' : locked ? 'In tune' : cents === null ? '' : cents < 0 ? 'Flat' : 'Sharp';
+  const gist = quiet ? 'Pluck a string' : locked ? 'In tune' : cents === null ? '' : cents < 0 ? 'Flat' : 'Sharp';
 
   return (
-    <Page className="flex min-h-[100dvh] flex-col pb-6">
-      <div className="flex items-center justify-between">
+    <Page className="flex min-h-[100dvh] flex-col !pt-3 pb-5">
+      <div className="flex min-h-[52px] items-center justify-between">
         <BackLink href="/tools" label="Back to tools" />
-        <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-text">
+        <h1 className="font-display text-[22px] font-extrabold">Tuner</h1>
+        <span className="flex h-9 items-center gap-2 rounded-full bg-gtr-card px-3 text-[13px] font-semibold text-gtr-ink">
           <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
-            {[0.5, 1, 0.75].map((k, i) => {
+            {[0.55, 1, 0.8].map((k, i) => {
               const h = Math.max(3, Math.round(14 * Math.min(1, level * k * 1.4)));
               return <span key={i} className={`w-[3px] rounded-[2px] transition-[height] duration-75 ${h > 4 ? 'bg-gtr-mint' : 'bg-gtr-rule2'}`} style={{ height: h }} />;
             })}
@@ -157,8 +166,19 @@ export function TunerView() {
         </span>
       </div>
 
-      <p className="mt-3 text-base font-semibold text-gtr-text">{heading}</p>
-      <div className="mt-1 flex items-end justify-between" aria-hidden="true">
+      <Segmented
+        label="Tuning"
+        className="mt-2 !h-12"
+        value={tuningId}
+        onChange={(id) => {
+          setTuningId(id);
+          setTarget(null);
+          setTuned(NONE_TUNED);
+        }}
+        options={TUNINGS.map((t) => ({ value: t.id, label: t.label }))}
+      />
+
+      <div className="mt-3.5 flex items-end justify-between" aria-hidden="true">
         <div className="flex items-start">
           <span className={`font-display text-[104px] font-black leading-[0.8] ${quiet ? 'text-gtr-faint' : 'text-gtr-ink'}`}>{big?.name ?? '–'}</span>
           {big ? <span className="ml-1 font-display text-[30px] font-extrabold leading-none text-gtr-muted">{big.octave}</span> : null}
@@ -173,63 +193,56 @@ export function TunerView() {
 
       <PickGauge cents={cents} inTune={inZone} quiet={quiet} />
 
-      <div className="mt-1 min-h-[64px] text-center">
-        <span role="status" className="sr-only">
-          {gist}
-        </span>
-        {locked ? (
-          <div key="locked" className="gtr-pop font-display text-[30px] font-extrabold">
-            In tune
-          </div>
-        ) : (
-          <div>
-            <div className="font-display text-[26px] font-extrabold leading-tight">{words.main}</div>
-            <div className="mt-1 text-[15px] text-gtr-text">{words.advice}</div>
-          </div>
-        )}
+      <span role="status" className="sr-only">
+        {gist}
+      </span>
+      <div key={line} aria-hidden="true" className={`text-center font-display text-[30px] font-extrabold leading-tight ${locked ? 'gtr-pop' : ''}`}>
+        {line}
+      </div>
+
+      <div className="mt-3.5 flex items-baseline justify-between">
+        <span className="text-[15px] font-semibold">{tuning.label} tuning</span>
+        <span className="text-[13px] text-gtr-muted">{count} of 6 in tune</span>
+      </div>
+      <div className="mt-2 grid grid-cols-6 gap-1.5">
+        {strings.map((s, i) => {
+          const isTarget = target === i;
+          const isNow = shown === i && !quiet;
+          return (
+            <button
+              key={`${tuning.id}-${s.index}`}
+              type="button"
+              aria-pressed={isTarget}
+              aria-label={`Stay on the ${s.label} string${tuned[i] ? ', in tune' : ''}`}
+              onClick={() => setTarget(isTarget ? null : i)}
+              className={`gtr-press flex h-14 items-center justify-center rounded-btn transition-colors ${
+                isTarget || isNow ? 'bg-gtr-card shadow-[inset_0_0_0_2px_#1E1B2E]' : ''
+              }`}
+            >
+              <span key={tuned[i] ? 'tuned' : 'open'} className={tuned[i] ? 'gtr-flick' : ''}>
+                <StringPick letter={noteName(s.midi).name} tuned={tuned[i]} current={isTarget || isNow} />
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-auto pt-5">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[15px] font-semibold">{target === null ? 'Any string' : `Staying on the ${STRINGS[target]!.label}`}</span>
-          <span className="text-[13px] text-gtr-muted">{count} of 6 in tune</span>
-        </div>
-        <p className="mt-0.5 text-sm leading-snug text-gtr-muted [text-wrap:balance]">
-          {target === null ? 'Play any string; the tuner finds it. Tap one to stay on it.' : 'Tap it again to go back to any string.'}
-        </p>
-        <div className="mt-2 grid grid-cols-6 gap-1.5">
-          {STRINGS.map((s, i) => {
-            const isTarget = target === i;
-            const isNow = shown === i && !quiet;
-            return (
-              <button
-                key={s.index}
-                type="button"
-                aria-pressed={isTarget}
-                aria-label={`${s.label}${tuned[i] ? ', in tune' : ''}`}
-                onClick={() => setTarget(isTarget ? null : i)}
-                className={`gtr-press flex h-16 flex-col items-center justify-center rounded-btn transition-colors ${
-                  isTarget ? 'bg-gtr-card shadow-[inset_0_0_0_2px_#1E1B2E]' : isNow ? 'bg-gtr-card' : ''
-                }`}
-              >
-                <span key={tuned[i] ? 'tuned' : 'open'} className={tuned[i] ? 'gtr-flick' : ''}>
-                  <StringPick letter={STRING_LETTERS[i]!} tuned={tuned[i]} />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {count === 6 ? (
+        {allSix ? (
           <PrimaryButton
             onClick={() => {
               stop();
               setFinished(true);
             }}
-            className="gtr-pop mt-3.5 w-full"
+            className="gtr-pop w-full"
           >
             All six in tune
           </PrimaryButton>
-        ) : null}
+        ) : (
+          <PrimaryButton onClick={listenAgain} className="w-full">
+            Pluck again
+          </PrimaryButton>
+        )}
       </div>
     </Page>
   );
@@ -280,19 +293,19 @@ function IntroView({ starting, onStart, onByEar }: { starting: boolean; onStart:
   );
 }
 
-function DoneView({ onAgain }: { onAgain: () => void }) {
+function DoneView({ tuning, onAgain }: { tuning: Tuning; onAgain: () => void }) {
   return (
     <Page className="flex min-h-[100dvh] flex-col pb-6">
       <BackLink href="/tools" label="Back to tools" />
       <div className="mt-8 grid grid-cols-6 gap-1.5" aria-hidden="true">
-        {STRINGS.map((s, i) => (
+        {tuningStrings(tuning.midi).map((s, i) => (
           <span key={s.index} className="gtr-drop flex justify-center" style={{ animationDelay: `${i * 80}ms` }}>
-            <StringPick letter={STRING_LETTERS[i]!} tuned size={44} />
+            <StringPick letter={noteName(s.midi).name} tuned size={44} />
           </span>
         ))}
       </div>
 
-      <h1 className="mt-8 font-display text-[34px] font-extrabold leading-[1.05]">Your guitar is in tune.</h1>
+      <h1 className="mt-8 font-display text-[34px] font-extrabold leading-[1.05]">{tuning.id === 'requinto' ? 'Your requinto is in tune.' : 'Your guitar is in tune.'}</h1>
       <p className="mt-3 text-[17px] leading-normal text-gtr-text">
         All six strings are within 5 cents. New strings stretch and stage lights warm the neck, so check again after the first song.
       </p>

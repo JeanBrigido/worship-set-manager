@@ -25,7 +25,7 @@ export function RoadView() {
   if (!road || road.id === 'worship') {
     return (
       <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Learn" />
+        <BackLink href="/learn" label="Back to Path" />
         <p className="mt-4 text-[17px]">
           That road isn’t here. <Link href="/learn">See every road</Link>
         </p>
@@ -41,7 +41,7 @@ export function RoadView() {
   return (
     <Page className="pb-12 pt-3">
       <div className="flex min-h-[52px] items-center justify-between">
-        <BackLink href="/learn" label="Back to Learn" />
+        <BackLink href="/learn" label="Back to Path" />
         <h1 className="font-display text-[20px] font-extrabold">{road.title}</h1>
         <span className="w-9" />
       </div>
