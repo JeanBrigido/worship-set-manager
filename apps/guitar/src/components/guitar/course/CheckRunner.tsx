@@ -7,6 +7,7 @@ import { Pick } from '@/components/guitar/Pick';
 import { ChordDrill } from '@/components/guitar/ear/ChordDrill';
 import { Find1Drill } from '@/components/guitar/ear/Find1Drill';
 import { type CheckSpec, type CourseLesson, checkSummary } from '@/lib/guitar/course/course';
+import { type StopTry, heardNeed } from '@/lib/guitar/course/stops';
 import { CleanMinutes } from './CleanMinutes';
 import { RichText } from './Explain';
 
@@ -14,12 +15,25 @@ import { RichText } from './Explain';
  * A lesson's check: the thing you do to pass it. `onPass` runs once, when
  * the check is passed; the caller saves the lesson as done.
  */
-export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: (detail?: string) => void }) {
-  const check = lesson.check;
+export function CheckRunner({
+  lesson,
+  check = lesson.check,
+  title = 'The check',
+  onPass,
+  onTry,
+}: {
+  lesson: Pick<CourseLesson, 'id' | 'check'>;
+  /** The check to run; the lesson's own by default. */
+  check?: CheckSpec;
+  title?: string;
+  onPass: (detail?: string) => void;
+  /** Each heard minute or quiz round, for the stop's record of tries. */
+  onTry?: (t: StopTry) => void;
+}) {
   return (
     <section aria-labelledby="check-h">
       <h2 id="check-h" className="font-display text-[20px] font-extrabold">
-        The check
+        {title}
       </h2>
       <p className="mt-1 text-base leading-[1.55] text-gtr-text">
         {check.kind === 'clean' ? (
@@ -44,10 +58,11 @@ export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: 
             beatsPerBar={check.beatsPerBar}
             beats={check.beats}
             need={check.minutes}
+            onHeard={onTry ? (m) => onTry({ at: Date.now(), score: m.ok, of: m.bars, need: heardNeed(m.bars), clean: m.clean }) : undefined}
             onPassed={(heard) => onPass(heard ? `${heard.summary.ok} of ${heard.summary.bars} changes landed, heard by the app.` : undefined)}
           />
         ) : check.kind === 'quiz' ? (
-          <QuizCheck check={check} onPass={onPass} />
+          <QuizCheck check={check} onPass={onPass} onTry={onTry} />
         ) : (
           <SelfCheck items={check.items} onPass={onPass} />
         )}
@@ -56,7 +71,7 @@ export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: 
   );
 }
 
-function QuizCheck({ check, onPass }: { check: Extract<CheckSpec, { kind: 'quiz' }>; onPass: () => void }) {
+function QuizCheck({ check, onPass, onTry }: { check: Extract<CheckSpec, { kind: 'quiz' }>; onPass: () => void; onTry?: (t: StopTry) => void }) {
   const [tally, setTally] = useState({ answered: 0, correct: 0 });
   const [last, setLast] = useState<string | null>(null);
   const [passed, setPassed] = useState(false);
@@ -69,6 +84,7 @@ function QuizCheck({ check, onPass }: { check: Extract<CheckSpec, { kind: 'quiz'
       setTally(t);
       return;
     }
+    onTry?.({ at: Date.now(), score: t.correct, of: check.of, need: check.need, clean: t.correct >= check.need });
     if (t.correct >= check.need) {
       setTally(t);
       setPassed(true);

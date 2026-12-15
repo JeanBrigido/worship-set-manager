@@ -40,6 +40,7 @@ const GUITAR_PAGES = [
   '/set',
   '/set/new',
   '/set/play',
+  '/start',
   '/fretboard',
   '/log',
   '/ear',

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PracticeEntry } from '../types';
 import { savePractice, usePracticeSince } from '../practice/log';
 import { COURSE, type CourseLesson, LEVELS, TOOLS, type Tool } from './course';
+import { clearedBy, lessonsThrough } from './stops';
 
 /**
  * Which course lessons are done (their check passed). Kept on this device for
@@ -14,6 +15,8 @@ import { COURSE, type CourseLesson, LEVELS, TOOLS, type Tool } from './course';
 const KEY = 'wsm-guitar-course-done';
 const SKIP_KEY = 'wsm-guitar-course-skipped';
 const EVENT = 'wsm-guitar-course';
+/** How a new player chose to start: 'level1' or 'placed'. */
+const START_KEY = 'gtr-start-v1';
 
 function readSet(key: string): Set<string> {
   if (typeof localStorage === 'undefined') return new Set();
@@ -30,19 +33,26 @@ function writeSet(key: string, set: Set<string>) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** Course lesson ids finished, from practice entries. */
+/**
+ * Course lesson ids finished, from practice entries. A passed level check
+ * clears its whole level, and a placement result clears every level it
+ * placed you past.
+ */
 export function doneFromEntries(entries: PracticeEntry[]): Set<string> {
   const out = new Set<string>();
   for (const e of entries) {
-    const id = e.kind === 'lesson' ? e.details.course : undefined;
-    if (typeof id === 'string') out.add(id);
+    if (e.kind !== 'lesson') continue;
+    const id = e.details.course;
+    if (typeof id === 'string') for (const c of clearedBy(id)) out.add(c);
+    const placed = e.details.placedThrough;
+    if (typeof placed === 'number') for (const c of lessonsThrough(placed)) out.add(c);
   }
   return out;
 }
 
 export async function markLessonDone(lesson: CourseLesson, seconds: number): Promise<void> {
   const done = readSet(KEY);
-  done.add(lesson.id);
+  for (const id of clearedBy(lesson.id)) done.add(id);
   writeSet(KEY, done);
   await savePractice({
     id: crypto.randomUUID(),
@@ -53,6 +63,28 @@ export async function markLessonDone(lesson: CourseLesson, seconds: number): Pro
   });
 }
 
+/** Saves a placement result: every level through `through` is done. */
+export async function markPlaced(through: number, seconds: number): Promise<void> {
+  const done = readSet(KEY);
+  for (const id of lessonsThrough(through)) done.add(id);
+  writeSet(KEY, done);
+  chooseStart('placed');
+  if (through < 1) return;
+  await savePractice({
+    id: crypto.randomUUID(),
+    kind: 'lesson',
+    startedAt: new Date(Date.now() - seconds * 1000).toISOString(),
+    seconds: Math.max(0, Math.round(seconds)),
+    details: { title: 'Find your level', placedThrough: through },
+  });
+}
+
+/** Remembers that the first-launch choice was made, on this device. */
+export function chooseStart(how: 'level1' | 'placed'): void {
+  localStorage.setItem(START_KEY, how);
+  window.dispatchEvent(new Event(EVENT));
+}
+
 /** Opens every tool at once, for someone who doesn't want the course. */
 export function setCourseSkipped(skipped: boolean): void {
   writeSet(SKIP_KEY, skipped ? new Set(['all']) : new Set());
@@ -61,6 +93,8 @@ export function setCourseSkipped(skipped: boolean): void {
 export interface CourseState {
   ready: boolean;
   done: Set<string>;
+  /** Nothing passed yet and no start chosen: show "where are you starting from". */
+  fresh: boolean;
   skipped: boolean;
   /** The first lesson not done, or null when the course is finished. */
   next: CourseLesson | null;
@@ -75,7 +109,7 @@ export interface CourseState {
 }
 
 /** Pure, so it can be tested. */
-export function courseState(done: Set<string>, skipped: boolean): Omit<CourseState, 'ready'> {
+export function courseState(done: Set<string>, skipped: boolean): Omit<CourseState, 'ready' | 'fresh'> {
   const nextIndex = COURSE.findIndex((l) => !done.has(l.id));
   const toolOpen = (t: Tool) => skipped || !t.opensWith || done.has(t.opensWith);
   const next = nextIndex < 0 ? null : COURSE[nextIndex]!;
@@ -98,12 +132,14 @@ const SINCE = new Date(0);
 export function useCourse(): CourseState {
   const [local, setLocal] = useState<Set<string> | null>(null);
   const [skipped, setSkipped] = useState(false);
+  const [started, setStarted] = useState(true);
   const { data: entries, loaded } = usePracticeSince(SINCE);
 
   useEffect(() => {
     const load = () => {
       setLocal(readSet(KEY));
       setSkipped(readSet(SKIP_KEY).has('all'));
+      setStarted(!!localStorage.getItem(START_KEY));
     };
     load();
     window.addEventListener(EVENT, load);
@@ -116,6 +152,7 @@ export function useCourse(): CourseState {
 
   return useMemo(() => {
     const done = new Set(Array.from(local ?? []).concat(Array.from(doneFromEntries(entries ?? []))));
-    return { ready: local !== null && loaded, ...courseState(done, skipped) };
-  }, [local, entries, loaded, skipped]);
+    const anyLog = (entries ?? []).length > 0;
+    return { ready: local !== null && loaded, fresh: !started && done.size === 0 && !anyLog, ...courseState(done, skipped) };
+  }, [local, entries, loaded, skipped, started]);
 }

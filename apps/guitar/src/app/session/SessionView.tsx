@@ -2,10 +2,10 @@
 
 import { keyName, parseKey } from '@wsm/theory';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FretDrill } from '@/components/guitar/FretDrill';
-import { FixDrill } from '@/components/guitar/coach/FixDrill';
+import { SessionFixStep } from '@/components/guitar/session/FixRound';
 import { loadHeard } from '@/lib/listen/heardLog';
 import { QuizWithIntro } from '@/components/guitar/quiz/QuizWithIntro';
 import { EarStep } from '@/components/guitar/session/EarStep';
@@ -26,7 +26,6 @@ import {
   planSessionWithLesson,
   stepIsAway,
 } from '@/lib/guitar/practice/plan';
-import { trickFor } from '@/lib/guitar/practice/tips';
 import { readAway, writeAway } from '@/lib/guitar/practice/useCoach';
 import { addDays, daysPracticed, goalLine } from '@/lib/guitar/practice/week';
 import { useWeekGoal } from '@/lib/guitar/practice/weekPrefs';
@@ -40,6 +39,7 @@ import { markLessonDone, useCourse } from '@/lib/guitar/course/progress';
 import { type StepResult, formatDuration, keysByUse, planSignals } from '@/lib/guitar/practice/signals';
 import { listOwnSongs } from '@/lib/guitar/songs';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
+import { StopSession } from './StopSession';
 
 const LENGTH_PREF = 'wsm-guitar-session-minutes';
 
@@ -100,8 +100,33 @@ const AWAY_TINT = '#8FD9C6';
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-/** The guided daily session: plan, then four timed steps, then a summary. */
+/**
+ * /session: with a guitar and a stop to clear, the session on that stop.
+ * Otherwise (no guitar, or the course is done) the mixed practice session.
+ */
 export function SessionView() {
+  const params = useSearchParams();
+  const course = useCourse();
+  const [away, setAway] = useState<boolean | null>(null);
+  // The stop is fixed when the session opens, so clearing it doesn't swap the session.
+  const [stop, setStop] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    setAway(params?.get('away') === '1' || (!params?.get('away') && readAway()));
+  }, [params]);
+
+  useEffect(() => {
+    if (course.ready && stop === undefined) setStop(course.next?.id ?? null);
+  }, [course.ready, course.next, stop]);
+
+  if (away === null || stop === undefined) return <Page className="pt-8">{null}</Page>;
+  if (!away && stop) return <StopSession lessonId={stop} />;
+  return <MixedSession hasStop={!!stop} />;
+}
+
+/** The guided mixed session: plan, then timed steps, then a summary. */
+function MixedSession({ hasStop }: { hasStop: boolean }) {
+  const router = useRouter();
   const params = useSearchParams();
   const [minutes, setMinutes] = useState(15);
   const [plan, setPlan] = useState<PlanStep[] | null>(null);
@@ -149,6 +174,11 @@ export function SessionView() {
   };
 
   const chooseAway = (a: boolean) => {
+    if (!a && hasStop) {
+      writeAway(false);
+      router.replace('/session?away=0');
+      return;
+    }
     setAway(a);
     writeAway(a);
     const saved = Number(localStorage.getItem(LENGTH_PREF));
@@ -462,32 +492,6 @@ export function SessionView() {
         <p className="mt-2.5 text-center text-[13px] text-gtr-muted">Screen stays on while you practice</p>
       </div>
     </Page>
-  );
-}
-
-/** A weak spot inside the session: what it is, the first step of the trick, then the narrowed drill. */
-function SessionFixStep({
-  spot,
-  onAnswer,
-  onTempo,
-}: {
-  spot: Extract<PlanStep, { kind: 'fix' }>['params']['spot'];
-  onAnswer: (a: { correct: boolean; label: string }) => void;
-  onTempo: (t: { change: string; bpm: number; clean: boolean }) => void;
-}) {
-  const trick = trickFor(spot);
-  return (
-    <div>
-      <p className="text-[15px] font-semibold text-gtr-muted">Your weak spot{spot.away ? '. No guitar needed' : ''}</p>
-      <h1 className="mt-1 text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">{spot.title}</h1>
-      <p className="mt-2 text-[15px] leading-normal text-gtr-text">{spot.why}</p>
-      <p className="mt-3 rounded-xl bg-gtr-soft px-3.5 py-3 text-[15px] leading-normal text-gtr-ink">
-        <strong>The trick:</strong> {trick[0]!.text}
-      </p>
-      <div className="mt-5">
-        <FixDrill spot={spot} onAnswer={onAnswer} onTempo={onTempo} />
-      </div>
-    </div>
   );
 }
 

@@ -46,6 +46,7 @@ export function CleanMinutes({
   need,
   startLabel = 'Start the click',
   onMinute,
+  onHeard,
   onPassed,
 }: {
   songKey: string;
@@ -59,6 +60,8 @@ export function CleanMinutes({
   startLabel?: string;
   /** Each minute's answer, as it's given. */
   onMinute?: (clean: boolean) => void;
+  /** Each heard minute's grade, clean or not. */
+  onHeard?: (summary: MinuteSummary) => void;
   /** Passed; with what was heard, when the app graded it. */
   onPassed: (heard?: HeardMinute) => void;
 }) {
@@ -177,6 +180,7 @@ export function CleanMinutes({
         detail,
       };
       setMinute(heard);
+      onHeard?.(summary);
       // Every change, for the coach: the first bar has no change into it.
       const handsKey = keyName(capo ? shapeKey : key);
       const at = Date.now();
@@ -205,7 +209,7 @@ export function CleanMinutes({
     },
     // barChord and allChords follow names, which shapeName covers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [barAt, shapeName, allChords, clean, need, onMinute, onPassed],
+    [barAt, shapeName, allChords, clean, need, onMinute, onHeard, onPassed],
   );
 
   // A minute is up: stop, then grade (listening) or ask (by yourself).
