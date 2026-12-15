@@ -20,42 +20,31 @@ interface KeySpec {
   merge?: (local: Json, remote: Json) => Json;
 }
 
-const isObj = (v: Json): v is Record<string, Json> =>
-  !!v && typeof v === 'object' && !Array.isArray(v);
+const isObj = (v: Json): v is Record<string, Json> => !!v && typeof v === 'object' && !Array.isArray(v);
 const arr = (v: Json): Json[] => (Array.isArray(v) ? v : []);
 const obj = (v: Json): Record<string, Json> => (isObj(v) ? v : {});
-const num = (v: Json): number =>
-  typeof v === 'number' && Number.isFinite(v) ? v : 0;
+const num = (v: Json): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 /** Strings in either list, local order first. */
 export function mergeUnion(local: Json, remote: Json): Json {
   const out = arr(local).filter((x): x is string => typeof x === 'string');
-  for (const x of arr(remote))
-    if (typeof x === 'string' && !out.includes(x)) out.push(x);
+  for (const x of arr(remote)) if (typeof x === 'string' && !out.includes(x)) out.push(x);
   return out;
 }
 
 /** Items of both lists, once each by `id`, oldest first, the newest `max` kept. */
-function mergeTimed(
-  local: Json,
-  remote: Json,
-  id: (x: Record<string, Json>) => string,
-  max: number
-): Json[] {
+function mergeTimed(local: Json, remote: Json, id: (x: Record<string, Json>) => string, max: number): Json[] {
   const seen = new Map<string, Record<string, Json>>();
-  for (const x of [...arr(local), ...arr(remote)])
-    if (isObj(x) && !seen.has(id(x))) seen.set(id(x), x);
+  for (const x of [...arr(local), ...arr(remote)]) if (isObj(x) && !seen.has(id(x))) seen.set(id(x), x);
   return Array.from(seen.values())
     .sort((a, b) => num(a.at) - num(b.at))
     .slice(-max);
 }
 
 export const HEARD_KEEP = 600;
-const heardId = (x: Record<string, Json>) =>
-  [x.at, x.key, x.from, x.to, x.kind, x.bpm].join('|');
+const heardId = (x: Record<string, Json>) => [x.at, x.key, x.from, x.to, x.kind, x.bpm].join('|');
 
-export const mergeHeard = (local: Json, remote: Json): Json =>
-  mergeTimed(local, remote, heardId, HEARD_KEEP);
+export const mergeHeard = (local: Json, remote: Json): Json => mergeTimed(local, remote, heardId, HEARD_KEEP);
 
 export const TRIES_KEEP = 30;
 
@@ -64,9 +53,7 @@ export function mergeTries(local: Json, remote: Json): Json {
   const l = obj(local);
   const r = obj(remote);
   const out: Record<string, Json> = {};
-  for (const id of Array.from(
-    new Set([...Object.keys(l), ...Object.keys(r)])
-  )) {
+  for (const id of Array.from(new Set([...Object.keys(l), ...Object.keys(r)]))) {
     out[id] = mergeTimed(l[id], r[id], (t) => String(t.at), TRIES_KEEP);
   }
   return out;
@@ -82,9 +69,7 @@ export function mergeAlong(local: Json, remote: Json): Json {
   const l = obj(local);
   const r = obj(remote);
   const out: Record<string, Json> = {};
-  for (const id of Array.from(
-    new Set([...Object.keys(l), ...Object.keys(r)])
-  )) {
+  for (const id of Array.from(new Set([...Object.keys(l), ...Object.keys(r)]))) {
     const a = l[id];
     const b = r[id];
     if (!isObj(a) || !isObj(b)) {
@@ -111,9 +96,7 @@ export function mergeSetRuns(local: Json, remote: Json): Json {
   const l = obj(local);
   const r = obj(remote);
   const out: Record<string, Json> = {};
-  for (const id of Array.from(
-    new Set([...Object.keys(l), ...Object.keys(r)])
-  )) {
+  for (const id of Array.from(new Set([...Object.keys(l), ...Object.keys(r)]))) {
     const a = l[id];
     const b = r[id];
     if (!isObj(a) || !isObj(b)) {
@@ -148,13 +131,7 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
 };
 
 /** Events the stores listen to, so open screens pick up what sync brought in. */
-const STORE_EVENTS = [
-  'wsm-guitar-course',
-  'gtr-heard',
-  'gtr-along',
-  'gtr-sets',
-  'wsm-guitar-week-prefs',
-];
+const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs'];
 
 export interface RemoteItem {
   key: string;
@@ -177,8 +154,7 @@ export interface Storage {
 }
 
 const browserStorage: Storage = {
-  get: (k) =>
-    typeof localStorage === 'undefined' ? null : localStorage.getItem(k),
+  get: (k) => (typeof localStorage === 'undefined' ? null : localStorage.getItem(k)),
   set: (k, v) => localStorage.setItem(k, v),
 };
 
@@ -224,11 +200,9 @@ const text = (v: Json) => JSON.stringify(v ?? null);
 export function reconcile(
   s: Storage,
   remote: readonly RemoteItem[],
-  synced: Record<string, string>
+  synced: Record<string, string>,
 ): { send: { key: string; value: Json }[]; changed: string[] } {
-  const byKey = new Map(
-    remote.filter((r) => r.key in PROGRESS_KEYS).map((r) => [r.key, r])
-  );
+  const byKey = new Map(remote.filter((r) => r.key in PROGRESS_KEYS).map((r) => [r.key, r]));
   const send: { key: string; value: Json }[] = [];
   const changed: string[] = [];
   for (const [key, spec] of Object.entries(PROGRESS_KEYS)) {
@@ -275,15 +249,9 @@ function batches(items: { key: string; value: Json }[], limit = 200_000) {
 type Call = (url: string, init?: RequestInit) => Promise<{ data: unknown }>;
 
 /** One round: pull what changed, merge, send what the server lacks. */
-export async function syncProgress(
-  call: Call,
-  user: string | null,
-  s: Storage = browserStorage
-): Promise<void> {
+export async function syncProgress(call: Call, user: string | null, s: Storage = browserStorage): Promise<void> {
   const meta = readMeta(s, user);
-  const url = meta.cursor
-    ? `/api/guitar/progress?since=${encodeURIComponent(meta.cursor)}`
-    : '/api/guitar/progress';
+  const url = meta.cursor ? `/api/guitar/progress?since=${encodeURIComponent(meta.cursor)}` : '/api/guitar/progress';
   const { items, serverTime } = (await call(url)).data as {
     items: RemoteItem[];
     serverTime: string;
@@ -301,19 +269,14 @@ export async function syncProgress(
     const stored = (body.data as { items: RemoteItem[] }).items;
     const sent = new Map(batch.map((b) => [b.key, text(b.value)]));
     const lost = stored.filter((r) => text(r.value) !== sent.get(r.key));
-    for (const r of stored)
-      if (!lost.includes(r)) meta.synced[r.key] = text(r.value);
+    for (const r of stored) if (!lost.includes(r)) meta.synced[r.key] = text(r.value);
     // Another phone's newer edit won: take or merge it now, send the merge next time.
     if (lost.length) changed.push(...reconcile(s, lost, meta.synced).changed);
   }
-  s.set(
-    META_KEY,
-    JSON.stringify({ user, cursor: serverTime, synced: meta.synced })
-  );
+  s.set(META_KEY, JSON.stringify({ user, cursor: serverTime, synced: meta.synced }));
 
   if (changed.length && typeof window !== 'undefined') {
-    for (const key of Array.from(new Set(changed)))
-      window.dispatchEvent(new StorageEvent('storage', { key }));
+    for (const key of Array.from(new Set(changed))) window.dispatchEvent(new StorageEvent('storage', { key }));
     for (const e of STORE_EVENTS) window.dispatchEvent(new Event(e));
   }
 }

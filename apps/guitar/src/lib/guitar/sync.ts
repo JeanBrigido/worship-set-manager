@@ -21,10 +21,7 @@ import type { DrillStatRow, GuitarSong, PracticeEntry } from './types';
 const CURSOR_KEY = 'songsCursor';
 const API = '/api/guitar/songs';
 
-interface ServerSong extends Omit<
-  GuitarSong,
-  'dirty' | 'builtIn' | 'clientUpdatedAt' | 'deletedAt' | 'createdAt'
-> {
+interface ServerSong extends Omit<GuitarSong, 'dirty' | 'builtIn' | 'clientUpdatedAt' | 'deletedAt' | 'createdAt'> {
   clientUpdatedAt: string;
   deletedAt: string | null;
   createdAt: string;
@@ -32,12 +29,7 @@ interface ServerSong extends Omit<
   userId: string;
 }
 
-export type SyncStatus =
-  | 'idle'
-  | 'syncing'
-  | 'offline'
-  | 'signed-out'
-  | 'error';
+export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'signed-out' | 'error';
 
 function fromServer(s: ServerSong): GuitarSong {
   return {
@@ -85,10 +77,7 @@ class HttpError extends Error {
   }
 }
 
-async function call(
-  url: string,
-  init?: RequestInit
-): Promise<{ data: unknown }> {
+async function call(url: string, init?: RequestInit): Promise<{ data: unknown }> {
   const res = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
@@ -100,16 +89,12 @@ async function call(
 }
 
 /** Stores the server's copy unless ours changed after it was sent. */
-async function acceptServerCopy(
-  server: GuitarSong,
-  sent?: GuitarSong
-): Promise<void> {
+async function acceptServerCopy(server: GuitarSong, sent?: GuitarSong): Promise<void> {
   const db = guitarDb();
   await db.transaction('rw', db.songs, async () => {
     const local = await db.songs.get(server.id);
     if (local && local.dirty) {
-      const editedSinceSend =
-        sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
+      const editedSinceSend = sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
       const localNewer = local.clientUpdatedAt > server.clientUpdatedAt;
       if (editedSinceSend || (!sent && localNewer)) return;
     }
@@ -122,18 +107,14 @@ async function push(): Promise<void> {
   for (const song of dirty) {
     const url = `${API}/${song.id}`;
     const body = song.deletedAt
-      ? await call(url, {
-          method: 'DELETE',
-          body: JSON.stringify({ clientUpdatedAt: song.clientUpdatedAt }),
-        }).catch((err: unknown) => {
-          // Never reached the server: nothing to delete there.
-          if (err instanceof HttpError && err.status === 404) return null;
-          throw err;
-        })
-      : await call(url, {
-          method: 'PUT',
-          body: JSON.stringify(toServer(song)),
-        });
+      ? await call(url, { method: 'DELETE', body: JSON.stringify({ clientUpdatedAt: song.clientUpdatedAt }) }).catch(
+          (err: unknown) => {
+            // Never reached the server: nothing to delete there.
+            if (err instanceof HttpError && err.status === 404) return null;
+            throw err;
+          },
+        )
+      : await call(url, { method: 'PUT', body: JSON.stringify(toServer(song)) });
     if (body === null) {
       await guitarDb().songs.delete(song.id);
       continue;
@@ -145,13 +126,8 @@ async function push(): Promise<void> {
 
 async function pull(): Promise<void> {
   const cursor = await getMeta(CURSOR_KEY);
-  const body = await call(
-    cursor ? `${API}?since=${encodeURIComponent(cursor)}` : API
-  );
-  const { songs, serverTime } = body.data as {
-    songs: ServerSong[];
-    serverTime: string;
-  };
+  const body = await call(cursor ? `${API}?since=${encodeURIComponent(cursor)}` : API);
+  const { songs, serverTime } = body.data as { songs: ServerSong[]; serverTime: string };
   for (const s of songs) await acceptServerCopy(fromServer(s));
   await setMeta(CURSOR_KEY, serverTime);
 }
@@ -180,21 +156,13 @@ const entryFromServer = (e: ServerEntry): PracticeEntry => ({
 });
 
 /** Same rule as songs: keep a local edit made after the copy was sent. */
-async function acceptEntry(
-  server: PracticeEntry,
-  sent?: PracticeEntry
-): Promise<void> {
+async function acceptEntry(server: PracticeEntry, sent?: PracticeEntry): Promise<void> {
   const db = guitarDb();
   await db.transaction('rw', db.practice, async () => {
     const local = await db.practice.get(server.id);
     if (local && local.dirty) {
-      const editedSinceSend =
-        sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
-      if (
-        editedSinceSend ||
-        (!sent && local.clientUpdatedAt > server.clientUpdatedAt)
-      )
-        return;
+      const editedSinceSend = sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
+      if (editedSinceSend || (!sent && local.clientUpdatedAt > server.clientUpdatedAt)) return;
     }
     await db.practice.put(server);
   });
@@ -214,22 +182,14 @@ async function pushPractice(): Promise<void> {
         clientUpdatedAt: e.clientUpdatedAt,
       }),
     });
-    await acceptEntry(
-      entryFromServer((body.data as { entry: ServerEntry }).entry),
-      e
-    );
+    await acceptEntry(entryFromServer((body.data as { entry: ServerEntry }).entry), e);
   }
 }
 
 async function pullPractice(): Promise<void> {
   const cursor = await getMeta('practiceCursor');
-  const url = cursor
-    ? `/api/guitar/practice?since=${encodeURIComponent(cursor)}`
-    : '/api/guitar/practice';
-  const { entries, serverTime } = (await call(url)).data as {
-    entries: ServerEntry[];
-    serverTime: string;
-  };
+  const url = cursor ? `/api/guitar/practice?since=${encodeURIComponent(cursor)}` : '/api/guitar/practice';
+  const { entries, serverTime } = (await call(url)).data as { entries: ServerEntry[]; serverTime: string };
   for (const e of entries) await acceptEntry(entryFromServer(e));
   await setMeta('practiceCursor', serverTime);
 }
@@ -249,21 +209,13 @@ const statFromServer = (s: ServerStat): DrillStatRow => ({
   dirty: 0,
 });
 
-async function acceptStat(
-  server: DrillStatRow,
-  sent?: DrillStatRow
-): Promise<void> {
+async function acceptStat(server: DrillStatRow, sent?: DrillStatRow): Promise<void> {
   const db = guitarDb();
   await db.transaction('rw', db.drill, async () => {
     const local = await db.drill.get(server.id);
     if (local && local.dirty) {
-      const editedSinceSend =
-        sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
-      if (
-        editedSinceSend ||
-        (!sent && local.clientUpdatedAt > server.clientUpdatedAt)
-      )
-        return;
+      const editedSinceSend = sent && local.clientUpdatedAt !== sent.clientUpdatedAt;
+      if (editedSinceSend || (!sent && local.clientUpdatedAt > server.clientUpdatedAt)) return;
     }
     await db.drill.put(server);
   });
@@ -278,14 +230,7 @@ async function pushDrill(): Promise<void> {
       body: JSON.stringify({
         stats: batch.map((r) => ({
           itemId: r.id,
-          stat: {
-            box: r.box,
-            due: r.due,
-            seen: r.seen,
-            correct: r.correct,
-            avgMs: r.avgMs,
-            last: r.last,
-          },
+          stat: { box: r.box, due: r.due, seen: r.seen, correct: r.correct, avgMs: r.avgMs, last: r.last },
           clientUpdatedAt: r.clientUpdatedAt,
         })),
       }),
@@ -299,13 +244,8 @@ async function pushDrill(): Promise<void> {
 
 async function pullDrill(): Promise<void> {
   const cursor = await getMeta('drillCursor');
-  const url = cursor
-    ? `/api/guitar/drill-stats?since=${encodeURIComponent(cursor)}`
-    : '/api/guitar/drill-stats';
-  const { stats, serverTime } = (await call(url)).data as {
-    stats: ServerStat[];
-    serverTime: string;
-  };
+  const url = cursor ? `/api/guitar/drill-stats?since=${encodeURIComponent(cursor)}` : '/api/guitar/drill-stats';
+  const { stats, serverTime } = (await call(url)).data as { stats: ServerStat[]; serverTime: string };
   for (const s of stats) await acceptStat(statFromServer(s));
   await setMeta('drillCursor', serverTime);
 }
@@ -333,10 +273,7 @@ let enabled = false;
 let user: string | null = null;
 
 /** Sync only runs while a user is signed in. */
-export function setSyncEnabled(
-  on: boolean,
-  userId: string | null = null
-): void {
+export function setSyncEnabled(on: boolean, userId: string | null = null): void {
   enabled = on;
   user = on ? userId : null;
   if (!on) setStatus('signed-out');

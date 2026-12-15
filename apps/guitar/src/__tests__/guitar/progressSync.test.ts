@@ -12,9 +12,7 @@ import {
   syncProgress,
 } from '@/lib/guitar/progressSync';
 
-function memory(
-  init: Record<string, string> = {}
-): Storage & { data: Record<string, string> } {
+function memory(init: Record<string, string> = {}): Storage & { data: Record<string, string> } {
   const data = { ...init };
   return {
     data,
@@ -85,7 +83,7 @@ describe('merges', () => {
           lastBpm: 60,
           at: 2,
         },
-      }
+      },
     ) as Record<string, { best: Record<string, unknown>; lastBpm: number }>;
     expect(merged.s!.best).toEqual({
       60: play(3, 16, 2),
@@ -119,7 +117,7 @@ describe('merges', () => {
           last: run(9, false, 3),
           best: run(9, false, 3),
         },
-      }
+      },
     ) as Record<string, { last: { at: number }; best: { survived: boolean } }>;
     expect(merged.x!.last.at).toBe(9);
     expect(merged.x!.best.survived).toBe(true);
@@ -142,24 +140,16 @@ describe('reconcile', () => {
 
   it('sends nothing already synced', () => {
     const s = memory({ 'wsm-guitar-course-done': '["a"]' });
-    expect(
-      reconcile(s, [], { 'wsm-guitar-course-done': '["a"]' }).send
-    ).toEqual([]);
+    expect(reconcile(s, [], { 'wsm-guitar-course-done': '["a"]' }).send).toEqual([]);
   });
 
   it('merges another phone’s lessons in and sends the union back', () => {
     const s = memory({ 'wsm-guitar-course-done': '["a"]' });
     const synced: Record<string, string> = {};
-    const { send, changed } = reconcile(
-      s,
-      [item('wsm-guitar-course-done', ['b'])],
-      synced
-    );
+    const { send, changed } = reconcile(s, [item('wsm-guitar-course-done', ['b'])], synced);
     expect(JSON.parse(s.data['wsm-guitar-course-done']!)).toEqual(['a', 'b']);
     expect(changed).toEqual(['wsm-guitar-course-done']);
-    expect(send).toEqual([
-      { key: 'wsm-guitar-course-done', value: ['a', 'b'] },
-    ]);
+    expect(send).toEqual([{ key: 'wsm-guitar-course-done', value: ['a', 'b'] }]);
   });
 
   it('takes a newer setting unless this phone changed it since', () => {
@@ -179,14 +169,7 @@ describe('reconcile', () => {
 
   it('fills a new phone from the account, raw strings as they were', () => {
     const s = memory();
-    const { send } = reconcile(
-      s,
-      [
-        item('gtr-start-v1', 'level1'),
-        item('wsm-guitar-intros-seen', ['fret']),
-      ],
-      {}
-    );
+    const { send } = reconcile(s, [item('gtr-start-v1', 'level1'), item('wsm-guitar-intros-seen', ['fret'])], {});
     expect(s.data['gtr-start-v1']).toBe('level1');
     expect(s.data['wsm-guitar-intros-seen']).toBe('["fret"]');
     expect(send).toEqual([]);
@@ -203,9 +186,7 @@ describe('syncProgress', () => {
   it('pulls, sends, then sends nothing the next time', async () => {
     const s = memory({ 'wsm-guitar-course-done': '["a"]' });
     const calls: { url: string; body?: unknown }[] = [];
-    const server = new Map<string, unknown>([
-      ['wsm-guitar-course-done', ['b']],
-    ]);
+    const server = new Map<string, unknown>([['wsm-guitar-course-done', ['b']]]);
     const call = async (url: string, init?: RequestInit) => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ url, body });
@@ -215,9 +196,7 @@ describe('syncProgress', () => {
         return { data: { items } };
       }
       const since = url.includes('since=');
-      const items = since
-        ? []
-        : Array.from(server, ([key, value]) => item(key, value));
+      const items = since ? [] : Array.from(server, ([key, value]) => item(key, value));
       return { data: { items, serverTime: '2026-12-15T12:00:00.000Z' } };
     };
 
@@ -251,13 +230,7 @@ describe('syncProgress', () => {
       a: [{ at: 1 }, { at: 2 }],
     });
     // The merge differs from what the server holds, so it goes next time.
-    expect(
-      reconcile(
-        s,
-        [],
-        JSON.parse(s.data['gtr-progress-sync-v1']!).synced
-      ).send.map((x) => x.key)
-    ).toEqual(['gtr-stop-tries-v1']);
+    expect(reconcile(s, [], JSON.parse(s.data['gtr-progress-sync-v1']!).synced).send.map((x) => x.key)).toEqual(['gtr-stop-tries-v1']);
   });
 
   it('starts over with a full pull when another account signs in', async () => {
