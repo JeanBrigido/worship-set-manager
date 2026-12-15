@@ -335,3 +335,22 @@
     animation: none;
   }
 }
+
+/* Profile: a new badge lands with a small burst of picks. */
+@keyframes gtr-badge-in {
+  0% { opacity: 0; transform: scale(0.3) rotate(-24deg); }
+  60% { opacity: 1; transform: scale(1.12) rotate(6deg); }
+  100% { transform: none; }
+}
+.gtr-badge-in { animation: gtr-badge-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes gtr-burst {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-84px) scale(1) rotate(90deg); }
+}
+.gtr-burst { opacity: 0; animation: gtr-burst 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-badge-in { animation: none; }
+  .gtr-burst { display: none; }
+}
+.gtr-fade-in { animation: gtr-fade 0.2s linear both; }
