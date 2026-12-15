@@ -9,9 +9,10 @@ const withSerwist = withSerwistInit({
   swDest: 'public/sw.js',
   register: false,
   disable: process.env.NODE_ENV === 'development',
-  // Precache all of public/ except the level-up spin-ins, which are cached on
-  // first use instead (see src/sw.ts) to keep the install small.
-  globPublicPatterns: ['*', '!(celluloid)/**', 'celluloid/*'],
+  // Precache all of public/ except the level-up spin-ins and the detailed
+  // listening model, which are cached on first use instead (see src/sw.ts) to
+  // keep the install small.
+  globPublicPatterns: ['*', '!(celluloid|basic-pitch)/**', 'celluloid/*'],
 });
 
 /** @type {import('next').NextConfig} */

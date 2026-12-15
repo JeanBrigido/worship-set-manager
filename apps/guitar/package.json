@@ -15,6 +15,7 @@
     "@fontsource-variable/gabarito": "^5.3.1",
     "@fontsource-variable/lexend": "^5.3.1",
     "@serwist/next": "^9.6.0",
+    "@spotify/basic-pitch": "^1.0.1",
     "@wsm/theory": "^0.1.0",
     "dexie": "^4.4.7",
     "jsonwebtoken": "^9.0.2",

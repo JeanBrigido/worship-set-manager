@@ -79,6 +79,11 @@ const serwist = new Serwist({
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/celluloid/spin/'),
       handler: new CacheFirst({ cacheName: 'guitar-celluloid', plugins: [new ExpirationPlugin({ maxEntries: 8 })] }),
     },
+    // Detailed listening's model: downloaded only when turned on, then kept for offline use.
+    {
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/basic-pitch/'),
+      handler: new CacheFirst({ cacheName: 'guitar-basic-pitch', plugins: [new ExpirationPlugin({ maxEntries: 4 })] }),
+    },
     {
       matcher: ({ request, url }) =>
         request.mode === 'navigate' && url.origin === self.location.origin && !url.pathname.startsWith('/api/'),
