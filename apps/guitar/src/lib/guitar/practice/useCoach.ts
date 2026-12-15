@@ -8,6 +8,7 @@ import { readEarLevel } from './earLevels';
 import { usePracticeSince } from './log';
 import type { ItemStat } from './srs';
 import { tempoResults } from './tempo';
+import { useHeardChanges } from '../../listen/heardLog';
 
 const SINCE = new Date(0);
 
@@ -32,17 +33,18 @@ export interface CoachState {
 export function useCoach(): CoachState {
   const { data: stats, loaded: statsLoaded } = useAllDrillStats();
   const { data: entries, loaded: logLoaded } = usePracticeSince(SINCE);
+  const heard = useHeardChanges();
   return useMemo(() => {
     const ready = statsLoaded && logLoaded;
     const s = stats ?? {};
-    const input = { stats: s, tempo: tempoResults(entries ?? []), now: Date.now() };
+    const input = { stats: s, tempo: tempoResults(entries ?? []), heard, now: Date.now() };
     return {
       ready,
       spots: ready ? weakSpots(input) : [],
       solid: ready ? solidThings({ ...input, find1Level: readEarLevel('find1') }) : [],
       stats: s,
     };
-  }, [stats, entries, statsLoaded, logLoaded]);
+  }, [stats, entries, heard, statsLoaded, logLoaded]);
 }
 
 const AWAY_KEY = 'wsm-guitar-away';
