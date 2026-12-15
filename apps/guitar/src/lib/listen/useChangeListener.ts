@@ -28,6 +28,8 @@ export function useChangeListener() {
   const [level, setLevel] = useState(0);
   const mic = useRef<Mic | null>(null);
   const onsets = useRef<number[]>([]);
+  /** Attack strength of each onset, for accents. */
+  const strengths = useRef<number[]>([]);
   const chromas = useRef<HeardChroma[]>([]);
   const windowSec = useRef(WINDOW / 48000);
 
@@ -58,9 +60,15 @@ export function useChangeListener() {
           onBlock: (block, endTime) => {
             if (!mic.current) return;
             detector ??= new OnsetDetector({ sampleRate: mic.current.sampleRate, maxHz: TICK_ABOVE_HZ });
-            for (const o of detector.push(block, endTime)) onsets.current.push(o.time);
+            for (const o of detector.push(block, endTime)) {
+              onsets.current.push(o.time);
+              strengths.current.push(o.strength);
+            }
             const old = endTime - KEEP_SEC;
-            while (onsets.current.length && onsets.current[0]! < old) onsets.current.shift();
+            while (onsets.current.length && onsets.current[0]! < old) {
+              onsets.current.shift();
+              strengths.current.shift();
+            }
           },
         },
       );
@@ -77,12 +85,13 @@ export function useChangeListener() {
   /** Forgets everything heard so far, for a fresh minute. */
   const reset = useCallback(() => {
     onsets.current = [];
+    strengths.current = [];
     chromas.current = [];
   }, []);
 
   /** What has been heard, for grading. */
   const heard = useCallback(
-    () => ({ onsets: onsets.current.slice(), chromas: chromas.current.slice(), windowSec: windowSec.current }),
+    () => ({ onsets: onsets.current.slice(), strengths: strengths.current.slice(), chromas: chromas.current.slice(), windowSec: windowSec.current }),
     [],
   );
 

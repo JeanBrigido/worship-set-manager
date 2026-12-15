@@ -75,7 +75,7 @@ describe('XP', () => {
     expect(weeks.at(-1)!.xp).toBe(1 + XP.clean);
     expect(weeks.at(-2)!.xp).toBe(1);
     expect(xpLines(events, NOW - 2 * DAY).map((l) => [l.text, l.count, l.xp])).toEqual([
-      ['Clean minutes and runs', 1, 10],
+      ['Clean minutes, runs and goes', 1, 10],
       ['Changes in time', 1, 1],
     ]);
   });
