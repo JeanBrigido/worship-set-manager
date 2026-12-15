@@ -46,11 +46,12 @@ const TABS = [
 ];
 
 function SyncBridge() {
-  const { status } = useSession();
+  const { status, data } = useSession();
+  const userId = data?.user?.id ?? null;
   useEffect(() => {
     if (status === 'loading') return;
     const on = status === 'authenticated';
-    setSyncEnabled(on);
+    setSyncEnabled(on, userId);
     if (!on) return;
     void syncNow();
     const kick = () => void syncNow();
@@ -61,14 +62,18 @@ function SyncBridge() {
       window.removeEventListener('online', kick);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [status]);
+  }, [status, userId]);
   return null;
 }
 
 /** Offline support: the service worker only exists in production builds. */
 function useServiceWorker() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    if (
+      process.env.NODE_ENV !== 'production' ||
+      !('serviceWorker' in navigator)
+    )
+      return;
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
       console.warn('Guitar offline support unavailable', err);
     });
@@ -83,13 +88,24 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="gtr min-h-[100dvh]">
       <SyncBridge />
-      <div className={showTabs ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''}>{children}</div>
+      <div
+        className={
+          showTabs ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''
+        }
+      >
+        {children}
+      </div>
       {showTabs && (
         <nav
           aria-label="Guitar"
           className="fixed inset-x-0 bottom-0 z-20 rounded-t-tile bg-gtr-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_#DAD5E3]"
         >
-          <div className="mx-auto grid h-[72px] max-w-2xl" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
+          <div
+            className="mx-auto grid h-[72px] max-w-2xl"
+            style={{
+              gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))`,
+            }}
+          >
             {TABS.map((tab) => {
               const active = tab.match(pathname);
               return (
@@ -98,17 +114,35 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
                   className={`flex flex-col items-center justify-center gap-0.5 text-xs ${
-                    active ? 'font-bold text-gtr-ink' : 'font-semibold text-gtr-muted'
+                    active
+                      ? 'font-bold text-gtr-ink'
+                      : 'font-semibold text-gtr-muted'
                   }`}
                 >
                   <span className="relative flex h-[34px] w-[34px] items-center justify-center">
                     {active ? (
                       // The active tab sits on an amber pick.
-                      <svg key={pathname} width="32" height="35" viewBox={PICK_VIEWBOX} aria-hidden="true" className="gtr-drop absolute -top-0.5">
+                      <svg
+                        key={pathname}
+                        width="32"
+                        height="35"
+                        viewBox={PICK_VIEWBOX}
+                        aria-hidden="true"
+                        className="gtr-drop absolute -top-0.5"
+                      >
                         <path d={PICK_PATH} fill="#E0942F" />
                       </svg>
                     ) : null}
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="relative -mt-1.5">
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                      className="relative -mt-1.5"
+                    >
                       {tab.icon}
                     </svg>
                   </span>

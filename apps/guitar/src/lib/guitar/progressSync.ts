@@ -162,8 +162,9 @@ export interface RemoteItem {
   clientUpdatedAt: string;
 }
 
-/** What this device last sent or took, per key, as JSON text; and the pull cursor. */
+/** For which account, what this device last sent or took per key (as JSON text), and the pull cursor. */
 interface SyncMeta {
+  user: string | null;
   cursor: string | null;
   synced: Record<string, string>;
 }
@@ -181,15 +182,19 @@ const browserStorage: Storage = {
   set: (k, v) => localStorage.setItem(k, v),
 };
 
-function readMeta(s: Storage): SyncMeta {
+function readMeta(s: Storage, user: string | null): SyncMeta {
+  const fresh: SyncMeta = { user, cursor: null, synced: {} };
   try {
     const m = JSON.parse(s.get(META_KEY) ?? 'null') as Partial<SyncMeta> | null;
+    // Another account on this phone: start over with a full pull for this one.
+    if (!m || (m.user ?? null) !== user) return fresh;
     return {
-      cursor: typeof m?.cursor === 'string' ? m.cursor : null,
-      synced: isObj(m?.synced) ? (m!.synced as Record<string, string>) : {},
+      user,
+      cursor: typeof m.cursor === 'string' ? m.cursor : null,
+      synced: isObj(m.synced) ? (m.synced as Record<string, string>) : {},
     };
   } catch {
-    return { cursor: null, synced: {} };
+    return fresh;
   }
 }
 
@@ -272,9 +277,10 @@ type Call = (url: string, init?: RequestInit) => Promise<{ data: unknown }>;
 /** One round: pull what changed, merge, send what the server lacks. */
 export async function syncProgress(
   call: Call,
+  user: string | null,
   s: Storage = browserStorage
 ): Promise<void> {
-  const meta = readMeta(s);
+  const meta = readMeta(s, user);
   const url = meta.cursor
     ? `/api/guitar/progress?since=${encodeURIComponent(meta.cursor)}`
     : '/api/guitar/progress';
@@ -300,7 +306,10 @@ export async function syncProgress(
     // Another phone's newer edit won: take or merge it now, send the merge next time.
     if (lost.length) changed.push(...reconcile(s, lost, meta.synced).changed);
   }
-  s.set(META_KEY, JSON.stringify({ cursor: serverTime, synced: meta.synced }));
+  s.set(
+    META_KEY,
+    JSON.stringify({ user, cursor: serverTime, synced: meta.synced })
+  );
 
   if (changed.length && typeof window !== 'undefined') {
     for (const key of Array.from(new Set(changed)))

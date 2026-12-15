@@ -221,12 +221,12 @@ describe('syncProgress', () => {
       return { data: { items, serverTime: '2026-12-15T12:00:00.000Z' } };
     };
 
-    await syncProgress(call, s);
+    await syncProgress(call, 'u1', s);
     expect(server.get('wsm-guitar-course-done')).toEqual(['a', 'b']);
     expect(JSON.parse(s.data['wsm-guitar-course-done']!)).toEqual(['a', 'b']);
 
     calls.length = 0;
-    await syncProgress(call, s);
+    await syncProgress(call, 'u1', s);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toContain('since=2026-12-15T12');
   });
@@ -245,7 +245,7 @@ describe('syncProgress', () => {
       }
       return { data: { items: [], serverTime: '2026-12-15T12:00:00.000Z' } };
     };
-    await syncProgress(call, s);
+    await syncProgress(call, 'u1', s);
     expect(puts).toBe(1);
     expect(JSON.parse(s.data['gtr-stop-tries-v1']!)).toEqual({
       a: [{ at: 1 }, { at: 2 }],
@@ -258,5 +258,18 @@ describe('syncProgress', () => {
         JSON.parse(s.data['gtr-progress-sync-v1']!).synced
       ).send.map((x) => x.key)
     ).toEqual(['gtr-stop-tries-v1']);
+  });
+
+  it('starts over with a full pull when another account signs in', async () => {
+    const s = memory();
+    const urls: string[] = [];
+    const call = async (url: string) => {
+      urls.push(url);
+      return { data: { items: [], serverTime: '2026-12-15T12:00:00.000Z' } };
+    };
+    await syncProgress(call, 'u1', s);
+    await syncProgress(call, 'u1', s);
+    await syncProgress(call, 'u2', s);
+    expect(urls.map((u) => u.includes('since='))).toEqual([false, true, false]);
   });
 });
