@@ -9,12 +9,13 @@ const PX = 28;
 /** Where the playhead sits, from the lane's left edge. */
 const PLAY_X = 96;
 
-function Mark({ kind }: { kind: ChangeKind }) {
-  if (kind === 'ok') return <Pick size={22} fill="mint" mark="check" className="gtr-drop" />;
-  if (kind === 'late') return <Pick size={22} fill="amber" tilt="right" className="gtr-drop" />;
-  if (kind === 'early') return <Pick size={22} fill="amber" tilt="left" className="gtr-drop" />;
-  if (kind === 'stuck') return <Pick size={22} fill="amber" mark="cross" className="gtr-drop" />;
-  return <Pick size={22} dashed className="gtr-drop" />;
+/** A heard change as a pick: upright mint hit, tilted amber early or late, a cross when stuck, an outline when missed. */
+export function Mark({ kind, size = 22 }: { kind: ChangeKind; size?: number }) {
+  if (kind === 'ok') return <Pick size={size} fill="mint" mark="check" className="gtr-drop" />;
+  if (kind === 'late') return <Pick size={size} fill="amber" tilt="right" className="gtr-drop" />;
+  if (kind === 'early') return <Pick size={size} fill="amber" tilt="left" className="gtr-drop" />;
+  if (kind === 'stuck') return <Pick size={size} fill="amber" mark="cross" className="gtr-drop" />;
+  return <Pick size={size} dashed className="gtr-drop" />;
 }
 
 /**
@@ -53,12 +54,12 @@ export function AlongLane({
           return (
             <div
               key={i}
-              className={`relative box-border flex-none border-l-2 pl-2 pt-10 ${past ? 'border-gtr-rule2 text-gtr-faint' : 'border-gtr-ink text-gtr-ink'} ${
-                i === current ? 'bg-gtr-tint' : ''
+              className={`relative box-border flex-none border-l-2 pl-2 pt-10 ${past ? 'border-gtr-rule text-gtr-muted' : 'border-gtr-ink text-gtr-ink'} ${
+                i === current ? 'bg-gtr-lining' : ''
               }`}
               style={{ width: w }}
             >
-              <b className={`font-display font-black leading-none ${small ? 'text-[18px]' : 'text-[30px]'}`}>
+              <b className={`font-display font-extrabold leading-none ${small ? 'text-[18px]' : 'text-[30px]'}`}>
                 <NumberLabel chord={c.number} />
               </b>
               {small ? null : <span className="mt-0.5 block text-[13px] font-semibold">{c.name}</span>}

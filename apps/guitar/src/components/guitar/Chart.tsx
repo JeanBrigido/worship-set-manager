@@ -21,7 +21,7 @@ export function NumberLabel({ chord, className = '' }: { chord: NumberChord; cla
       {p.prefix}
       {p.degree}
       {p.quality}
-      {p.extension ? <sup className="ml-px text-[0.62em] font-bold">{p.extension}</sup> : null}
+      {p.extension ? <sup className="ml-px text-[0.62em]">{p.extension}</sup> : null}
       {p.bass ? (
         <>
           <span className="mx-px font-semibold text-gtr-muted">/</span>
@@ -78,12 +78,12 @@ export function BarRow({
   size?: 'md' | 'lg';
 }) {
   return (
-    <div className="gtr-bars" role="list">
+    <div className={`gtr-bars ${size === 'lg' ? 'gap-y-2' : ''}`} role="list">
       {chords.map((chord, i) => (
         <span
           key={i}
           role="listitem"
-          className={`gtr-bar ${i === chords.length - 1 ? 'gtr-bar-end pr-4' : ''} ${size === 'lg' ? 'min-h-[64px] text-[28px] tracking-[-1px]' : ''}`}
+          className={`gtr-bar ${i === chords.length - 1 ? 'gtr-bar-end pr-4' : ''} ${size === 'lg' ? 'min-h-[52px] pl-2.5 font-display text-[30px] leading-none' : ''}`}
           style={animate ? { animationDelay: `${0.05 + i * 0.08}s` } : undefined}
         >
           {animate ? <span aria-hidden="true" className="gtr-draw absolute -left-[2px] bottom-0 top-0 w-[2px] bg-gtr-ink" style={{ animationDelay: `${0.05 + i * 0.08}s` }} /> : null}
@@ -114,7 +114,7 @@ export function ChartView({
     <div className="flex flex-col gap-8">
       {chart.sections.map((section, si) => (
         <section key={si} aria-label={section.repeat && section.repeat > 1 ? `${section.name}, played ${section.repeat} times` : section.name}>
-          <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-bold text-gtr-ink">
+          <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold text-gtr-ink">
             {section.name}
             {section.repeat && section.repeat > 1 ? (
               <span aria-hidden="true" className="font-display text-[15px] font-extrabold text-gtr-muted">

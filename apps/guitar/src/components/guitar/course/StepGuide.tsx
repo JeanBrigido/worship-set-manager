@@ -35,19 +35,25 @@ export function StepGuide({
   const [watching, setWatching] = useState(false);
   return (
     <>
-      <dl className="mt-4 grid grid-cols-[92px_1fr] gap-x-3 gap-y-2.5 text-[15px] leading-[1.45]">
-        <dt className="font-bold text-gtr-muted">Do</dt>
-        <dd className="text-gtr-ink">
-          <RichText text={doText} />
-        </dd>
-        <dt className="font-bold text-gtr-muted">Why</dt>
-        <dd className="text-gtr-text">
-          <RichText text={why} />
-        </dd>
-        <dt className="font-bold text-gtr-muted">Got it when</dt>
-        <dd className="text-gtr-text">
-          <RichText text={gotIt} />
-        </dd>
+      <dl className="mt-3 rounded-tile bg-gtr-card px-4 py-1">
+        <div className="border-b border-gtr-rule py-2.5">
+          <dt className="text-[13px] font-semibold text-gtr-muted">Do</dt>
+          <dd className="mt-0.5 text-[18px] font-medium leading-[1.4] text-gtr-ink">
+            <RichText text={doText} />
+          </dd>
+        </div>
+        <div className="border-b border-gtr-rule py-2.5">
+          <dt className="text-[13px] font-semibold text-gtr-muted">Why</dt>
+          <dd className="mt-0.5 text-[15px] leading-normal text-gtr-text">
+            <RichText text={why} />
+          </dd>
+        </div>
+        <div className="py-2.5">
+          <dt className="text-[13px] font-semibold text-gtr-muted">Got it when</dt>
+          <dd className="mt-0.5 text-[15px] leading-normal text-gtr-text">
+            <RichText text={gotIt} />
+          </dd>
+        </div>
       </dl>
       {demo ? (
         <button
@@ -56,10 +62,10 @@ export function StepGuide({
             onWatch?.();
             setWatching(true);
           }}
-          className="gtr-press mt-3.5 inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-gtr-rule2 pl-2.5 pr-3.5 text-[15px] font-bold text-gtr-ink hover:border-gtr-ink"
+          className="gtr-press mt-3.5 inline-flex h-11 items-center gap-2 rounded-full border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#1E1B2E" aria-hidden="true">
-            <path d="M7 4.5v15l12-7.5z" />
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4l13 8-13 8z" />
           </svg>
           Watch it first{demoSeconds ? `, ${Math.floor(demoSeconds / 60)}:${String(Math.round(demoSeconds % 60)).padStart(2, '0')}` : ''}
         </button>
@@ -93,16 +99,16 @@ function DemoSheet({ demo, onClose }: { demo: DemoSpec; onClose: () => void }) {
   if (!host) return null;
   return createPortal(
     <div className="fixed inset-0 z-50">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-[rgba(22,24,29,0.42)]" />
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-gtr-ink opacity-40" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Demo"
-        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[92dvh] max-w-2xl overflow-y-auto rounded-t-[22px] bg-gtr-lining px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3"
+        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[92dvh] max-w-2xl overflow-y-auto rounded-t-tile bg-gtr-card px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3"
       >
-        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-sm bg-gtr-rule2" />
+        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-gtr-rule" />
         <DemoPlayer demo={demo} />
-        <button ref={done} type="button" onClick={onClose} className="gtr-press mt-4 h-[52px] w-full rounded-btn bg-gtr-ink text-[15px] font-display font-extrabold text-white">
+        <button ref={done} type="button" onClick={onClose} className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white">
           Back to practice
         </button>
       </div>

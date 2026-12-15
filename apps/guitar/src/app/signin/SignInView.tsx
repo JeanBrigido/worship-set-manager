@@ -52,15 +52,15 @@ export function SignInView() {
   };
 
   return (
-    <Page className="pb-10 pt-5">
+    <Page className="pb-10">
       <BackLink href={next} label="Back" />
-      <h1 className="mt-2 text-[36px] font-extrabold leading-none tracking-[-1.2px]">Sign in</h1>
-      <p className="mt-3 text-base leading-normal text-gtr-text">Use your set manager login. Your practice syncs across devices, and you can add songs from the set manager.</p>
+      <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.1]">Sign in</h1>
+      <p className="mt-2 text-[15px] leading-normal text-gtr-text">Use your set manager login. Your practice syncs across devices, and you can add songs from the set manager.</p>
       <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {error ? (
-          <p role="alert" className="text-[15px] font-semibold text-gtr-mistake">
+          <p role="alert" className="rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] font-semibold text-gtr-ink">
             {error}
           </p>
         ) : null}

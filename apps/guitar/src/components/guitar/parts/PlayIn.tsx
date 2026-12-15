@@ -18,6 +18,9 @@ import { TICK_ABOVE_HZ } from '@/lib/listen/useChangeListener';
 import { dropOvertones } from '@/lib/listen/written';
 import { PRIMARY_BTN } from './PartBits';
 
+/** A coach note: Card, 6 px Amber left border. */
+const NOTE = 'mt-4 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text';
+
 type State = 'ready' | 'playing' | 'writing' | 'empty' | 'failed' | 'nomic';
 
 /**
@@ -161,11 +164,11 @@ export function PlayIn({
       <div className="mt-10 flex flex-col items-center text-center" role="status">
         <span className="flex gap-1.5" aria-hidden="true">
           {[0, 1, 2].map((k) => (
-            <span key={k} className="h-3 w-3 animate-pulse rounded-full bg-gtr-amber" style={{ animationDelay: `${k * 150}ms` }} />
+            <span key={k} className="h-3 w-3 rounded-full bg-gtr-amber motion-safe:animate-pulse" style={{ animationDelay: `${k * 150}ms` }} />
           ))}
         </span>
         <p className="mt-4 font-display text-[22px] font-extrabold">Writing down what you played</p>
-        <p className="mt-1 text-[15px] text-gtr-muted">A few seconds, on this phone.</p>
+        <p className="mt-1 text-[15px] text-gtr-text">A few seconds, on this phone.</p>
       </div>
     );
   }
@@ -174,25 +177,25 @@ export function PlayIn({
     const b = loop.beat === null ? -1 : loop.beat - bpb;
     const bar = b < 0 ? -1 : Math.floor(b / bpb);
     return (
-      <div>
-        <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold text-gtr-muted">
+      <div className="mt-6">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <span role="status" className="text-[15px] font-semibold text-gtr-ink">
             {b < 0 ? `Count in: ${bpb + b + 1}` : bar === 0 ? 'Lead-in: get ready' : bar <= bars ? 'Play your part' : 'Writing it down…'}
           </span>
           <ListeningPill on={!!mic.current} level={0} />
         </div>
-        <div className="mt-3 flex gap-1.5" aria-hidden="true">
+        <div className="mt-3 flex gap-2" aria-hidden="true">
           {win.lanes.map((n, i) => (
             <span
               key={i}
-              className={`flex h-16 flex-1 items-center justify-center rounded-[14px] font-display text-[24px] font-black ${
+              className={`flex h-[72px] min-w-0 flex-1 items-center justify-center rounded-btn border-2 font-display text-[30px] font-extrabold ${
                 i === bar
                   ? i === 0
-                    ? 'bg-gtr-soft text-gtr-ink'
-                    : 'bg-gtr-ink text-white'
+                    ? 'border-gtr-ink bg-gtr-card text-gtr-ink'
+                    : 'border-gtr-ink bg-gtr-ink text-white'
                   : i === 0
-                    ? 'bg-gtr-card text-gtr-faint'
-                    : 'bg-gtr-card text-gtr-ink'
+                    ? 'border-dashed border-gtr-rule bg-gtr-card text-gtr-muted'
+                    : 'border-gtr-card bg-gtr-card text-gtr-ink'
               }`}
             >
               {n}
@@ -209,7 +212,7 @@ export function PlayIn({
             close();
             setState('ready');
           }}
-          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-card text-[17px] font-bold ring-2 ring-inset ring-gtr-ink"
+          className="gtr-press mt-6 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink"
         >
           Stop
         </button>
@@ -220,26 +223,30 @@ export function PlayIn({
   return (
     <div>
       {state === 'nomic' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
-          <strong>The mic didn’t open.</strong> Allow the microphone for this site, then try again.
+        <p className={NOTE} role="status">
+          <strong className="font-semibold text-gtr-ink">The mic didn’t open.</strong> Allow the microphone for this site, then try again.
         </p>
       ) : state === 'empty' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
-          <strong>No notes heard in those bars.</strong> Put the phone closer to the guitar, and start your part after the lead-in bar.
+        <p className={NOTE} role="status">
+          <strong className="font-semibold text-gtr-ink">No notes heard in those bars.</strong> Put the phone closer to the guitar, and start your part after the lead-in bar.
         </p>
       ) : state === 'failed' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
-          <strong>That couldn’t be written down.</strong> Try again.
+        <p className={NOTE} role="status">
+          <strong className="font-semibold text-gtr-ink">That couldn’t be written down.</strong> Try again.
         </p>
       ) : null}
-      <p className="mt-3 text-[14px] leading-normal text-gtr-muted">
+      <p className="mt-4 text-[13px] leading-[1.4] text-gtr-muted">
         {bpb} clicks, then the bar before your part, then {bars === 1 ? 'one bar' : `${bars} bars`} to play it in, at {bpm} bpm.{' '}
         {prefs?.on ? 'Detailed listening writes it down from a recording.' : 'Single notes, picked clearly, write down best.'}
       </p>
-      <button type="button" onClick={() => void begin()} className={`${PRIMARY_BTN} mt-3`}>
+      {loop.error ? (
+        <p role="alert" className={NOTE}>
+          {loop.error}
+        </p>
+      ) : null}
+      <button type="button" onClick={() => void begin()} className={`${PRIMARY_BTN} mt-6`}>
         Start, and play it in
       </button>
-      {loop.error ? <p className="mt-2 text-[14px] text-gtr-mistake">{loop.error}</p> : null}
     </div>
   );
 }

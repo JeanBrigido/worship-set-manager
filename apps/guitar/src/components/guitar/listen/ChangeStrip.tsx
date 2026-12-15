@@ -69,7 +69,7 @@ export function ChangeStrip({
         {marks.map((m, i) => (
           <span key={i} aria-hidden="true" className="flex flex-col items-center gap-[3px]">
             <MarkPick kind={m} delay={stagger && m !== 'next' && m !== 'free' ? i * 45 : undefined} />
-            <span className={`text-[11px] font-semibold ${m === 'next' || m === 'free' ? 'text-gtr-faint' : 'text-gtr-ink'}`}>{chords[i]}</span>
+            <span className={`text-[13px] font-semibold ${m === 'next' || m === 'free' ? 'text-gtr-muted' : 'text-gtr-ink'}`}>{chords[i]}</span>
           </span>
         ))}
       </div>
@@ -80,7 +80,7 @@ export function ChangeStrip({
 /** What each mark means, for the slip screen. */
 export function StripLegend() {
   return (
-    <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-gtr-muted">
+    <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-gtr-muted">
       <span className="flex items-center gap-1.5"><Pick size={12} fill="mint" />on the beat</span>
       <span className="flex items-center gap-1.5"><Pick size={12} fill="amber" tilt="right" />early or late</span>
       <span className="flex items-center gap-1.5"><Pick size={12} fill="amber" mark="cross" stroke="#1E1B2E" />still on the last chord</span>

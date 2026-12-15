@@ -1,19 +1,18 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Ring, SkillNode } from '@/components/guitar/roads/parts';
-import { BackLink, Page } from '@/components/guitar/ui';
+import { PickMeter } from '@/components/guitar/Pick';
+import { SkillNode } from '@/components/guitar/roads/parts';
+import { Header, ListCard, Missing, Page, PrimaryLink } from '@/components/guitar/ui';
 import { nextSkill, roadProgress, roadState, skillLine } from '@/lib/guitar/roads/mastery';
 import { roadById } from '@/lib/guitar/roads/roads';
 import { useSkillTries } from '@/lib/guitar/roads/store';
-import { CELLULOID } from '@/lib/guitar/pick';
 
 /** Minutes a go takes, roughly: a few goes up the ladder. */
 const GO_MINUTES = 10;
 
-/** One road: what's next, then its units of skills that fill from what the app heard. */
+/** One road: its progress pick, its units of skills that fill from what the app heard, then what's next. */
 export function RoadView() {
   const params = useSearchParams();
   const road = roadById(params?.get('id') ?? '');
@@ -24,64 +23,41 @@ export function RoadView() {
 
   if (!road || road.id === 'worship') {
     return (
-      <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Path" />
-        <p className="mt-4 text-[17px]">
-          That road isn’t here. <Link href="/learn">See every road</Link>
-        </p>
-      </Page>
+      <Missing
+        back="/learn"
+        backLabel="Back to Path"
+        title="That road isn’t here"
+        body="Every road is on the Path."
+        action={{ href: '/learn', label: 'See every road' }}
+      />
     );
   }
-  if (!states) return <Page className="pt-3">{null}</Page>;
+  if (!states) return <Page>{null}</Page>;
 
-  const color = CELLULOID[road.color];
   const next = nextSkill(states);
-  const pct = Math.round(roadProgress(states) * 100);
+  const progress = roadProgress(states);
+  const pct = Math.round(progress * 100);
 
   return (
-    <Page className="pb-12 pt-3">
-      <div className="flex min-h-[52px] items-center justify-between">
-        <BackLink href="/learn" label="Back to Path" />
-        <h1 className="font-display text-[20px] font-extrabold">{road.title}</h1>
-        <span className="w-9" />
-      </div>
+    <Page className="min-h-[100dvh] pb-5">
+      <Header back="/learn" backLabel="Back to Path" title={road.title} />
 
-      {next ? (
-        <Link
-          href={`/road/play?id=${next.skill.id}`}
-          className="gtr-press mt-1 flex items-center gap-3.5 rounded-[24px] bg-gtr-ink px-4 py-3.5 text-white no-underline hover:text-white"
-        >
-          <Ring value={pct / 100} color={color} size={56} stroke={7}>
-            <span className="font-display text-[15px] font-black">{pct}%</span>
-          </Ring>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] text-white/65">{next.fading ? 'Review, 2 min' : `Next up, ${GO_MINUTES} min`}</span>
-            <span className="block font-display text-[19px] font-extrabold leading-tight">{next.skill.title}</span>
-          </span>
-          <span
-            className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full bg-gtr-amber text-gtr-ink"
-            aria-hidden="true"
-          >
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor">
-              <path d="M7 4.5v15l12-7.5z" />
-            </svg>
-          </span>
-        </Link>
-      ) : (
-        <p className="mt-1 rounded-[24px] bg-gtr-ink px-4 py-4 font-display text-[19px] font-extrabold text-white">
-          Every skill on this road is mastered.
-        </p>
-      )}
+      <div className="mt-2 flex items-center gap-4 rounded-tile bg-gtr-card px-4 py-3">
+        <PickMeter value={progress} size={50} fill={road.color} label={`Road ${pct} percent full`} />
+        <div className="min-w-0 flex-1">
+          <span className="block text-[13px] text-gtr-muted">Road progress</span>
+          <span className="block font-display text-[30px] font-extrabold leading-[1.1] tabular-nums">{pct}%</span>
+        </div>
+      </div>
 
       {road.units.map((title, u) => {
         const inUnit = states.filter((s) => s.skill.unit === u);
-        const open = inUnit.some((s) => s.status !== 'later');
         return (
-          <section key={title} className="mt-4">
-            <p className="text-[12.5px] font-extrabold text-gtr-muted">Unit {u + 1}</p>
-            <h2 className={`font-display text-[18px] font-extrabold ${open ? '' : 'text-gtr-muted'}`}>{title}</h2>
-            <div className="mt-1">
-              {inUnit.map((st) => {
+          <section key={title} className="mt-6">
+            <p className="text-[13px] font-semibold text-gtr-muted">Unit {u + 1}</p>
+            <h2 className="mb-2 mt-0.5 font-display text-[20px] font-extrabold leading-[1.15]">{title}</h2>
+            <ListCard className="py-1">
+              {inUnit.map((st, j) => {
                 const i = states.indexOf(st);
                 return (
                   <SkillNode
@@ -90,18 +66,36 @@ export function RoadView() {
                     pick={road.color}
                     current={st === next}
                     line={skillLine(st, states[i - 1]?.skill.title)}
+                    last={j === inUnit.length - 1}
                   />
                 );
               })}
-            </div>
+            </ListCard>
           </section>
         );
       })}
 
-      <p className="mt-4 text-[13px] leading-normal text-gtr-muted">
+      <p className="mt-4 text-[13px] leading-[1.45] text-gtr-muted">
         A skill fills from playing the app heard, a tempo at a time. Once it’s clean at its target it’s mastered; leave it a few weeks and
         it fades, and a 2-minute review brings it back.
       </p>
+
+      <div className="mt-auto pt-4">
+        {next ? (
+          <>
+            <p className="text-center text-[13px] text-gtr-muted">{next.fading ? 'Review, 2 min' : `Next up, ${GO_MINUTES} min`}</p>
+            <p className="mb-3 mt-0.5 text-center text-[18px] font-medium">{next.skill.title}</p>
+            <PrimaryLink href={`/road/play?id=${next.skill.id}`} className="no-underline hover:text-white">
+              Start
+            </PrimaryLink>
+          </>
+        ) : (
+          <>
+            <p className="text-center text-[13px] text-gtr-muted">Road mastered</p>
+            <p className="mt-0.5 text-center text-[18px] font-medium">Every skill on this road is mastered.</p>
+          </>
+        )}
+      </div>
     </Page>
   );
 }

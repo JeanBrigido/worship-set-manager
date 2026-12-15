@@ -3,6 +3,7 @@
 import { STRING_LABELS } from '@wsm/theory';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Pick } from '@/components/guitar/Pick';
 import { type AlongSong, chordStarts } from '@/lib/guitar/along/along';
 import type { PartTry } from '@/lib/guitar/parts/parts';
 import type { TabExercise } from '@/lib/guitar/roads/roads';
@@ -12,7 +13,10 @@ import type { WrittenResult } from '@/lib/listen/written';
 const INK = '#1E1B2E';
 const MUTED = '#615D77';
 const AMBER = '#E0942F';
-const NUMBER = '#8A5310';
+const MINT = '#33BFA0';
+const LINING = '#EEEAF3';
+const CARD = '#FFFFFF';
+const RULE = '#DAD5E3';
 
 const BACK_ICON = (
   <svg
@@ -21,15 +25,16 @@ const BACK_ICON = (
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2.2"
+    strokeWidth="2.4"
     strokeLinecap="round"
+    strokeLinejoin="round"
     aria-hidden="true"
   >
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
 
-/** The parts screens' top bar: back on the left, the title centered, a badge (the tempo) on the right. */
+/** The parts screens' top bar: back as a 48 round target, a centered Gabarito 22 title, a badge (the tempo) on the right. */
 export function PartHeader({
   back,
   backLabel = 'Back',
@@ -41,9 +46,9 @@ export function PartHeader({
   title: ReactNode;
   right?: ReactNode;
 }) {
-  const cls = '-ml-2.5 flex h-11 w-11 flex-none items-center justify-center text-gtr-ink';
+  const cls = '-ml-3 flex h-12 w-12 flex-none items-center justify-center rounded-full text-gtr-ink';
   return (
-    <div className="grid min-h-[56px] grid-cols-[44px_1fr_auto] items-center gap-2">
+    <div className="grid min-h-12 grid-cols-[minmax(48px,auto)_1fr_minmax(48px,auto)] items-center gap-2">
       {typeof back === 'string' ? (
         <Link href={back} aria-label={backLabel} className={cls}>
           {BACK_ICON}
@@ -53,28 +58,29 @@ export function PartHeader({
           {BACK_ICON}
         </button>
       )}
-      <h1 className="min-w-0 truncate text-center font-display text-[21px] font-extrabold leading-tight">{title}</h1>
-      <span className="flex min-w-[44px] justify-end">{right}</span>
+      <h1 className="min-w-0 truncate text-center font-display text-[22px] font-extrabold leading-tight">{title}</h1>
+      <span className="flex justify-end">{right}</span>
     </div>
   );
 }
 
-/** The tempo in a mint pill; a dot pulses while the app listens. */
+/** The tempo in a quiet pill; an amber dot pulses while the app listens. */
 export function BpmBadge({ bpm, live = false }: { bpm: number; live?: boolean }) {
   return (
     <span
-      className="flex h-[34px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-gtr-mint px-2.5 font-display text-[14px] font-black text-gtr-ink"
+      className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-gtr-rule bg-gtr-card px-3.5 text-gtr-ink"
       aria-label={`${bpm} bpm${live ? ', listening' : ''}`}
     >
-      {live ? <span className="gtr-today h-[7px] w-[7px] rounded-full bg-gtr-ink" aria-hidden="true" /> : null}
-      {bpm}
+      {live ? <span className="gtr-today h-2 w-2 rounded-full bg-gtr-amber" aria-hidden="true" /> : null}
+      <span className="font-display text-[18px] font-extrabold tabular-nums">{bpm}</span>
+      <span className="text-[13px] text-gtr-muted">bpm</span>
     </span>
   );
 }
 
 /** A white card, the parts screens' one surface. */
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-[26px] bg-gtr-card ${className}`}>{children}</div>;
+  return <div className={`rounded-tile bg-gtr-card ${className}`}>{children}</div>;
 }
 
 /** "5 (D), bar 8", "1 (G)": the chord under each bar of a part, the first with where it is in its section. */
@@ -175,8 +181,8 @@ export function PartTab({
           const x0 = LEFT + b * bpb * px + (b ? 3 : 0);
           return (
             <g key={`lane${b}`}>
-              <rect x={x0} y={2} width={bpb * px - 6} height={20} rx={7} fill={dark ? '#F4F1F8' : '#EEEAF3'} />
-              <text x={x0 + 10} y={16} fontFamily="Gabarito, sans-serif" fontWeight={900} fontSize={12.5} fill={INK}>
+              <rect x={x0} y={2} width={bpb * px - 6} height={20} rx={7} fill={dark ? CARD : LINING} stroke={dark ? RULE : 'none'} strokeWidth={dark ? 1.5 : 0} />
+              <text x={x0 + 10} y={16} fontFamily="Gabarito, sans-serif" fontWeight={800} fontSize={13} fill={INK}>
                 {l}
               </text>
             </g>
@@ -184,8 +190,8 @@ export function PartTab({
         })}
         {strings.map((s) => (
           <g key={`s${s}`}>
-            <line x1={LEFT} x2={W - 4} y1={rowY(s)} y2={rowY(s)} stroke="#C9C2D6" strokeWidth={1.5} />
-            <text x={4} y={rowY(s) + 4} fontSize={10} fontWeight={700} fill={MUTED}>
+            <line x1={LEFT} x2={W - 4} y1={rowY(s)} y2={rowY(s)} stroke={RULE} strokeWidth={2} />
+            <text x={4} y={rowY(s) + 4} fontSize={11} fontWeight={600} fill={MUTED}>
               {s === 5 ? 'e' : 'EADGB'[s]}
             </text>
           </g>
@@ -200,13 +206,14 @@ export function PartTab({
           const mark = marks?.[i] ?? null;
           const unsure = ask.includes(i);
           const now = beat !== null && beat >= n.beat && beat < n.beat + n.beats && !mark;
-          const fill = mark === 'ok' ? '#DDF3EC' : mark === 'late' ? '#FCEFD9' : '#FFFFFF';
-          const stroke = unsure ? AMBER : mark === 'miss' ? '#B3152B' : mark ? 'none' : INK;
-          const fg = mark === 'ok' ? '#1F6E5C' : mark === 'miss' ? '#B3152B' : INK;
+          // Celluloid marks: a clean note fills mint, early or late amber, a miss is a dashed outline on Lining.
+          const fill = mark === 'ok' ? MINT : mark === 'late' ? AMBER : mark === 'miss' ? LINING : CARD;
+          const stroke = unsure ? AMBER : mark === 'miss' ? MUTED : INK;
+          const fg = mark === 'miss' ? MUTED : INK;
           const wide = String(n.fret).length > 1;
           return (
             <g key={i} className="gtr-fill" style={{ animationDelay: `${i * 0.06}s` }}>
-              {focus === i ? <rect x={cx - 16} y={cy - 14} width={32} height={28} rx={9} fill="#FCEFD9" /> : null}
+              {focus === i ? <rect x={cx - 16} y={cy - 14} width={32} height={28} rx={9} fill={LINING} stroke={AMBER} strokeWidth={2} /> : null}
               <rect
                 x={cx - (wide ? 14 : 11)}
                 y={cy - 9}
@@ -216,15 +223,15 @@ export function PartTab({
                 fill={fill}
                 stroke={now ? AMBER : stroke}
                 strokeWidth={unsure ? 2.2 : now ? 2.4 : 1.5}
-                strokeDasharray={unsure ? '3 2.5' : undefined}
+                strokeDasharray={unsure || mark === 'miss' ? '3 2.5' : undefined}
               />
-              <text x={cx} y={cy + 4.5} textAnchor="middle" fontFamily="Gabarito, sans-serif" fontWeight={900} fontSize={13} fill={fg}>
+              <text x={cx} y={cy + 4.5} textAnchor="middle" fontFamily="Gabarito, sans-serif" fontWeight={800} fontSize={13} fill={fg} style={{ fontVariantNumeric: 'tabular-nums' }}>
                 {n.fret}
               </text>
               {unsure ? (
                 <g className="gtr-today">
                   <circle cx={cx + 12} cy={cy - 10} r={7} fill={AMBER} />
-                  <text x={cx + 12} y={cy - 6.5} textAnchor="middle" fontSize={10} fontWeight={900} fill={INK}>
+                  <text x={cx + 12} y={cy - 6.5} textAnchor="middle" fontFamily="Gabarito, sans-serif" fontSize={11} fontWeight={800} fill={INK}>
                     ?
                   </text>
                 </g>
@@ -237,7 +244,7 @@ export function PartTab({
                   fontFamily="Gabarito, sans-serif"
                   fontWeight={800}
                   fontSize={13}
-                  fill={NUMBER}
+                  fill={MUTED}
                 >
                   {numbers[i]}
                 </text>
@@ -290,7 +297,7 @@ export function RungLadder({
   return (
     <Card className="mt-3 px-4 pb-4 pt-3.5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[16px] font-extrabold">Up to Sunday’s tempo</h2>
+        <h2 className="text-[15px] font-semibold">Up to Sunday’s tempo</h2>
         <span className="text-[13px] text-gtr-muted">{left ? `${left} rung${left === 1 ? '' : 's'} to go` : 'All clean'}</span>
       </div>
       <div className="mt-3 flex h-[124px] items-end gap-1.5" role="group" aria-label="Tempo rungs. Tap one to play there.">
@@ -306,12 +313,12 @@ export function RungLadder({
               aria-label={`${r} bpm${top ? ', Sunday’s tempo' : ''}${done ? ', clean' : ''}`}
               onClick={() => onPick(r)}
               style={{ height: `${top ? 124 : 44 + i * 16}px`, animationDelay: `${i * 0.06}s` }}
-              className={`gtr-draw flex min-w-0 flex-1 flex-col items-center justify-between rounded-[12px] pb-1.5 pt-2 font-display text-[16px] font-black ${
-                done ? 'bg-gtr-mint text-gtr-ink' : 'bg-gtr-lining text-gtr-muted'
-              } ${on ? 'shadow-[inset_0_0_0_2.5px_#1E1B2E]' : ''}`}
+              className={`gtr-draw gtr-press flex min-w-0 flex-1 flex-col items-center justify-between rounded-[12px] pb-1.5 pt-2 font-display text-[16px] font-extrabold tabular-nums ${
+                done ? 'bg-gtr-mint text-gtr-ink' : 'bg-gtr-lining text-gtr-ink'
+              } ${on ? 'shadow-[inset_0_0_0_2px_#1E1B2E]' : ''}`}
             >
               {top ? (
-                <span className="flex flex-col items-center gap-0.5 font-gtr text-[11px] font-extrabold text-gtr-ink">
+                <span className="flex flex-col items-center gap-0.5 font-gtr text-[13px] font-semibold text-gtr-ink">
                   {FLAG}
                   Sunday
                 </span>
@@ -356,21 +363,6 @@ export function LeadInNote({ children }: { children: ReactNode }) {
   );
 }
 
-const TICK = (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="#33BFA0"
-    strokeWidth="3"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </svg>
-);
 
 /**
  * The song while it plays, the way the in-song mock draws it: this section's
@@ -417,20 +409,20 @@ export function SongCells({
               return (
                 <div
                   key={i}
-                  className={`relative flex h-[68px] items-center rounded-[18px] bg-gtr-card px-3.5 font-display text-[30px] font-black transition-colors ${
+                  className={`relative flex h-[68px] items-center rounded-btn bg-gtr-card px-3.5 font-display text-[30px] font-extrabold ${
                     on ? 'shadow-[inset_0_0_0_3px_#1E1B2E]' : ''
-                  } ${!past && !on ? 'text-gtr-faint' : 'text-gtr-ink'}`}
+                  } ${!past && !on ? 'text-gtr-muted' : 'text-gtr-ink'}`}
                 >
                   {song.chords[i]!.numberText}
                   <span className="absolute right-2.5 top-2">
                     {m === 'ok' ? (
-                      TICK
+                      <Pick size={16} fill="mint" mark="check" className="gtr-drop" />
                     ) : m === 'late' || m === 'early' ? (
-                      <span className="block h-2.5 w-2.5 rounded-full bg-gtr-amber" />
+                      <Pick size={16} fill="amber" tilt={m === 'late' ? 'right' : 'left'} className="gtr-drop" />
                     ) : m ? (
-                      <span className="block h-2.5 w-2.5 rounded-full bg-gtr-rule2" />
+                      <Pick size={16} dashed className="gtr-drop" />
                     ) : skip.has(i) && past ? (
-                      <span className="text-[11px] font-bold text-gtr-muted">part</span>
+                      <span className="font-gtr text-[13px] font-semibold text-gtr-muted">part</span>
                     ) : null}
                   </span>
                 </div>
@@ -441,7 +433,7 @@ export function SongCells({
         </div>
       ))}
       {next && nowRow >= rows.length - 2 ? (
-        <p className="mt-1 text-[14px] font-bold text-gtr-muted">Then {song.sections[next.section] || 'the next section'}</p>
+        <p className="mt-1 text-[13px] font-semibold text-gtr-muted">Then {song.sections[next.section] || 'the next section'}</p>
       ) : null}
     </div>
   );

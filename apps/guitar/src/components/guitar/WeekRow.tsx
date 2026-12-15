@@ -2,13 +2,13 @@ import { Pick } from '@/components/guitar/Pick';
 import type { WeekDay } from '@/lib/guitar/practice/week';
 
 /**
- * Monday to Sunday as picks: a practiced day earns an amber pick with a check,
- * today waits as an ink outline that glows, a missed day is a dashed gap, and
- * the days still to come are faint outlines.
+ * Monday to Sunday as picks: a practiced day earns an Amber pick with a check,
+ * today waits as a white pick with an Ink outline, a missed day is a dashed
+ * gap, and the days still to come are Rule outlines.
  */
 export function WeekRow({ days }: { days: WeekDay[] }) {
   return (
-    <ol className="grid grid-cols-7 gap-1.5" aria-label="This week">
+    <ol className="grid grid-cols-7" aria-label="This week">
       {days.map((d) => (
         <li
           key={d.name}
@@ -18,13 +18,13 @@ export function WeekRow({ days }: { days: WeekDay[] }) {
           {d.state === 'done' ? (
             <Pick size={30} fill="amber" mark="check" className="gtr-drop" />
           ) : d.state === 'today' ? (
-            <Pick size={30} fill="none" className="gtr-today-pick" />
+            <Pick size={30} fill="card" />
           ) : d.state === 'missed' ? (
-            <Pick size={30} fill="none" dashed />
+            <Pick size={30} fill="soft" dashed />
           ) : (
-            <Pick size={30} fill="none" stroke="#C9C2D6" />
+            <Pick size={30} fill="card" stroke="#DAD5E3" />
           )}
-          <span aria-hidden="true" className={`text-xs ${d.state === 'today' ? 'font-extrabold text-gtr-ink' : 'font-semibold text-gtr-muted'}`}>
+          <span aria-hidden="true" className={`text-[13px] ${d.state === 'today' ? 'font-semibold text-gtr-ink' : 'text-gtr-muted'}`}>
             {d.short}
           </span>
         </li>

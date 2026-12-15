@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { PillButton } from '@/components/guitar/ui';
 import { introSeen, markIntroSeen } from '@/lib/guitar/practice/intros';
 import type { QuizDrillId } from '@/lib/guitar/practice/quiz';
 import { WALKTHROUGHS } from '@/lib/guitar/practice/tips';
@@ -10,17 +11,20 @@ import { QuizDrill, type QuizResult } from './QuizDrill';
 /**
  * A no-guitar drill that opens with its walkthrough the first time, and after
  * that goes straight to questions, with a link back to the walkthrough.
+ * `aside` (a coach note) sits above the thumb zone in both modes.
  */
 export function QuizWithIntro({
   drill,
   items,
   embedded = false,
   onResult,
+  aside,
 }: {
   drill: QuizDrillId;
   items?: readonly string[];
   embedded?: boolean;
   onResult?: (r: QuizResult) => void;
+  aside?: ReactNode;
 }) {
   const [mode, setMode] = useState<'loading' | 'intro' | 'drill'>('loading');
   const [hints, setHints] = useState(0);
@@ -34,6 +38,7 @@ export function QuizWithIntro({
       <DrillIntro
         walk={WALKTHROUGHS[drill]}
         embedded={embedded}
+        aside={aside}
         onStart={(withHints) => {
           markIntroSeen(drill);
           setHints(withHints ? 3 : 0);
@@ -44,11 +49,15 @@ export function QuizWithIntro({
     );
   }
   return (
-    <div>
-      <QuizDrill key={round} drill={drill} items={items} hintsFirst={hints} embedded={embedded} onResult={onResult} />
-      <button type="button" onClick={() => setMode('intro')} className="mx-auto mt-5 flex h-11 items-center text-[15px] font-semibold text-gtr-text">
-        How it works
-      </button>
-    </div>
+    <QuizDrill
+      key={round}
+      drill={drill}
+      items={items}
+      hintsFirst={hints}
+      embedded={embedded}
+      onResult={onResult}
+      aside={aside}
+      footer={<PillButton onClick={() => setMode('intro')}>How it works</PillButton>}
+    />
   );
 }

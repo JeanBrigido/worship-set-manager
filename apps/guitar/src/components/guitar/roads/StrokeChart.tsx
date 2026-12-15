@@ -31,14 +31,14 @@ export function StrokeChart({ beats, summary }: { beats: readonly StrokeBeat[]; 
       aria-label={`Strokes on each beat: ${label}. Steady is ${half(summary.band[0])} to ${half(summary.band[1])}.`}
       className="block"
     >
-      <rect x={LEFT} y={y(summary.band[1])} width={W - LEFT} height={y(summary.band[0]) - y(summary.band[1])} rx={4} fill="#DDF3EC" />
-      <text x={W - 2} y={y(summary.band[1]) - 4} textAnchor="end" fontSize={10.5} fontWeight={700} fill="#1F6E5C">
+      <rect x={LEFT} y={y(summary.band[1])} width={W - LEFT} height={y(summary.band[0]) - y(summary.band[1])} rx={4} fill="#EEEAF3" />
+      <text x={W - 2} y={y(summary.band[1]) - 4} textAnchor="end" fontSize={12} fontWeight={600} fill="#615D77">
         steady: {half(summary.band[0])} to {half(summary.band[1])}
       </text>
       {[0, Math.round(top / 2), top].map((v) => (
         <g key={v}>
           <line x1={LEFT} x2={W} y1={y(v)} y2={y(v)} stroke="#DAD5E3" strokeWidth={1} />
-          <text x={LEFT - 6} y={y(v) + 3.5} textAnchor="end" fontSize={10} fill="#615D77">
+          <text x={LEFT - 6} y={y(v) + 4} textAnchor="end" fontSize={12} fill="#615D77" style={{ fontVariantNumeric: 'tabular-nums' }}>
             {v}
           </text>
         </g>
@@ -62,7 +62,7 @@ export function StrokeChart({ beats, summary }: { beats: readonly StrokeBeat[]; 
               <title>{`Beat ${b.beat + 1}: ${b.strokes} strokes`}</title>
             </rect>
             {i % every === 0 ? (
-              <text x={x + bw / 2} y={BASE + 15} textAnchor="middle" fontSize={10.5} fill="#615D77">
+              <text x={x + bw / 2} y={BASE + 15} textAnchor="middle" fontSize={12} fill="#615D77" style={{ fontVariantNumeric: 'tabular-nums' }}>
                 {b.beat + 1}
               </text>
             ) : null}
@@ -82,8 +82,8 @@ export function StrokeChart({ beats, summary }: { beats: readonly StrokeBeat[]; 
                   x={Math.min(W - 60, Math.max(60, (x0 + x1) / 2))}
                   y={BASE + 34}
                   textAnchor="middle"
-                  fontSize={10.5}
-                  fontWeight={800}
+                  fontSize={12}
+                  fontWeight={600}
                   fill="#1E1B2E"
                 >
                   {thin.crossing ? 'crossing strings' : 'thinned out'}

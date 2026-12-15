@@ -34,7 +34,7 @@ function DelayRuler({ title, delays, ghost }: { title: string; delays: ReadonlyA
       {[0, 100, 200, 300].map((v) => (
         <span key={v}>
           <span className={`absolute top-[124px] -ml-px h-4 w-0.5 rounded-[1px] ${v === 0 ? 'bg-gtr-ink' : 'bg-gtr-wire'}`} style={{ left: rulerX(v) }} />
-          <span className="absolute top-[144px] -ml-[30px] w-[60px] text-center text-xs text-gtr-muted" style={{ left: rulerX(v) }}>
+          <span className="absolute top-[144px] -ml-[30px] w-[60px] text-center text-[13px] text-gtr-muted" style={{ left: rulerX(v) }}>
             {v === 0 ? 'click' : `${v} ms`}
           </span>
         </span>
@@ -188,7 +188,7 @@ function RunView({ run }: { run: ReturnType<typeof useCalibration> }) {
 
       <div className="mt-4 flex items-end justify-between">
         <div className="flex min-h-[84px] items-start" aria-hidden="true">
-          <span key={big} className={`gtr-rise font-display text-[104px] font-black leading-[0.8] ${counting ? 'text-gtr-faint' : 'text-gtr-ink'}`}>
+          <span key={big} className={`gtr-rise font-display text-[104px] font-black leading-[0.8] ${counting ? 'text-gtr-muted' : 'text-gtr-ink'}`}>
             {big}
           </span>
           {big && !counting ? <span className="ml-1.5 font-display text-[26px] font-extrabold text-gtr-muted">of {CLICKS}</span> : null}
@@ -245,10 +245,10 @@ function DoneView({ result, method, onAgain }: { result: CalibrationResult; meth
         ))}
       </div>
 
-      <h1 className="mt-6 font-display text-[34px] font-extrabold leading-[1.05]">Timing is set.</h1>
+      <h1 className="mt-6 font-display text-[30px] font-extrabold leading-[1.1]">Timing is set.</h1>
       <Tile className="mt-3.5 flex items-center gap-4 px-[18px]">
         <div className="flex flex-none items-baseline gap-1 leading-none">
-          <span className="font-display text-[52px] font-black tabular-nums">{ms}</span>
+          <span className="font-display text-[52px] font-extrabold tabular-nums">{ms}</span>
           <span className="font-display text-xl font-extrabold text-gtr-muted">ms</span>
         </div>
         <p className="text-sm leading-snug text-gtr-text">{how}</p>

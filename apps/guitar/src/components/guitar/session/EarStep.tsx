@@ -32,7 +32,7 @@ export function EarStep({ params, onUpdate }: { params: EarParams; onUpdate: (r:
   if (!drill) return null;
   return (
     <div>
-      <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">{drill === 'find1' ? 'Find the 1' : 'Chord numbers'}</h1>
+      <h1 className="font-display text-[30px] font-extrabold leading-[1.1]">{drill === 'find1' ? 'Find the 1' : 'Chord numbers'}</h1>
       {drill === 'find1' ? (
         <StepGuide
           doText="Play a round, listen to the chords, then pick the note that feels like home: [[the 1|one]]."
