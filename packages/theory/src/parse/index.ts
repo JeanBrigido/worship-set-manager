@@ -6,7 +6,19 @@ import { parseChordsOverLyrics } from './chordsOverLyrics';
 
 export { parseChordPro, parseInlineLine, looksLikeChordPro } from './chordpro';
 export { parseChordsOverLyrics, readChordLine, mergeChordsAndLyric, looksLikeChordsOverLyrics } from './chordsOverLyrics';
-export { sectionHeaderName } from './common';
+export { sectionHeaderName, sectionHeader, type SectionHeader } from './common';
+export { solfegeToLetters } from './solfege';
+export {
+  importPaste,
+  nameSections,
+  chordDoubts,
+  fitsKey,
+  readTypedChord,
+  plainWords,
+  guessLanguage,
+  type PastedChart,
+  type ChordDoubt,
+} from './paste';
 
 /** Parses a pasted chart, picking ChordPro or chords-over-lyrics automatically. */
 export function parseChart(text: string): ParsedChart {

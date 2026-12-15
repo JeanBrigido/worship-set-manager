@@ -12,7 +12,10 @@ import { chartChords, parseChart, looksLikeChordPro } from '@wsm/theory';
 export const USER_AGENT = 'WSMGuitarImport/1.0 (personal chart import; one page on user request)';
 const UA_TOKEN = 'wsmguitarimport';
 
-/** Sites whose terms of use forbid automated fetching, or that sell licensed charts. */
+/**
+ * Sites whose terms of use forbid automated fetching, or that sell licensed charts.
+ * La Cuerda is copy and paste only, by choice: the app never fetches from it.
+ */
 export const BLOCKED_HOSTS: readonly string[] = [
   'ultimate-guitar.com',
   'songselect.ccli.com',
@@ -22,6 +25,7 @@ export const BLOCKED_HOSTS: readonly string[] = [
   'chordu.com',
   'praisecharts.com',
   'multitracks.com',
+  'lacuerda.net',
 ];
 
 export function isBlockedHost(host: string): boolean {

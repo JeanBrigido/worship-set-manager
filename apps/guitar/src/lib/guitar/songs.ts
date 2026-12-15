@@ -101,3 +101,32 @@ export function recentIds(): string[] {
     return [];
   }
 }
+
+export interface SongHistory {
+  times: number;
+  /** ISO time of the last practice, if any. */
+  last: string | null;
+}
+
+/** How often a song was practiced: any practice entry that names its id. */
+export async function songHistory(ids: readonly string[]): Promise<Record<string, SongHistory>> {
+  const out: Record<string, SongHistory> = {};
+  for (const id of ids) out[id] = { times: 0, last: null };
+  if (!ids.length) return out;
+  await guitarDb()
+    .practice.filter((e) => !e.deletedAt)
+    .each((e) => {
+      const text = JSON.stringify(e.details ?? {});
+      for (const id of ids) {
+        if (!text.includes(id)) continue;
+        const h = out[id]!;
+        h.times += 1;
+        if (!h.last || e.startedAt > h.last) h.last = e.startedAt;
+      }
+    });
+  return out;
+}
+
+export function useSongHistory(ids: readonly string[]) {
+  return useLiveQuery(() => songHistory(ids), [ids.join(',')]);
+}

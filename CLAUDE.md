@@ -183,3 +183,7 @@ main (production) ◄─────── Only merge when ready to deploy to sa
 - `DEPLOYMENT_SECRETS.md` - All credentials and connection strings (gitignored)
 - `DEVELOPMENT_WORKFLOW.md` - Detailed development workflow guide
 - `scripts/switch-env.sh` - Environment switching script
+
+## Guitar app (`apps/guitar`)
+
+- **Design system: Celluloid.** Every guitar app screen, mocked or built, follows `apps/guitar/DESIGN.md` (colors, type, spacing, components, motion). New screens are mocked on the design canvas in Celluloid and approved before they're built, and built screens must match their approved mock.
