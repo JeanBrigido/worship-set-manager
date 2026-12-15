@@ -1,0 +1,262 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type Section,
+  chordDoubts,
+  formatChord,
+  importPaste,
+  keyName,
+  parseChordsOverLyrics,
+  parseKey,
+  readChordLine,
+  readTypedChord,
+  sectionHeader,
+  solfegeToLetters,
+  toNumberChart,
+  type Chord,
+} from '../src';
+import { CLIPPED_INTRO, INLINE_INTRO, LABELS, LOST_SPACING, SANTO, SLASH_REPEAT, SOLFEGE } from './fixtures/pastes';
+
+const names = (sections: readonly Section<unknown>[]) => sections.map((s) => s.name);
+const chordsIn = (section: Section<Chord>) =>
+  section.lines.flatMap((l) => l.segments.filter((s) => s.chord).map((s) => formatChord(s.chord as Chord)));
+const lineText = (section: Section<Chord>, i: number) =>
+  section.lines[i]!.segments.map((s) => (s.chord ? `[${formatChord(s.chord)}]` : '') + s.lyric).join('');
+
+describe('Spanish section labels', () => {
+  it('reads the usual forms', () => {
+    expect(sectionHeader('Coro')).toEqual({ name: 'Coro' });
+    expect(sectionHeader('CORO:')).toEqual({ name: 'Coro' });
+    expect(sectionHeader('[Coro]')).toEqual({ name: 'Coro' });
+    expect(sectionHeader('-Puente-')).toEqual({ name: 'Puente' });
+    expect(sectionHeader('Estrofa 1')).toEqual({ name: 'Estrofa 1' });
+    expect(sectionHeader('Pre-coro')).toEqual({ name: 'Pre-coro' });
+    expect(sectionHeader('Estribillo')).toEqual({ name: 'Estribillo' });
+    expect(sectionHeader('Interludio:')).toEqual({ name: 'Interludio' });
+    expect(sectionHeader('Final')).toEqual({ name: 'Final' });
+    expect(sectionHeader('VERSO 2')).toEqual({ name: 'Verso 2' });
+  });
+
+  it('keeps x2 as a repeat', () => {
+    expect(sectionHeader('Coro x2')).toEqual({ name: 'Coro', repeat: 2 });
+    expect(sectionHeader('CORO (X2)')).toEqual({ name: 'Coro', repeat: 2 });
+    expect(sectionHeader('Coro 2 veces')).toEqual({ name: 'Coro', repeat: 2 });
+    expect(sectionHeader('[Puente] x3')).toEqual({ name: 'Puente', repeat: 3 });
+  });
+
+  it('leaves lyrics alone', () => {
+    expect(sectionHeader('Coro de ángeles canta')).toBeNull();
+    expect(sectionHeader('Final de la noche')).toBeNull();
+  });
+
+  it('builds a song from every label form', () => {
+    const p = importPaste(LABELS);
+    expect(names(p.sections)).toEqual(['Intro', 'Estrofa 1', 'Pre-coro', 'Coro', 'Puente', 'Interludio', 'Estribillo', 'Final']);
+    // "Coro x2" straight after the chorus: the chorus is sung twice.
+    expect(p.sections[3]!.repeat).toBe(2);
+    expect(p.sections.every((s) => s.guess === undefined)).toBe(true);
+  });
+
+  it('plays an earlier section again when its label comes back with no lines', () => {
+    const p = parseChordsOverLyrics('Coro\nG   C\nUna línea\n\nVerso\nD   G\nOtra línea\n\nCoro x2');
+    expect(names(p.sections)).toEqual(['Coro', 'Verso', 'Coro']);
+    expect(p.sections[2]!.repeat).toBe(2);
+    expect(chordsIn(p.sections[2]!)).toEqual(['G', 'C']);
+  });
+});
+
+describe('solfège chords', () => {
+  it('turns syllables into letters', () => {
+    expect(solfegeToLetters('Do')).toBe('C');
+    expect(solfegeToLetters('Rem')).toBe('Dm');
+    expect(solfegeToLetters('Sol7')).toBe('G7');
+    expect(solfegeToLetters('Fa#m')).toBe('F#m');
+    expect(solfegeToLetters('La/Do#')).toBe('A/C#');
+    expect(solfegeToLetters('Sib')).toBe('Bb');
+    expect(solfegeToLetters('REM')).toBe('Dm');
+    expect(solfegeToLetters('G')).toBe('G');
+  });
+
+  it('reads solfège chord lines and a "Tono" line', () => {
+    const p = importPaste(SOLFEGE);
+    expect(chordsIn(p.sections[0]!)).toEqual(['D', 'A/C#', 'Bm', 'G', 'D', 'E7', 'A', 'Dm', 'G7', 'C', 'F#m']);
+    expect(keyName(p.displayKey)).toBe('D');
+    expect(p.keySource).toBe('chart');
+  });
+
+  it('reads one typed chord either way', () => {
+    expect(formatChord(readTypedChord('Lam7')!)).toBe('Am7');
+    expect(formatChord(readTypedChord(' F#m7 ')!)).toBe('F#m7');
+    expect(readTypedChord('Dios')).toBeNull();
+  });
+
+  it('does not take Spanish words for chords', () => {
+    expect(readChordLine('Si la noche cae')).toBeNull();
+    expect(readChordLine('Mi Dios es fiel')).toBeNull();
+    expect(readChordLine('A Dios', { loose: true })).toBeNull();
+  });
+});
+
+describe('a paste that lost its spacing (no blank lines, no labels)', () => {
+  const p = importPaste(LOST_SPACING);
+
+  it('reads the La Cuerda header: artist, then title, then AUTOR and the site code', () => {
+    expect(p.artist).toBe('Grupo Ejemplo');
+    expect(p.title).toBe('Canción de prueba');
+    expect(p.parsed.meta.author).toBe('Ana Ejemplo');
+    expect(p.sections.flatMap((s) => s.lines).some((l) => /gejm|AUTOR/.test(lineText({ name: '', lines: [l] }, 0)))).toBe(false);
+  });
+
+  it('spreads squashed chords over the words', () => {
+    expect(lineText(p.sections[0]!, 2)).toBe('[G]¿y quién vendrá [D]a encender la [A]mañana en el valle?');
+    expect(p.sections[0]!.lines[2]!.spread).toBe(true);
+    expect(p.spreadLines).toBe(6);
+  });
+
+  it('finds two verses shaped alike and a chorus with a hook', () => {
+    expect(names(p.sections)).toEqual(['Verso 1', 'Verso 2', 'Coro']);
+    expect(p.sections.map((s) => s.lines.length)).toEqual([3, 3, 5]);
+    expect(p.sections.every((s) => s.guess === 'likely')).toBe(true);
+  });
+
+  it('guesses the key from the chords', () => {
+    expect(keyName(p.displayKey)).toBe('D');
+    expect(p.keySource).toBe('detected');
+    expect(p.time).toBe('4/4');
+    expect(p.timeGuessed).toBe(true);
+    expect(p.tempo).toBeUndefined();
+    expect(p.doubts).toEqual([]);
+  });
+});
+
+describe('an inline intro with a typo, in capitals', () => {
+  const p = importPaste(INLINE_INTRO);
+
+  it('reads "INTRO Em Bm Dmm Em A" as its own section and skips the ALBUM line', () => {
+    expect(p.sections[0]!.name).toBe('Intro');
+    expect(p.sections[0]!.lines).toHaveLength(1);
+    expect(chordsIn(p.sections[0]!)).toEqual(['Em', 'Bm', 'Dm', 'Em', 'A']);
+  });
+
+  it('splits the rest into verses and the chorus', () => {
+    expect(names(p.sections)).toEqual(['Intro', 'Verso 1', 'Verso 2', 'Coro']);
+  });
+
+  it('keys on the sung part, not the intro', () => {
+    expect(keyName(p.displayKey)).toBe('E');
+  });
+
+  it('asks about the typo and the intro chords outside the key', () => {
+    const misread = p.doubts.find((d) => d.kind === 'misread');
+    expect(misread).toMatchObject({ section: 0, line: 0, segment: 2, typed: 'Dmm' });
+    expect(formatChord(misread!.chord)).toBe('Dm');
+    const outside = p.doubts.filter((d) => d.kind === 'outside').map((d) => formatChord(d.chord));
+    expect(outside).toEqual(['Em', 'Bm', 'Em']);
+    expect(p.doubts.every((d) => d.section === 0)).toBe(true);
+  });
+
+  it('numbers the intro chords so they stand out', () => {
+    const chart = toNumberChart(p.sections, p.key);
+    const intro = chart.sections[0]!.lines[0]!.segments.map(
+      (s) => `${s.chord!.accidental === -1 ? 'b' : ''}${s.chord!.degree}${s.chord!.suffix}`,
+    );
+    expect(intro).toEqual(['1m', '5m', 'b7m', '1m', '4']);
+  });
+});
+
+describe('a clipped "ntro :" label and a chorus that comes back', () => {
+  const p = importPaste(CLIPPED_INTRO);
+
+  it('reads the clipped label', () => {
+    expect(p.sections[0]!.name).toBe('Intro');
+    expect(chordsIn(p.sections[0]!)).toEqual(['Em', 'C', 'Em', 'C']);
+  });
+
+  it('finds the chorus by its opening line, even with verses shaped the same', () => {
+    expect(names(p.sections)).toEqual(['Intro', 'Verso 1', 'Coro', 'Verso 2', 'Coro']);
+  });
+
+  it('keeps slash chords and keys the song on Em (numbers from G)', () => {
+    expect(chordsIn(p.sections[1]!)).toContain('D/F#');
+    expect(keyName(p.displayKey)).toBe('Em');
+    expect(keyName(p.key)).toBe('G');
+    expect(p.doubts).toEqual([]);
+  });
+});
+
+describe('// repeat marks', () => {
+  const p = importPaste(SLASH_REPEAT);
+
+  it('takes the marks out of the words and repeats the chorus', () => {
+    expect(names(p.sections)).toEqual(['Verso 1', 'Verso 2', 'Coro']);
+    expect(p.sections[2]!.repeat).toBe(2);
+    expect(p.sections[2]!.guess).toBeUndefined();
+    expect(lineText(p.sections[2]!, 0)).toBe('[E]Recíbeme como un [B]canto de amor');
+    expect(lineText(p.sections[2]!, 3)).toBe('[A]ser, Señor.');
+  });
+
+  it('keeps the repeat in the stored chart', () => {
+    const chart = toNumberChart(p.sections, p.key);
+    expect(chart.sections[2]!.repeat).toBe(2);
+    expect(chart.sections[0]!.repeat).toBeUndefined();
+    // Parse-only notes don't get stored.
+    expect('guess' in chart.sections[0]!).toBe(false);
+    expect('spread' in chart.sections[0]!.lines[0]!).toBe(false);
+  });
+});
+
+describe('a paste with its columns, blank lines, capo and tab', () => {
+  const p = importPaste(SANTO);
+
+  it('reads the title, the capo and the sounding key', () => {
+    expect(p.title).toBe('Santo, Santo, Santo');
+    expect(p.capo).toBe(2);
+    expect(keyName(p.displayKey)).toBe('C');
+    expect(keyName(p.soundingKey)).toBe('D');
+  });
+
+  it('skips the tab lines', () => {
+    expect(p.tabLines).toBe(2);
+    expect(p.sections.flatMap((s) => s.lines).some((l) => l.segments.some((g) => g.lyric.includes('|')))).toBe(false);
+  });
+
+  it('ties each chord to the word under it', () => {
+    expect(lineText(p.sections[1]!, 0)).toBe('[C]¡Santo! ¡San[G]to! ¡Santo![Am] Señor omn[F]ipotente,');
+    expect(p.spreadLines).toBe(0);
+  });
+
+  it('names blocks by blank lines: intro, verses, the repeated chorus, and asks about the bridge', () => {
+    expect(names(p.sections)).toEqual(['Intro', 'Verso 1', 'Coro', 'Verso 2', 'Coro', '?', 'Coro']);
+    expect(p.sections[5]).toMatchObject({ guess: 'unsure', suggest: 'Puente' });
+  });
+
+  it('points at the chord that differs from the first verse', () => {
+    const differs = p.doubts.find((d) => d.kind === 'differs');
+    expect(differs).toMatchObject({ section: 3, line: 1, from: 1 });
+    expect(formatChord(differs!.chord)).toBe('D');
+    expect(formatChord(differs!.suggestion!)).toBe('Dm');
+  });
+
+  it('suggests the in-key chord on the same root for a rare outside chord', () => {
+    const outside = p.doubts.find((d) => d.kind === 'outside');
+    expect(formatChord(outside!.chord)).toBe('E');
+    expect(formatChord(outside!.suggestion!)).toBe('Em');
+  });
+
+  it('lets the caller set the key, and recheck after an edit', () => {
+    const inG = importPaste(SANTO, { key: parseKey('G')! });
+    expect(keyName(inG.displayKey)).toBe('G');
+    const fixed = p.sections.map((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l, segments: l.segments.map((g) => ({ ...g })) })) }));
+    const d = p.doubts.find((x) => x.kind === 'differs')!;
+    fixed[d.section]!.lines[d.line]!.segments[d.segment]!.chord = d.suggestion!;
+    expect(chordDoubts(fixed, p.key).some((x) => x.kind === 'differs')).toBe(false);
+  });
+});
+
+describe('English charts still read as before', () => {
+  it('names unlabeled English blocks in English', () => {
+    const p = importPaste(
+      'G       C\nHoly holy holy is the Lord\nD       G\nHoly is the Lord our God\n\nC       G\nYou are holy\nC       D\nYou are holy, Lord\n\nG       C\nHoly holy holy is the Lord\nD       G\nHoly is the Lord our God',
+    );
+    expect(names(p.sections)).toEqual(['Chorus', 'Verse', 'Chorus']);
+  });
+});

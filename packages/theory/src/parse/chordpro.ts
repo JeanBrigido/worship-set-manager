@@ -6,7 +6,7 @@
 
 import { type Chord, parseChord } from '../chords';
 import { type Line, type ParsedChart, type Segment, type SongMeta } from '../chart';
-import { SectionBuilder, isCopyrightLine, readMetaLine, sectionHeaderName } from './common';
+import { SectionBuilder, isCopyrightLine, readMetaLine, sectionHeader } from './common';
 
 const DIRECTIVE_RE = /^\s*\{\s*([a-zA-Z_-]+)\s*(?::\s*(.*?))?\s*\}\s*$/;
 const BRACKET_RE = /\[([^\]]*)\]/g;
@@ -115,8 +115,8 @@ export function parseChordPro(text: string): ParsedChart {
         case 'comment_italic':
         case 'cb':
         case 'highlight': {
-          const header = sectionHeaderName(value);
-          if (header) builder.start(header);
+          const header = sectionHeader(value);
+          if (header) builder.start(header.name, header.repeat);
           break;
         }
         case 'start_of_tab':
@@ -145,9 +145,9 @@ export function parseChordPro(text: string): ParsedChart {
       builder.breakStanza();
       continue;
     }
-    const header = sectionHeaderName(line);
+    const header = sectionHeader(line);
     if (header) {
-      builder.start(header);
+      builder.start(header.name, header.repeat);
       continue;
     }
     if (isCopyrightLine(line)) {

@@ -11,7 +11,8 @@
 
 import { type Chord, parseChord } from '../chords';
 import { type Line, type ParsedChart, type Segment, type SongMeta } from '../chart';
-import { SectionBuilder, readMetaLine, sectionHeaderName } from './common';
+import { SectionBuilder, inlineHeader, isSiteCodeLine, readMetaLine, sectionHeader } from './common';
+import { solfegeToLetters } from './solfege';
 
 /** Tokens allowed on a chord line that aren't chords. */
 const FILLER_RE = /^(\||\|\||:\|\||\|\|:|\|:|:\||-+|\/+|\.+|x\d+|\(x?\d+x?\)|\d+x|n\.?c\.?|%|\(|\))$/i;
@@ -19,14 +20,40 @@ const FILLER_RE = /^(\||\|\||:\|\||\|\|:|\|:|:\||-+|\/+|\.+|x\d+|\(x?\d+x?\)|\d+
 export interface ChordToken {
   chord: Chord;
   column: number;
+  /** Length of the chord as typed. */
+  width?: number;
+  /** Set when the text wasn't a clean chord and was read as the nearest one ("Dmm" read as Dm). */
+  typed?: string;
 }
 
-/** Returns the chords and their columns if the line is a chord line, else null. */
-export function readChordLine(line: string): ChordToken[] | null {
+/** A letter or solfège chord. */
+function readChord(word: string): Chord | null {
+  // "Do" and "Do7" are C and C7 in solfège; as letters they'd be D° and D°7, which charts write as D° or Ddim.
+  if (/^(Do|DO)7?$/.test(word)) return parseChord(solfegeToLetters(word));
+  return parseChord(word) ?? (word.length > 1 ? parseChord(solfegeToLetters(word)) : null);
+}
+
+/** "Dmm" reads as Dm, "G7sus" as G7: drop up to two trailing letters until it is a chord. */
+function nearestChord(word: string): Chord | null {
+  if (!/^[A-G]/.test(word) || word.length > 6) return null;
+  for (let cut = 1; cut <= 2 && word.length - cut >= 1; cut++) {
+    const chord = parseChord(word.slice(0, word.length - cut));
+    if (chord) return chord;
+  }
+  return null;
+}
+
+/**
+ * Returns the chords and their columns if the line is a chord line, else null.
+ * With `loose`, one word in three may be a near miss ("Dmm"); it is read as the
+ * nearest chord and marked with `typed`, so the preview can ask about it.
+ */
+export function readChordLine(line: string, opts: { loose?: boolean } = {}): ChordToken[] | null {
   const tokens: ChordToken[] = [];
   const re = /\S+/g;
   let m: RegExpExecArray | null;
   let words = 0;
+  let near = 0;
   while ((m = re.exec(line))) {
     words += 1;
     let word = m[0];
@@ -41,14 +68,21 @@ export function readChordLine(line: string): ChordToken[] | null {
     let col = m.index + offset;
     for (const part of parts) {
       if (part && !FILLER_RE.test(part)) {
-        const chord = parseChord(part);
+        let chord = readChord(part);
+        let typed: string | undefined;
+        if (!chord && opts.loose) {
+          chord = nearestChord(part);
+          typed = part;
+          near += 1;
+        }
         if (!chord) return null;
-        tokens.push({ chord, column: col });
+        tokens.push(typed ? { chord, column: col, width: part.length, typed } : { chord, column: col, width: part.length });
       }
       col += part.length + 1;
     }
   }
   if (words === 0 || tokens.length === 0) return null;
+  if (near > 0 && (tokens.length - near < 2 || near * 3 > tokens.length)) return null;
   return tokens;
 }
 
@@ -74,10 +108,45 @@ export function mergeChordsAndLyric(input: readonly ChordToken[], lyric: string)
     const end = next ? next.column : lyric.length;
     let text = tok.column < lyric.length ? lyric.slice(tok.column, Math.max(tok.column, end)) : '';
     if (i === chords.length - 1) text = text.replace(/\s+$/, '');
-    segments.push({ chord: tok.chord, lyric: text });
+    segments.push(tok.typed ? { chord: tok.chord, lyric: text, typed: tok.typed } : { chord: tok.chord, lyric: text });
   });
   if (segments[0] && segments[0].chord !== null) segments[0].lyric = segments[0].lyric.replace(/^\s+/, '');
   return { segments };
+}
+
+/**
+ * True when a chord line has lost its spacing: chords one space apart from
+ * the left edge, over a lyric much longer than the chord line. Chat apps and
+ * some copy paths squash runs of spaces like this.
+ */
+export function chordsLostSpacing(tokens: readonly ChordToken[], lyric: string): boolean {
+  if (tokens.length < 2 || tokens[0]!.column !== 0) return false;
+  for (let i = 1; i < tokens.length; i++) {
+    const prev = tokens[i - 1]!;
+    if (tokens[i]!.column - (prev.column + (prev.width ?? 1)) > 1) return false;
+  }
+  const last = tokens[tokens.length - 1]!;
+  const end = last.column + (last.width ?? 1);
+  return end < lyric.trim().length * 0.6;
+}
+
+/** Puts chords on evenly spaced words when their columns can't be trusted. */
+export function spreadChordsOverLyric(tokens: readonly ChordToken[], lyric: string): Line<Chord> {
+  const words: number[] = [];
+  const re = /\S+/g;
+  const text = lyric.replace(/\s+$/, '');
+  let found: RegExpExecArray | null;
+  while ((found = re.exec(text))) words.push(found.index);
+  const placed: ChordToken[] = [];
+  let lastWord = -1;
+  tokens.forEach((tok, i) => {
+    let w = Math.floor((i * words.length) / tokens.length);
+    if (w <= lastWord) w = lastWord + 1;
+    const column = w < words.length ? (words[w] as number) : lyric.length + 1 + i;
+    lastWord = w;
+    placed.push({ ...tok, column });
+  });
+  return { ...mergeChordsAndLyric(placed, lyric), spread: true };
 }
 
 export function looksLikeChordsOverLyrics(text: string): boolean {
@@ -87,26 +156,70 @@ export function looksLikeChordsOverLyrics(text: string): boolean {
 }
 
 function isTabLine(line: string): boolean {
-  return /^\s*[eBGDAE]?\s*\|?[-0-9hpbr/\\|~x]{6,}\|?\s*$/.test(line);
+  return /^\s*[eBGDAEbgda]?\s*[|:]?[-0-9hpbr/\\|~x()]{6,}\|?\s*$/.test(line) && /-{3,}/.test(line);
 }
+
+/** Lines starting a song before its first chord: title, artist, site code. Returns how many to skip. */
+function readTopLines(lines: readonly string[], meta: SongMeta): Set<number> {
+  const used = new Set<number>();
+  const first = lines.findIndex(
+    (l) => readChordLine(l) !== null || sectionHeader(l) !== null || inlineHeader(l) !== null,
+  );
+  if (first <= 0) return used;
+  const plain: number[] = [];
+  let siteStyle = false;
+  for (let i = 0; i < first; i++) {
+    const line = lines[i] as string;
+    if (!line.trim()) continue;
+    if (isSiteCodeLine(line)) {
+      siteStyle = true;
+      used.add(i);
+    } else if (readMetaLine(line, meta)) {
+      if (meta.author) siteStyle = true;
+      used.add(i);
+    } else {
+      plain.push(i);
+    }
+  }
+  if (plain.length === 0 || plain.length > 3) return used;
+  const text = plain.map((i) => (lines[i] as string).trim());
+  if (siteStyle && text.length >= 2) {
+    // La Cuerda puts the artist first, then the title.
+    meta.artist = meta.artist ?? text[0];
+    meta.title = meta.title ?? text[1];
+  } else {
+    meta.title = meta.title ?? text[0];
+    if (text[1] && text[1].length <= 40) meta.artist = meta.artist ?? text[1];
+  }
+  if (!meta.artist && meta.author) meta.artist = meta.author;
+  plain.slice(0, 2).forEach((i) => used.add(i));
+  return used;
+}
+
+/** "// words //" marks a repeat on chart sites. */
+const REPEAT_OPEN = /^\s*(\/\/|\|\|:)\s*/;
+const REPEAT_CLOSE = /\s*(\/\/|:\|\|)\s*$/;
 
 export function parseChordsOverLyrics(text: string): ParsedChart {
   const meta: SongMeta = {};
   const warnings: string[] = [];
   const builder = new SectionBuilder();
   const lines = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+  const top = readTopLines(lines, meta);
   let pending: ChordToken[] | null = null;
-  let sawTitleCandidate = false;
+  let sawTitleCandidate = top.size > 0;
+  let tabLines = 0;
 
   const flush = () => {
     if (pending) {
-      builder.add({ segments: pending.map((t) => ({ chord: t.chord, lyric: '' })) });
+      builder.add({ segments: pending.map((t) => chordOnly(t)) });
       pending = null;
     }
   };
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] as string;
+    if (top.has(i)) continue;
+    let line = lines[i] as string;
     if (!line.trim()) {
       flush();
       builder.breakStanza();
@@ -114,30 +227,33 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     }
     if (isTabLine(line)) {
       flush();
+      tabLines += 1;
       continue;
     }
+    if (isSiteCodeLine(line)) continue;
 
-    // A header may be followed by chords on the same line: "Intro: G C D"
-    const inlineHeader = /^\s*([A-Za-z][A-Za-z -]*?\d*)\s*:\s*(.+)$/.exec(line);
-    if (inlineHeader) {
-      const name = sectionHeaderName(inlineHeader[1] as string);
-      const chords = readChordLine(inlineHeader[2] as string);
-      if (name && chords) {
+    // A header may be followed by chords on the same line: "Intro: G C D", "INTRO Em Bm"
+    const inline = inlineHeader(line);
+    if (inline) {
+      const chords = readChordLine(inline.rest, { loose: true });
+      if (chords) {
         flush();
-        builder.start(name);
-        builder.add({ segments: chords.map((t) => ({ chord: t.chord, lyric: '' })) });
+        builder.start(inline.header.name, inline.header.repeat);
+        builder.add({ segments: chords.map((t) => chordOnly(t)) });
+        // The label covers this line only; what follows starts its own section.
+        builder.breakStanza();
         continue;
       }
     }
 
-    const header = sectionHeaderName(line);
+    const header = sectionHeader(line);
     if (header) {
       flush();
-      builder.start(header);
+      builder.start(header.name, header.repeat);
       continue;
     }
 
-    const chords = readChordLine(line);
+    const chords = readChordLine(line) ?? readChordLine(line, { loose: true });
     if (chords) {
       flush();
       pending = chords;
@@ -152,7 +268,7 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     // Before any chords, the first plain line is probably the title.
     if (!sawTitleCandidate && !pending && !builder.hasOpenSection() && !meta.title && i < 3) {
       const next = lines.slice(i + 1).find((l) => l.trim());
-      if (next !== undefined && (readChordLine(next) || sectionHeaderName(next) || readMetaLine(next, { ...meta }))) {
+      if (next !== undefined && (readChordLine(next) || sectionHeader(next) || readMetaLine(next, { ...meta }))) {
         meta.title = line.trim();
         sawTitleCandidate = true;
         continue;
@@ -160,12 +276,22 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     }
     sawTitleCandidate = true;
 
+    // "// words //" repeats the part: keep the words, note the repeat on the section.
+    let closes = false;
+    if (REPEAT_OPEN.test(line)) line = line.replace(REPEAT_OPEN, (m) => ' '.repeat(m.length));
+    if (REPEAT_CLOSE.test(line)) {
+      line = line.replace(REPEAT_CLOSE, '');
+      closes = true;
+    }
+
     if (pending) {
-      builder.add(mergeChordsAndLyric(pending, line));
+      const spread = chordsLostSpacing(pending, line);
+      builder.add(spread ? spreadChordsOverLyric(pending, line) : mergeChordsAndLyric(pending, line));
       pending = null;
     } else {
       builder.add({ segments: [{ chord: null, lyric: line.trim() }] });
     }
+    if (closes) builder.setRepeat(2);
   }
   flush();
 
@@ -173,5 +299,11 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
   if (!sections.some((s) => s.lines.some((l) => l.segments.some((g) => g.chord)))) {
     warnings.push('No chord lines were found. Put each chord line directly above its lyric line.');
   }
-  return { format: 'chords-over-lyrics', meta, sections, warnings };
+  return tabLines > 0
+    ? { format: 'chords-over-lyrics', meta, sections, warnings, tabLines }
+    : { format: 'chords-over-lyrics', meta, sections, warnings };
+}
+
+function chordOnly(t: ChordToken): Segment<Chord> {
+  return t.typed ? { chord: t.chord, lyric: '', typed: t.typed } : { chord: t.chord, lyric: '' };
 }
