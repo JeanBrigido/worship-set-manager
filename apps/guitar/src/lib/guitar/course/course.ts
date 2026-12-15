@@ -1,3 +1,5 @@
+import { type RunSpec, buildRun, gradedCount, runNeed } from '@/lib/guitar/scaleRuns';
+
 /**
  * The course: six levels of short lessons, in order. Each lesson has a demo
  * you can watch and hear (most do), a reason it matters, a way to know you've
@@ -41,13 +43,21 @@ export type DemoSpec =
       key: string;
       bpm: number;
       captions: string[];
+    }
+  | {
+      kind: 'run';
+      /** The scale run, shown on the neck and played with each dot lighting up. */
+      run: RunSpec;
+      bpm: number;
+      captions: string[];
     };
 
 /**
  * How a lesson is passed. `clean`: play along with a click and say whether
  * each minute was clean; `minutes` clean ones in a row pass. `quiz`: get
  * `need` of `of` right in an ear or fretboard drill. `self`: tick off each
- * thing once you've really done it.
+ * thing once you've really done it. `run`: play scale runs note by note to a
+ * click; the app hears each note, and all but two a run must land in time.
  */
 export type CheckSpec =
   | {
@@ -64,7 +74,15 @@ export type CheckSpec =
       play: string;
     }
   | { kind: 'quiz'; drill: 'find1' | 'chords' | 'fret'; key?: string; need: number; of: number }
-  | { kind: 'self'; items: string[] };
+  | { kind: 'self'; items: string[] }
+  | {
+      kind: 'run';
+      /** Played one after another; the slips allowed add up across them. */
+      runs: RunSpec[];
+      bpm: number;
+      /** One line on what to play, shown above the click. */
+      play: string;
+    };
 
 export interface CourseLesson {
   id: string;
@@ -90,7 +108,7 @@ export const LEVELS: readonly Level[] = [
   { n: 2, title: 'Rhythm and feel', about: 'Steady strumming, dynamics, the chuck, pushes and songs in three.' },
   { n: 3, title: 'Hear the changes', about: 'Name the 4, the 5 and the 6m by ear, and work out a song yourself.' },
   { n: 4, title: 'The whole neck', about: 'Notes on the low strings, barre shapes and the same chords higher up.' },
-  { n: 5, title: 'Lead and fills', about: 'A scale box in any key, fills that answer the singer, and swells.' },
+  { n: 5, title: 'Lead and fills', about: 'The pentatonic box in any key, heard note by note, then fills that answer the singer, and swells.' },
   { n: 6, title: 'Playing second guitar', about: 'Stay out of the way, add pads and holds, and play a whole set part.' },
 ];
 
@@ -103,6 +121,10 @@ export function checkSummary(check: CheckSpec): string {
       return `${check.need} of ${check.of} right in ${check.drill === 'find1' ? 'find the 1' : check.drill === 'chords' ? 'chord numbers' : 'the fretboard drill'}`;
     case 'self':
       return check.items.length === 1 ? check.items[0]! : `${check.items.length} things to do, ticked off honestly`;
+    case 'run': {
+      const runs = check.runs.map((r) => buildRun(r));
+      return `${runNeed(runs)} of ${runs.reduce((a, r) => a + gradedCount(r), 0)} notes in time at ${check.bpm} bpm`;
+    }
   }
 }
 
@@ -628,21 +650,92 @@ export const COURSE: readonly CourseLesson[] = [
 
   // ---------------------------------------------------------------- Level 5: Lead and fills
   {
+    // Keeps the old "One scale box, any key" id, so it stays done for anyone who passed it.
     id: 'scale-box',
-    title: 'One scale box, any key',
+    title: 'The pentatonic box',
     level: 5,
     minutes: 10,
-    why: 'One [[pentatonic|pentatonic]] box, moved to the right fret, gives you safe notes in any key.',
-    gotIt: 'You can play the box up and down in time, in three different keys.',
-    tryIt: { label: 'Open the scale maps', href: '/scales' },
-    check: {
-      kind: 'self',
-      items: [
-        'You played the box up and down in G, in time with a click',
-        'Then in D and in A, after moving the box to the right fret',
-        'No wrong notes and no stops',
+    demo: {
+      kind: 'run',
+      run: { key: 'G', shape: 'box' },
+      bpm: 80,
+      captions: [
+        'Five notes per octave: the 1, 2, 3, 5 and 6. No note in it clashes with the chords.',
+        'Two notes on every string, frets 2 to 5 in G. Your first finger covers fret 2.',
+        'The dark dots are the 1s: home. Start on one, end on one.',
       ],
     },
+    why: 'The [[pentatonic|pentatonic]] box is where almost every worship fill comes from. Learn its shape once and you have safe notes under your fingers.',
+    gotIt: 'You can play the box up and down to a click without looking, every note on the beat.',
+    tryIt: { label: 'Open the scale maps', href: '/scales?key=G&type=majorPentatonic' },
+    check: { kind: 'run', runs: [{ key: 'G', shape: 'box' }], bpm: 70, play: 'One note on each beat, up the box from the 1 on the low E and back down.' },
+  },
+  {
+    id: 'box-move',
+    title: 'Move the box to any key',
+    level: 5,
+    minutes: 10,
+    demo: {
+      kind: 'run',
+      run: { key: 'D', shape: 'box' },
+      bpm: 80,
+      captions: [
+        'The box hangs off the 1 on the low E string. In G that’s fret 3.',
+        'In D, the 1 is at fret 10. Put your second finger there and the whole box moves with it.',
+        'Same fingers, same shape, new key.',
+      ],
+    },
+    why: 'Leaders change keys all the time. If you know where the 1 is on the low E, the box follows, and you never need to learn a new shape.',
+    gotIt: 'You can find the 1 on the low E in any key, and play the box there without stopping to think.',
+    tryIt: { label: 'Open the scale maps', href: '/scales?key=D&type=majorPentatonic' },
+    check: {
+      kind: 'run',
+      runs: [
+        { key: 'D', shape: 'box', findRoot: true },
+        { key: 'A', shape: 'box', findRoot: true },
+      ],
+      bpm: 70,
+      play: 'Find the 1 on the low E, then the box up and down there. First in D, then in A.',
+    },
+  },
+  {
+    id: 'box-six',
+    title: 'The same notes from the 6m',
+    level: 5,
+    minutes: 10,
+    demo: {
+      kind: 'run',
+      run: { key: 'G', shape: 'six' },
+      bpm: 80,
+      captions: [
+        'Same box, same notes. Only home moves: now it’s the 6.',
+        'When the band sits on the 6m, start and end your line on a 6 and it sounds sad, on purpose.',
+        'The 6 on the D string, fret 2 in G, is the easiest one to land on.',
+      ],
+    },
+    why: 'Lots of worship songs start or lean on the 6m. The box already has the notes; you just need a different place to come home to.',
+    gotIt: 'Over a 6m, 4, 1, 5 loop, your lines start and end on a 6, right as the 6m comes round.',
+    check: { kind: 'run', runs: [{ key: 'G', shape: 'six' }], bpm: 70, play: 'Start on the 6 on the D string as the 6m comes in, go up the box and back, and land on the 6 when the 6m comes round again.' },
+  },
+  {
+    id: 'box-two',
+    title: 'Two boxes, one neck',
+    level: 5,
+    minutes: 10,
+    demo: {
+      kind: 'run',
+      run: { key: 'G', shape: 'two' },
+      bpm: 80,
+      captions: [
+        'Box 2 sits right above box 1 and shares notes with it.',
+        'Up box 1 to the G string, then slide from fret 4 to fret 7. You’re in box 2.',
+        'Over the top, then all the way down box 2, and a step down to the 1.',
+      ],
+    },
+    why: 'One box keeps you in four frets. A slide on the G string opens up the next one, so your fills can climb as a song builds.',
+    gotIt: 'You can slide from box 1 into box 2 and back down without a gap or a wrong note.',
+    tryIt: { label: 'Open the scale maps', href: '/scales?key=G&type=majorPentatonic' },
+    check: { kind: 'run', runs: [{ key: 'G', shape: 'two' }], bpm: 66, play: 'One note a beat. The slide on the G string is free: pick fret 4, slide to fret 7, and keep going.' },
   },
   {
     id: 'answer-fills',

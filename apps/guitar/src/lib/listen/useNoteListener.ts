@@ -15,7 +15,12 @@ export type NoteListenerState = 'off' | 'starting' | 'listening' | MicProblem;
  * `quiet(seconds)` while the app plays a note itself. The mic opens on
  * `start()` (it needs a tap) and closes when the page is hidden.
  */
-export function useNoteListener(onNote: (note: HeardNote) => void) {
+export function useNoteListener(
+  onNote: (note: HeardNote) => void,
+  /** Picks are only looked for below this, so the high listening click isn't counted as one. */
+  opts: { maxHz?: number } = {},
+) {
+  const maxHz = opts.maxHz;
   const [state, setState] = useState<NoteListenerState>('off');
   const [level, setLevel] = useState(0);
   const mic = useRef<Mic | null>(null);
@@ -31,8 +36,9 @@ export function useNoteListener(onNote: (note: HeardNote) => void) {
     setState('off');
   }, []);
 
-  const start = useCallback(async () => {
-    if (mic.current) return;
+  /** Opens the mic; true once it's listening. */
+  const start = useCallback(async (): Promise<boolean> => {
+    if (mic.current) return true;
     setState('starting');
     let detector: OnsetDetector | null = null;
     try {
@@ -48,7 +54,7 @@ export function useNoteListener(onNote: (note: HeardNote) => void) {
           hop: 1024,
           onBlock: (block, endTime) => {
             if (!mic.current) return;
-            detector ??= new OnsetDetector({ sampleRate: mic.current.sampleRate });
+            detector ??= new OnsetDetector({ sampleRate: mic.current.sampleRate, maxHz });
             for (const o of detector.push(block, endTime)) catcher.current.onset(o.time);
           },
         },
@@ -56,10 +62,12 @@ export function useNoteListener(onNote: (note: HeardNote) => void) {
       catcher.current = new NoteCatcher({ windowSec: 4096 / opened.sampleRate });
       mic.current = opened;
       setState('listening');
+      return true;
     } catch (err) {
       setState(err instanceof MicError ? err.problem : 'failed');
+      return false;
     }
-  }, []);
+  }, [maxHz]);
 
   /** Count picks from now on. */
   const arm = useCallback(() => {

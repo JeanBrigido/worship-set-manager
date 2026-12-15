@@ -37,7 +37,7 @@ export interface FretMic {
   level: number;
 }
 
-const MIC_TEXT: Record<MicProblem, string> = {
+export const MIC_TEXT: Record<MicProblem, string> = {
   denied: 'The mic is blocked. Allow it for this site in your browser’s settings; the tuner page has steps for iPhone and Android.',
   'no-mic': 'This device doesn’t have a mic the app can use.',
   unsupported: 'This browser doesn’t let web apps use the mic. Open the app in Safari or Chrome.',

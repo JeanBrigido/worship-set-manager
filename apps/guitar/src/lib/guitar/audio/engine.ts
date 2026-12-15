@@ -154,20 +154,33 @@ export async function strum(midi: number[], spread = 0.035): Promise<void> {
  * Plays tab steps in time. Calls `onStep` as each step sounds (for
  * highlighting) and resolves when done. `capo` raises every fret.
  */
+/** Bumped by stopAllSound, so steps queued by playSteps that haven't sounded yet are dropped. */
+let stepsRun = 0;
+
+/** How far ahead of each step its notes are handed to the synth. */
+const STEP_LOOKAHEAD = 0.15;
+
 export async function playSteps(
   steps: Array<{ midi: number[]; beats: number }>,
   bpm: number,
   onStep?: (i: number) => void,
 ): Promise<void> {
   const { T, kit: k } = await startAudio();
+  const run = ++stepsRun;
   const beat = 60 / bpm;
   const t0 = T.now() + 0.05;
   let t = 0;
-  const timers: ReturnType<typeof setTimeout>[] = [];
   steps.forEach((s, i) => {
-    s.midi.forEach((m, j) => k.pluck.triggerAttackRelease(freq(T, m), Math.max(0.4, s.beats * beat * 1.4), t0 + t + j * 0.03, 0.8));
     const at = t;
-    timers.push(setTimeout(() => onStep?.(i), at * 1000 + 50));
+    // Hand each step to the synth just before it sounds, not all at once, so
+    // stopping (a paused demo) also silences the steps still to come.
+    const play = () => {
+      if (run !== stepsRun) return;
+      s.midi.forEach((m, j) => k.pluck.triggerAttackRelease(freq(T, m), Math.max(0.4, s.beats * beat * 1.4), t0 + at + j * 0.03, 0.8));
+    };
+    if (at < STEP_LOOKAHEAD) play();
+    else setTimeout(play, (at - STEP_LOOKAHEAD) * 1000);
+    setTimeout(() => onStep?.(i), at * 1000 + 50);
     t += s.beats * beat;
   });
   await new Promise((r) => setTimeout(r, t * 1000 + 300));
@@ -181,6 +194,7 @@ export async function holdPad(midi: number[], seconds: number): Promise<void> {
 }
 
 export function stopAllSound(): void {
+  stepsRun++;
   if (!kit) return;
   kit.pad.releaseAll();
   kit.pluck.releaseAll();

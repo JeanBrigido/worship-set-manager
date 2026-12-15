@@ -7,6 +7,7 @@ import { LevelUp } from '@/components/guitar/LevelUp';
 import { Pick } from '@/components/guitar/Pick';
 import { CheckRunner } from '@/components/guitar/course/CheckRunner';
 import { DemoPlayer } from '@/components/guitar/course/DemoPlayer';
+import { RunCheck } from '@/components/guitar/course/RunCheck';
 import { RichText } from '@/components/guitar/course/Explain';
 import { StepGuide } from '@/components/guitar/course/StepGuide';
 import { StopPath } from '@/components/guitar/home/StopPath';
@@ -23,7 +24,9 @@ import {
   bestTry,
   clearLine,
   clearedBy,
+  FIX_SLOWER,
   easedCheck,
+  lastRunSpot,
   isLevelCheck,
   levelStops,
   loadTries,
@@ -165,6 +168,16 @@ export function StopSession({ lessonId }: { lessonId: string }) {
   if (!signals || !before || !startDone.current) return <Page className="pt-8">{null}</Page>;
 
   const eased = needsEasing(before, Date.now()) ? easedCheck(lesson.check) : null;
+  // A scale run that slipped last go: the Fix round plays that spot, slower.
+  const runSpot = lesson.check.kind === 'run' ? lastRunSpot([...before, ...tries]) : null;
+  const runFix =
+    lesson.check.kind === 'run' && runSpot
+      ? {
+          ...lesson.check,
+          runs: [{ ...lesson.check.runs[runSpot.run]!, findRoot: false, segment: [runSpot.from, runSpot.to] as [number, number] }],
+          bpm: Math.max(50, lesson.check.bpm - FIX_SLOWER),
+        }
+      : null;
   const spot = signals.weak[0];
   const climb = tempoChange(signals.climb.change);
   const stops = levelStops(level.n, startDone.current);
@@ -173,10 +186,10 @@ export function StopSession({ lessonId }: { lessonId: string }) {
   const finishesLevel = isLevelCheck(lesson.id) || levelLessons(level.n).every((l) => l.id === lesson.id || startDone.current!.has(l.id));
 
   const whatFor: Record<(typeof ROUNDS)[number]['id'], string> = {
-    warm: eased ? `A slow minute of this stop at ${eased.bpm} bpm` : climb ? `${changeName(climb)} at ${signals.climb.bpm} bpm, your tempo rung` : 'Loosen up on the four chords',
+    warm: eased ? `${eased.kind === 'run' ? 'A slow run' : 'A slow minute'} of this stop at ${eased.bpm} bpm` : climb ? `${changeName(climb)} at ${signals.climb.bpm} bpm, your tempo rung` : 'Loosen up on the four chords',
     learn: lesson.demo ? 'The demo, and what to listen for' : 'What it is and why it matters',
     use: `The check: ${checkSummary(lesson.check)}`,
-    fix: spot ? spot.title : 'Notes on the neck',
+    fix: runFix ? `The spot that slipped, at ${runFix.bpm} bpm` : lesson.check.kind === 'run' ? 'Whatever slips in the check, slower' : spot ? spot.title : 'Notes on the neck',
   };
 
   const begin = () => {
@@ -381,9 +394,9 @@ export function StopSession({ lessonId }: { lessonId: string }) {
             <>
               <p className="text-[15px] font-semibold text-gtr-muted">Slower first</p>
               <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.05]">{lesson.title}, at {eased.bpm} bpm</h1>
-              <p className="mt-2 text-[15px] leading-normal text-gtr-text">It didn’t clear last time, so tonight starts {lesson.check.kind === 'clean' ? lesson.check.bpm - eased.bpm : 0} bpm slower. Get it clean here, then take the check at full tempo.</p>
+              <p className="mt-2 text-[15px] leading-normal text-gtr-text">It didn’t clear last time, so tonight starts {'bpm' in lesson.check ? lesson.check.bpm - eased.bpm : 0} bpm slower. Get it clean here, then take the check at full tempo.</p>
               <div className="mt-5">
-                <CheckRunner lesson={lesson} check={eased} title="A slow minute" onPass={() => report(0, { kind: 'warmup', bpm: eased.bpm, clean: true })} />
+                <CheckRunner lesson={lesson} check={eased} title={eased.kind === 'run' ? 'A slow run' : 'A slow minute'} onPass={() => report(0, { kind: 'warmup', bpm: eased.bpm, clean: true })} />
               </div>
             </>
           ) : climb ? (
@@ -437,10 +450,36 @@ export function StopSession({ lessonId }: { lessonId: string }) {
                   </p>
                 ) : null}
                 <div className="mt-5">
-                  <CheckRunner lesson={lesson} title="The check" onTry={addTry} onPass={pass} />
+                  <CheckRunner lesson={lesson} title="The check" onTry={addTry} onPass={pass} fixHint="It goes into your Fix round, slower." />
                 </div>
               </>
             )}
+          </>
+        ) : runFix ? (
+          <>
+            <p className="text-[15px] font-semibold text-gtr-muted">{lesson.title}</p>
+            <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.05]">Fix: {runSpot!.where}</h1>
+            <StepGuide
+              doText={`Just the notes around it, at ${runFix.bpm} bpm. Play it until every dot comes up in time.`}
+              why="A run usually breaks in one place. Slowing that place down fixes the whole run."
+              gotIt="Every note lands in time twice in a row."
+            />
+            <div className="mt-5">
+              <RunCheck check={runFix} practice />
+            </div>
+          </>
+        ) : lesson.check.kind === 'run' ? (
+          <>
+            <p className="text-[15px] font-semibold text-gtr-muted">{lesson.title}</p>
+            <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.05]">Slower, all the way through</h1>
+            <StepGuide
+              doText={`Nothing slipped, so play the whole run again at ${Math.max(50, lesson.check.bpm - FIX_SLOWER)} bpm and make every note ring.`}
+              why="Slow and clean is how the shape gets into your hands for good."
+              gotIt="You can play it without looking at the neck."
+            />
+            <div className="mt-5">
+              <RunCheck check={{ ...lesson.check, runs: lesson.check.runs.slice(0, 1).map((r) => ({ ...r, findRoot: false })), bpm: Math.max(50, lesson.check.bpm - FIX_SLOWER) }} practice />
+            </div>
           </>
         ) : spot ? (
           <SessionFixStep

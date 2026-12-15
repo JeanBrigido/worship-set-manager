@@ -7,6 +7,7 @@ import { courseState, doneFromEntries } from '@/lib/guitar/course/progress';
 import { TEMPO_CHANGES } from '@/lib/guitar/practice/tempo';
 import { lessonById } from '@/lib/guitar/lessons';
 import { type PlanSignals, WARMUP_PAIRS, planSessionWithLesson } from '@/lib/guitar/practice/plan';
+import { buildRun } from '@/lib/guitar/scaleRuns';
 import { builtInSong } from '@/lib/guitar/seeds';
 import type { PracticeEntry } from '@/lib/guitar/types';
 
@@ -40,6 +41,10 @@ describe('Start here course content', () => {
       if (c.drill !== 'fret') expect(parseKey(c.key ?? '')).not.toBeNull();
       expect(c.need).toBeLessThanOrEqual(c.of);
       expect(c.need / c.of).toBeGreaterThanOrEqual(0.7);
+    } else if (c.kind === 'run') {
+      expect(c.runs.length).toBeGreaterThan(0);
+      for (const r of c.runs) expect(parseKey(r.key)).not.toBeNull();
+      expect(c.bpm).toBeGreaterThanOrEqual(50);
     } else {
       expect(c.items.length).toBeGreaterThan(0);
     }
@@ -64,6 +69,9 @@ describe('Start here course content', () => {
       expect(tl.seconds).toBeLessThan(60);
       // Captions start in order and every one gets some time.
       for (let i = 1; i < tl.captionStarts.length; i++) expect(tl.captionStarts[i]!).toBeGreaterThan(tl.captionStarts[i - 1]!);
+    } else if (l.demo.kind === 'run') {
+      expect(parseKey(l.demo.run.key)).not.toBeNull();
+      expect(buildRun(l.demo.run).length * (60 / l.demo.bpm)).toBeLessThan(60);
     } else {
       const lesson = lessonById(l.demo.lesson);
       expect(lesson, l.demo.lesson).toBeDefined();
