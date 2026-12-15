@@ -1,16 +1,23 @@
 'use client';
 
-import { importChart, keyName, looksLikeChordPro, parseKey } from '@wsm/theory';
+import { type Chord, type Key, type Section, guessLanguage, importPaste, keyName, looksLikeChordPro, parseKey, shapeKeyFor } from '@wsm/theory';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createSong } from '@/lib/guitar/songs';
-import type { SongSource } from '@/lib/guitar/types';
-import { ChartPreview } from './ChartPreview';
-import { BackLink, Page, PageTitle, PrimaryButton, SecondaryButton, Segmented, TextField, Tip } from './ui';
+import { useEffect, useMemo, useState } from 'react';
+import { type Spot, draftToSong, isUnsure, joinWithNext, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
+import { createSong, updateSong, useOwnSongs } from '@/lib/guitar/songs';
+import type { GuitarSong, SongSource } from '@/lib/guitar/types';
+import { CheckStep } from './paste/CheckStep';
+import { ChordSheet } from './paste/ChordSheet';
+import { NameSheet } from './paste/NameSheet';
+import { type Fields, PasteStep } from './paste/PasteStep';
+import { SameTitleSheet } from './paste/SameTitleSheet';
+import { SplitStep } from './paste/SplitStep';
+import { PrimaryButton, SecondaryButton, Segmented, TextField, Tip } from './ui';
 
 type Tab = 'paste' | 'link' | 'setmanager';
+type Step = { kind: 'paste' } | { kind: 'check' } | { kind: 'split'; index: number };
 
 interface Origin {
   source: SongSource;
@@ -21,153 +28,294 @@ interface Origin {
 
 const PASTED: Origin = { source: 'paste', sourceUrl: null, setManagerSongVersionId: null, note: null };
 
+const uKey = (k: Key) => keyName(k, 'unicode');
+
+function Header({ label, onBack, href }: { label: string; onBack?: () => void; href?: string }) {
+  const icon = (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+  const cls = '-ml-3 flex h-12 w-12 items-center justify-center rounded-full text-gtr-ink';
+  return (
+    <div className="flex min-h-12 items-center gap-2.5">
+      {href ? (
+        <Link href={href} aria-label={`Back to ${label}`} className={cls}>
+          {icon}
+        </Link>
+      ) : (
+        <button type="button" onClick={onBack} aria-label={`Back to ${label}`} className={cls}>
+          {icon}
+        </button>
+      )}
+      <span className="flex-1 text-[13px] text-gtr-muted">{label}</span>
+    </div>
+  );
+}
+
 export function AddSong() {
   const router = useRouter();
   const params = useSearchParams();
+  const own = useOwnSongs().data;
   const [tab, setTab] = useState<Tab>('paste');
   const [text, setText] = useState('');
-  const [title, setTitle] = useState<string | null>(params.get('title'));
-  const [artist, setArtist] = useState<string | null>(null);
-  const [keyOverride, setKeyOverride] = useState<string | null>(null);
   const [origin, setOrigin] = useState<Origin>(PASTED);
+  // What you typed over the app's guesses; null keeps the guess.
+  const [edits, setEdits] = useState<Partial<Fields>>(() => (params.get('title') ? { title: params.get('title')! } : {}));
+  const [step, setStep] = useState<Step>({ kind: 'paste' });
+  const [draft, setDraft] = useState<{ from: string; sections: Section<Chord>[] } | null>(null);
+  const [chordAt, setChordAt] = useState<Spot | null>(null);
+  const [naming, setNaming] = useState<number | null>(null);
+  const [sameTitleOpen, setSameTitleOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const imported = useMemo(() => {
-    if (!text.trim()) return null;
-    const key = keyOverride ? parseKey(keyOverride) ?? undefined : undefined;
-    return importChart(text, { key });
-  }, [text, keyOverride]);
+  const guess = useMemo(() => (text.trim() ? importPaste(text) : null), [text]);
+  const pasted = useMemo(() => {
+    if (!guess || !edits.key) return guess;
+    const sounding = parseKey(edits.key);
+    return sounding ? importPaste(text, { key: shapeKeyFor(sounding, guess.capo) }) : guess;
+  }, [guess, text, edits.key]);
 
-  const meta = imported?.parsed.meta;
-  const finalTitle = (title ?? meta?.title ?? '').trim();
-  const finalArtist = (artist ?? meta?.artist ?? '').trim();
-  const hasChords = !!imported && imported.parsed.warnings.length === 0;
+  const fields: Fields = {
+    title: edits.title ?? pasted?.title ?? '',
+    artist: edits.artist ?? pasted?.artist ?? '',
+    key: edits.key ?? (pasted ? keyName(pasted.soundingKey) : 'C'),
+    time: edits.time ?? pasted?.time ?? '4/4',
+    tempo: edits.tempo ?? (pasted?.tempo ? String(pasted.tempo) : ''),
+  };
+
+  // The draft follows the paste until you check it; edits on the check screen survive a look back.
+  const draftKey = `${text}\u0000${edits.key ?? ''}`;
+  const sections = useMemo(() => (draft && draft.from === draftKey ? draft.sections : (pasted?.sections ?? [])), [draft, draftKey, pasted]);
+  const doubts = useMemo(() => (pasted ? openDoubts(sections, pasted.key) : []), [sections, pasted]);
+  const lang = useMemo(() => guessLanguage(sections), [sections]);
+  const edit = (next: Section<Chord>[]) => setDraft({ from: draftKey, sections: next });
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step.kind]);
 
   const loadText = (next: string, from: Origin, extra: { title?: string; artist?: string; key?: string } = {}) => {
     setText(next);
     setOrigin(from);
-    setKeyOverride(extra.key ?? null);
-    if (extra.title) setTitle(extra.title);
-    if (extra.artist) setArtist(extra.artist);
+    setDraft(null);
+    setEdits((e) => ({ ...e, key: extra.key, ...(extra.title ? { title: extra.title } : {}), ...(extra.artist ? { artist: extra.artist } : {}) }));
     setTab('paste');
   };
 
-  const save = async () => {
-    if (!imported || !finalTitle) return;
+  const capoText = pasted?.capo ? `${uKey(pasted.displayKey)} shapes, capo ${pasted.capo}` : '';
+  let keyHint = '';
+  if (pasted) {
+    const confidence = pasted.candidates[0]?.confidence ?? 0;
+    const from = edits.key ? 'Set by you' : pasted.keySource === 'chart' ? 'From the chart' : 'From the chords';
+    if (!edits.key && pasted.keySource === 'none') keyHint = 'No chords yet';
+    else if (!edits.key && pasted.keySource === 'detected' && confidence < 0.25) keyHint = `A guess from the chords${capoText ? `: ${capoText}` : ''}. Check it against the recording.`;
+    else keyHint = capoText ? `${from}: ${capoText}` : from;
+  }
+  const timeHint = edits.time ? 'Set by you' : pasted?.timeGuessed ? 'A guess' : 'From the chart';
+
+  const summary = pasted
+    ? [fields.artist.trim() ? `${fields.artist.trim()}.` : '', `Sounds in ${uKey(pasted.soundingKey)}${capoText ? `: ${capoText}` : ''}.`, `${fields.time}.`]
+        .filter(Boolean)
+        .join(' ')
+    : '';
+  const tabs = pasted?.tabLines ?? 0;
+  const detail = pasted
+    ? `Numbers count from ${uKey(pasted.key)}.${tabs ? ` ${tabs === 1 ? 'One tab line' : `${tabs} tab lines`} skipped.` : ''}`
+    : '';
+
+  const song = () =>
+    draftToSong(
+      {
+        title: fields.title,
+        artist: fields.artist,
+        sections,
+        key: pasted!.key,
+        soundingKey: pasted!.soundingKey,
+        capo: pasted!.capo,
+        tempo: fields.tempo ? Number(fields.tempo) : null,
+        time: fields.time,
+        lang,
+      },
+      { ...origin, source: origin.source === 'paste' && looksLikeChordPro(text) ? 'chordpro' : origin.source },
+      (k) => keyName(k),
+    );
+
+  const finish = async (save: () => Promise<GuitarSong>) => {
     setSaving(true);
     try {
-      const source: SongSource = origin.source === 'paste' && looksLikeChordPro(text) ? 'chordpro' : origin.source;
-      const song = await createSong({
-        title: finalTitle,
-        artist: finalArtist || null,
-        key: keyName(imported.displayKey),
-        capo: meta?.capo && meta.capo <= 11 ? meta.capo : 0,
-        tempo: meta?.tempo && meta.tempo >= 30 && meta.tempo <= 300 ? meta.tempo : null,
-        timeSignature: meta?.time && /^\d{1,2}\/\d{1,2}$/.test(meta.time) ? meta.time : null,
-        chart: imported.chart,
-        source,
-        sourceUrl: origin.sourceUrl,
-        setManagerSongVersionId: origin.setManagerSongVersionId,
-        kind: 'song',
-      });
-      router.push(`/song?id=${song.id}`);
+      const saved = await save();
+      router.push(`/song?id=${saved.id}`);
     } finally {
       setSaving(false);
     }
   };
 
-  return (
-    <Page className="pb-16">
-      <BackLink href="/songs" label="Back to songs" />
-      <PageTitle>Add a song</PageTitle>
+  const matches = useMemo(() => sameTitle(own ?? [], fields.title), [own, fields.title]);
+  const onSave = () => {
+    if (!pasted || !fields.title.trim()) {
+      setStep({ kind: 'paste' });
+      return;
+    }
+    if (matches.length) setSameTitleOpen(true);
+    else void finish(() => createSong(song()));
+  };
 
-      <Segmented
-        label="Get the chart from"
-        className="mt-6"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'paste', label: 'Paste' },
-          { value: 'link', label: 'Link' },
-          { value: 'setmanager', label: 'Set manager' },
-        ]}
-      />
-
-      <div className="mt-6">
-        {tab === 'paste' ? <PasteTab text={text} note={origin.note} onText={(t) => (t ? setText(t) : loadText('', PASTED))} onFile={(t) => loadText(t, { ...PASTED, source: 'chordpro' })} /> : null}
-        {tab === 'link' ? <LinkTab onLoaded={(t, url, pageTitle) => loadText(t, { source: 'link', sourceUrl: url, setManagerSongVersionId: null, note: `From ${new URL(url).hostname}. Check it, then save.` }, { title: pageTitle })} onPaste={() => setTab('paste')} /> : null}
-        {tab === 'setmanager' ? (
-          <SetManagerTab
-            onLoaded={(t, s) =>
-              loadText(t, { source: 'setmanager', sourceUrl: null, setManagerSongVersionId: s.versionId, note: 'From the set manager. Check it, then save.' }, { title: s.title, artist: s.artist ?? undefined, key: s.key ?? undefined })
-            }
+  const content = () => {
+    if (step.kind === 'split' && pasted && sections[step.index]) {
+      return (
+        <>
+          <Header label="Check the chart" onBack={() => setStep({ kind: 'check' })} />
+          <SplitStep
+            key={step.index}
+            sections={sections}
+            index={step.index}
+            songKey={pasted.key}
+            onSplit={(cuts) => {
+              edit(splitSection(sections, step.index, cuts));
+              setStep({ kind: 'check' });
+            }}
+            onJoin={(withNext) => {
+              edit(joinWithNext(sections, withNext ? step.index : step.index - 1));
+              setStep({ kind: 'check' });
+            }}
           />
-        ) : null}
-      </div>
+        </>
+      );
+    }
+    if (step.kind === 'check' && pasted) {
+      return (
+        <>
+          <Header label="Add a song" onBack={() => setStep({ kind: 'paste' })} />
+          <CheckStep
+            title={fields.title}
+            summary={summary}
+            detail={detail}
+            sections={sections}
+            songKey={pasted.key}
+            doubts={doubts}
+            onName={setNaming}
+            onChord={setChordAt}
+            onSave={onSave}
+            saving={saving}
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        <Header label="Songs" href="/songs" />
+        <h1 className="mt-1 font-display text-[30px] font-extrabold leading-tight">Add a song</h1>
+        <Segmented
+          label="Get the chart from"
+          className="mt-3 !h-12"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'paste', label: 'Paste' },
+            { value: 'link', label: 'Link' },
+            { value: 'setmanager', label: 'Set manager' },
+          ]}
+        />
+        {tab === 'paste' ? (
+          <PasteStep
+            text={text}
+            onText={(t) => {
+              setText(t);
+              setDraft(null);
+              if (!t) loadText('', PASTED);
+            }}
+            pasted={pasted}
+            fields={fields}
+            onField={(f) => setEdits((e) => ({ ...e, ...f }))}
+            keyHint={keyHint}
+            timeHint={timeHint}
+            onOpenFile={(t) => loadText(t, { ...PASTED, source: 'chordpro' })}
+            onCheck={() => {
+              if (!draft || draft.from !== draftKey) setDraft({ from: draftKey, sections: pasted?.sections ?? [] });
+              setStep({ kind: 'check' });
+            }}
+            note={origin.note}
+          />
+        ) : (
+          <div className="mt-6">
+            {tab === 'link' ? (
+              <LinkTab
+                onLoaded={(t, url, pageTitle) =>
+                  loadText(t, { source: 'link', sourceUrl: url, setManagerSongVersionId: null, note: `From ${new URL(url).hostname}. Check it, then save.` }, { title: pageTitle })
+                }
+                onPaste={() => setTab('paste')}
+              />
+            ) : null}
+            {tab === 'setmanager' ? (
+              <SetManagerTab
+                onLoaded={(t, s) =>
+                  loadText(
+                    t,
+                    { source: 'setmanager', sourceUrl: null, setManagerSongVersionId: s.versionId, note: 'From the set manager. Check it, then save.' },
+                    { title: s.title, artist: s.artist ?? undefined, key: s.key ?? undefined },
+                  )
+                }
+              />
+            ) : null}
+          </div>
+        )}
+      </>
+    );
+  };
 
-      {imported && tab === 'paste' ? (
-        <div className="mt-8 flex flex-col gap-5 border-t border-gtr-rule pt-6">
-          <TextField label="Title" value={title ?? meta?.title ?? ''} onChange={(e) => setTitle(e.target.value)} placeholder="Song title" />
-          <TextField label="Artist" value={artist ?? meta?.artist ?? ''} onChange={(e) => setArtist(e.target.value)} placeholder="Optional" />
-          <ChartPreview imported={imported} onKeyChange={setKeyOverride} />
-          <PrimaryButton onClick={save} disabled={!finalTitle || !hasChords || saving} className="mt-2">
-            Save song
-          </PrimaryButton>
-          {!finalTitle ? <p className="-mt-2 text-sm text-gtr-muted">Give it a title to save it.</p> : null}
-        </div>
-      ) : null}
-    </Page>
-  );
-}
+  const doubtAt = chordAt ? doubts.find((d) => sameSpot(d, chordAt)) : undefined;
+  const namingSection = naming !== null ? sections[naming] : undefined;
 
-function PasteTab({
-  text,
-  note,
-  onText,
-  onFile,
-}: {
-  text: string;
-  note: string | null;
-  onText: (t: string) => void;
-  onFile: (t: string) => void;
-}) {
-  const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex flex-col gap-3">
-      {note ? <p className="text-[15px] font-semibold text-gtr-ink">{note}</p> : null}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-bold">Chart</span>
-        <textarea
-          value={text}
-          onChange={(e) => onText(e.target.value)}
-          rows={12}
-          spellCheck={false}
-          autoCapitalize="off"
-          placeholder={'Chords above lyrics, or ChordPro:\n\nVerse 1\nG          C        G\nAmazing grace, how sweet the sound'}
-          className="min-h-[240px] rounded-btn border-[1.5px] border-gtr-rule2 bg-white p-3.5 font-mono text-[15px] leading-snug placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
-        />
-      </label>
-      <div className="flex flex-wrap items-center gap-3">
-        <SecondaryButton onClick={() => fileRef.current?.click()}>Open a ChordPro file</SecondaryButton>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".cho,.crd,.chopro,.chordpro,.pro,.txt,text/plain"
-          className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (file && file.size < 512_000) onFile(await file.text());
-            e.target.value = '';
+    <main className="mx-auto flex min-h-[100dvh] max-w-2xl flex-col px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
+      {content()}
+
+      {chordAt && pasted && sections[chordAt.section] ? (
+        <ChordSheet
+          key={`${chordAt.section}-${chordAt.line}-${chordAt.segment}`}
+          sections={sections}
+          at={chordAt}
+          doubt={doubtAt}
+          songKey={pasted.key}
+          onChange={(chord, everywhere) => {
+            edit(setChord(sections, chordAt, chord, everywhere));
+            setChordAt(null);
           }}
+          onClose={() => setChordAt(null)}
         />
-      </div>
-      {!text ? (
-        <Tip lead="Tip.">
-          From SongSelect, download the ChordPro file and open it here. From anywhere else, copy the chords and lyrics and
-          paste them. Keep each chord line directly above its lyric line.
-        </Tip>
       ) : null}
-    </div>
+
+      {naming !== null && namingSection ? (
+        <NameSheet
+          key={naming}
+          section={namingSection}
+          lang={lang}
+          canSplit={namingSection.lines.length > 1 || sections.length > 1}
+          onName={(name, repeat) => {
+            edit(renameSection(sections, naming, name, repeat));
+            setNaming(null);
+          }}
+          onSplit={() => {
+            setStep({ kind: 'split', index: naming });
+            setNaming(null);
+          }}
+          onClose={() => setNaming(null)}
+        />
+      ) : null}
+
+      {sameTitleOpen && pasted && matches.length ? (
+        <SameTitleSheet
+          title={fields.title.trim()}
+          matches={matches}
+          paste={{ key: keyName(pasted.soundingKey), artist: fields.artist.trim(), sub: capoText || `${sections.filter((s) => !isUnsure(s)).length} sections` }}
+          saving={saving}
+          onAdd={() => void finish(() => createSong(song()))}
+          onReplace={(target) => void finish(() => updateSong(target, replacement(song())))}
+          onClose={() => setSameTitleOpen(false)}
+        />
+      ) : null}
+    </main>
   );
 }
 
