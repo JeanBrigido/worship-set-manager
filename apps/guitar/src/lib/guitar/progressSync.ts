@@ -131,7 +131,7 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
 };
 
 /** Events the stores listen to, so open screens pick up what sync brought in. */
-const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs'];
+const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries'];
 
 export interface RemoteItem {
   key: string;

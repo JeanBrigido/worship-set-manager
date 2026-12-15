@@ -8,14 +8,14 @@ import { SundayCard } from '@/components/guitar/home/SundayCard';
 import { ToolGrid } from '@/components/guitar/home/ToolGrid';
 import { Icon } from '@/components/guitar/icons';
 import { Pick } from '@/components/guitar/Pick';
-import { WeekRow } from '@/components/guitar/WeekRow';
 import { Page } from '@/components/guitar/ui';
 import { spotsFor } from '@/lib/guitar/practice/coach';
 import { useCoach } from '@/lib/guitar/practice/useCoach';
+import { useReport, xpThisWeek } from '@/lib/guitar/practice/useReport';
 import { useCourse } from '@/lib/guitar/course/progress';
 import { usePracticeSince } from '@/lib/guitar/practice/log';
 import { weekStart } from '@/lib/guitar/practice/tempo';
-import { addDays, daysPracticed, goalLine, weekDays } from '@/lib/guitar/practice/week';
+import { addDays, daysPracticed } from '@/lib/guitar/practice/week';
 import { useWeekGoal } from '@/lib/guitar/practice/weekPrefs';
 import { type SyncStatus, onSyncStatus, syncStatus } from '@/lib/guitar/sync';
 
@@ -44,7 +44,7 @@ const SINCE = new Date(0);
 
 /**
  * Today: one main action (continue on your stop), then Sunday's set, the
- * tools used most, your weak spot and the week.
+ * tools used most, your weak spot and your progress.
  */
 export default function TodayPage() {
   const { data: session, status } = useSession();
@@ -54,6 +54,8 @@ export default function TodayPage() {
   const course = useCourse();
   const [goal] = useWeekGoal();
   const coach = useCoach();
+  const report = useReport();
+  const changes = report.skills.find((x) => x.id === 'changes');
 
   useEffect(() => {
     setNow(new Date());
@@ -62,7 +64,6 @@ export default function TodayPage() {
   }, []);
 
   const list = useMemo(() => practice ?? [], [practice]);
-  const days = useMemo(() => (now ? weekDays(list, now) : []), [list, now]);
   const done = now ? daysPracticed(list, weekStart(now), addDays(weekStart(now), 7)) : 0;
   const spot = spotsFor(coach.spots, false, 1)[0];
   const firstName = session?.user?.name?.split(' ')[0];
@@ -96,13 +97,28 @@ export default function TodayPage() {
         </Link>
       ) : null}
 
-      <Link href="/week" className="gtr-press mt-3 block rounded-[22px] bg-gtr-card px-3.5 py-3 text-gtr-ink no-underline hover:text-gtr-ink">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="text-[15px] font-extrabold">{loaded ? `${done} of ${goal} days this week` : ' '}</span>
-          <span className="text-[13px] text-gtr-muted">{loaded ? goalLine(done, goal) : ''}</span>
+      <Link href="/progress" className="gtr-press mt-3 block rounded-[22px] bg-gtr-card px-4 py-3.5 text-gtr-ink no-underline hover:text-gtr-ink">
+        <span className="flex items-center justify-between">
+          <span className="font-display text-[18px] font-extrabold">Your progress</span>
+          <Icon name="chevron" size={18} className="text-gtr-faint" />
         </span>
-        <span className="mt-2.5 block">
-          <WeekRow days={days} />
+        <span className="mt-2.5 grid grid-cols-3 gap-2">
+          <span>
+            <span className="block font-display text-[24px] font-black leading-tight">{report.ready ? xpThisWeek(report).toLocaleString() : ' '}</span>
+            <span className="block text-[12px] text-gtr-muted">XP this week</span>
+          </span>
+          <span>
+            <span className="block font-display text-[24px] font-black leading-tight">{report.ready ? (changes?.pct === null || !changes ? '–' : `${changes.pct}%`) : ' '}</span>
+            <span className="block text-[12px] text-gtr-muted">Changes in time</span>
+          </span>
+          <span>
+            <span className="flex h-[30px] items-center gap-0.5" aria-hidden="true">
+              {Array.from({ length: goal }, (_, i) => (
+                <Pick key={i} size={15} fill={i < done ? 'amber' : 'none'} stroke={i < done ? '#1E1B2E' : '#8E89A3'} dashed={i >= done} />
+              ))}
+            </span>
+            <span className="block text-[12px] text-gtr-muted">{loaded ? `${done} of ${goal} days` : ' '}</span>
+          </span>
         </span>
       </Link>
     </Page>

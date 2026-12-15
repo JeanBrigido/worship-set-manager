@@ -160,6 +160,7 @@ export interface RunTrySpot {
 export const heardNeed = (bars: number) => Math.max(0, bars - SLIPS_ALLOWED);
 
 const TRIES_KEY = 'gtr-stop-tries-v1';
+export const TRIES_EVENT = 'gtr-tries';
 const MAX_TRIES = 30;
 
 function readTries(): Record<string, StopTry[]> {
@@ -174,10 +175,14 @@ function readTries(): Record<string, StopTry[]> {
 
 export const loadTries = (lessonId: string): StopTry[] => readTries()[lessonId] ?? [];
 
+/** Every stop's tries, by lesson id. */
+export const loadAllTries = (): Record<string, StopTry[]> => readTries();
+
 export function recordTry(lessonId: string, t: StopTry): void {
   const all = readTries();
   all[lessonId] = [...(all[lessonId] ?? []), t].slice(-MAX_TRIES);
   localStorage.setItem(TRIES_KEY, JSON.stringify(all));
+  window.dispatchEvent(new Event(TRIES_EVENT));
   requestSync();
 }
 

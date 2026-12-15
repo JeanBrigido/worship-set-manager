@@ -321,3 +321,17 @@
 @media (prefers-reduced-motion: reduce) {
   .gtr-now { animation: none; }
 }
+
+/* Progress: weekly bars grow from the baseline, accuracy meters fill from the left. */
+.gtr-grow { transform-box: fill-box; transform-origin: bottom; animation: gtr-draw 0.7s cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+@keyframes gtr-meter-in {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+.gtr-meter-in { transform-origin: left; animation: gtr-meter-in 0.9s cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-grow,
+  .gtr-meter-in {
+    animation: none;
+  }
+}
