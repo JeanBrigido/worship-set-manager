@@ -24,6 +24,11 @@ export interface OnsetOptions {
   minGapMs?: number;
   /** Frames quieter than this RMS never start a sound. */
   minRms?: number;
+  /**
+   * Ignore everything above this frequency. Listening checks play a high
+   * tick and listen below it, so the tick is never taken for a strum.
+   */
+  maxHz?: number;
 }
 
 const FLUX_HISTORY = 24;
@@ -45,6 +50,9 @@ export class OnsetDetector {
   private readonly win: Float32Array;
   private readonly kLo: number;
   private readonly kHi: number;
+  /** Last bin used. */
+  private readonly kTop: number;
+  private readonly banded: boolean;
 
   /** The last `buf.length` samples; `start` is the absolute index of buf[0]. */
   private buf: Float32Array;
@@ -75,6 +83,8 @@ export class OnsetDetector {
     for (let i = 0; i < this.n; i++) this.win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (this.n - 1));
     this.kLo = Math.max(1, Math.floor((60 * this.n) / this.sr));
     this.kHi = Math.ceil((250 * this.n) / this.sr);
+    this.banded = !!opts.maxHz;
+    this.kTop = opts.maxHz ? Math.min(this.n / 2, Math.floor((opts.maxHz * this.n) / this.sr)) : this.n / 2;
     this.buf = new Float32Array(Math.max(this.n * 3, Math.round(0.12 * this.sr)));
     this.nextFrameEnd = this.n - 1;
   }
@@ -134,22 +144,28 @@ export class OnsetDetector {
       sq += s * s;
       re[i] = s * this.win[i]!;
     }
-    const rms = Math.sqrt(sq / n);
+    let rms = Math.sqrt(sq / n);
     fft(re, im);
     const bins = n / 2 + 1;
     const mag = new Float64Array(bins);
     let hiPower = 0;
+    let bandPower = 0;
     for (let k = 0; k < bins; k++) {
       const p = re[k]! * re[k]! + im[k]! * im[k]!;
-      if (k >= this.kHi) hiPower += p;
+      if (k >= this.kHi && k <= this.kTop) hiPower += p;
+      if (k >= this.kLo && k <= this.kTop) bandPower += p;
       mag[k] = Math.log1p(GAMMA * Math.sqrt(p));
     }
+    // With a top frequency, loudness is judged in the band too, so a loud tick
+    // above it can't make the band's quiet leakage look like a strum.
+    // (Parseval, with the Hann window's power gain of 0.375.)
+    if (this.banded) rms = Math.sqrt((2 * bandPower) / (n * n * 0.375));
     // SuperFlux: rise over the spectrum LAG frames back, widened across
     // neighboring bins, so ringing strings beating or bending don't count.
     let f = 0;
     if (this.past.length >= LAG) {
       const ref = this.past[this.past.length - LAG]!;
-      for (let k = this.kLo; k < bins - 1; k++) {
+      for (let k = this.kLo; k < Math.min(bins - 1, this.kTop); k++) {
         const r = Math.max(ref[k - 1]!, ref[k]!, ref[k + 1]!);
         f += Math.max(0, mag[k]! - r);
       }

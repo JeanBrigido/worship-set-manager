@@ -24,6 +24,8 @@ interface Kit {
   snare: ToneNS.NoiseSynth;
   hat: ToneNS.MetalSynth;
   click: ToneNS.Synth;
+  /** A high, soft-edged tick for listening checks: above where the guitar is heard, so it isn't taken for a strum. */
+  tick: ToneNS.Synth;
   pluck: ToneNS.PolySynth;
 }
 
@@ -68,6 +70,8 @@ function buildKit(T: Tone): Kit {
 
   const click = new T.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 } }).connect(master);
   click.volume.value = -8;
+  const tick = new T.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.004, decay: 0.04, sustain: 0, release: 0.02 } }).connect(master);
+  tick.volume.value = -6;
 
   const pluck = new T.PolySynth(T.FMSynth, {
     harmonicity: 2,
@@ -78,7 +82,7 @@ function buildKit(T: Tone): Kit {
   }).connect(reverb);
   pluck.volume.value = -8;
 
-  return { pad, bass, kick, snare, hat, click, pluck };
+  return { pad, bass, kick, snare, hat, click, tick, pluck };
 }
 
 let micsOpen = 0;
@@ -199,6 +203,8 @@ export interface LoopConfig {
   mix: LoopMix;
   /** Passed back with each beat, so the screen knows which config is sounding. */
   tag?: number;
+  /** Use the high listening tick for the click, so the mic can tell it from the guitar. */
+  listenTick?: boolean;
 }
 
 /**
@@ -213,6 +219,8 @@ export class LoopPlayer {
   private resetPending = false;
   private queued: Partial<LoopConfig> | null = null;
   playing = false;
+  /** Called as each beat is scheduled, with its audio-clock time and length, ahead of the sound. */
+  onSchedule: ((beatCount: number, time: number, beatLen: number) => void) | null = null;
 
   constructor(
     config: LoopConfig,
@@ -308,10 +316,12 @@ export class LoopPlayer {
           else k.hat.triggerAttackRelease(300, '32n', at, hit.velocity);
         }
       }
-      if (c.mix.click) k.click.triggerAttackRelease(pos.beat === 0 ? 1600 : 1000, 0.03, time, pos.beat === 0 ? 1 : 0.6);
+      if (c.mix.click && c.listenTick) k.tick.triggerAttackRelease(pos.beat === 0 ? 5500 : 4500, 0.03, time, pos.beat === 0 ? 1 : 0.7);
+      else if (c.mix.click) k.click.triggerAttackRelease(pos.beat === 0 ? 1600 : 1000, 0.03, time, pos.beat === 0 ? 1 : 0.6);
 
       const count = this.beat;
       const tag = c.tag;
+      this.onSchedule?.(count, time, beatLen);
       T.getDraw().schedule(() => this.onBeat(count, tag), time);
       this.beat++;
     }, '4n');
