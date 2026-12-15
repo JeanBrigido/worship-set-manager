@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/guitar/icons';
-import { Pick } from '@/components/guitar/Pick';
+import { Pick, PickMeter } from '@/components/guitar/Pick';
+import type { Celluloid } from '@/lib/guitar/pick';
 import { BackLink } from '@/components/guitar/ui';
 import { LEVELS, levelLessons } from '@/lib/guitar/course/course';
 import type { CourseState } from '@/lib/guitar/course/progress';
@@ -13,7 +14,6 @@ import { type WorkSpot, lessonsPassed } from '@/lib/guitar/practice/useReport';
 import { COURSE } from '@/lib/guitar/course/course';
 
 const AMBER = '#E0942F';
-const AMBER_SOFT = '#F0C98F';
 const MINT = '#33BFA0';
 const INK = '#1E1B2E';
 const MUTED = '#615D77';
@@ -22,10 +22,10 @@ const RULE = '#DAD5E3';
 /** The progress pages' top bar: back, and the title in the middle. */
 export function ProgressHeader({ title = 'Your progress', back = '/' }: { title?: string; back?: string }) {
   return (
-    <div className="flex min-h-[52px] items-center justify-between">
-      <BackLink href={back} label={back === '/' ? 'Back to Today' : 'Back to your progress'} />
-      <h1 className="font-display text-[20px] font-extrabold">{title}</h1>
-      <span className="w-9" />
+    <div className="grid min-h-12 grid-cols-[48px_1fr_48px] items-center">
+      <BackLink href={back} label={back === '/' ? 'Back to Today' : back === '/you' ? 'Back to You' : 'Back to your progress'} />
+      <h1 className="text-center font-display text-[22px] font-extrabold">{title}</h1>
+      <span />
     </div>
   );
 }
@@ -37,8 +37,8 @@ export function Section({ title, note, children }: { title: string; note?: React
   return (
     <section className="mt-5">
       <div className="flex items-baseline justify-between px-0.5">
-        <h2 className="font-display text-[19px] font-extrabold">{title}</h2>
-        {note ? <span className="text-[13px] font-bold text-gtr-muted">{note}</span> : null}
+        <h2 className="font-display text-[20px] font-extrabold">{title}</h2>
+        {note ? <span className="text-[13px] text-gtr-muted">{note}</span> : null}
       </div>
       <div className="mt-2">{children}</div>
     </section>
@@ -75,48 +75,34 @@ export function LevelCard({ course }: { course: CourseState }) {
   );
 }
 
-/** XP each week: thin bars on a baseline, this week in full amber and labeled. */
+/** A week's label: the month on the first week that starts in it, else the day. */
+function weekLabel(d: Date, prev: Date | undefined): string {
+  return !prev || prev.getMonth() !== d.getMonth() ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : String(d.getDate());
+}
+
+/** XP each week: rounded bars on a baseline, this week in amber. */
 export function XpBars({ weeks }: { weeks: XpWeek[] }) {
-  const w = 326;
-  const h = 96;
-  const gap = 8;
+  const w = 318;
+  const h = 110;
   const n = weeks.length;
-  const bw = (w - gap * (n - 1)) / n;
-  const top = 16;
-  const base = h - 18;
+  const gap = n > 1 ? (w - 30 * n) / (n - 1) : 0;
+  const base = 86;
   const max = Math.max(1, ...weeks.map((x) => x.xp));
   return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      className="block w-full"
-      role="img"
-      aria-label={`XP each week, oldest first: ${weeks.map((x) => `${x.xp}`).join(', ')}`}
-    >
+    <svg viewBox={`0 0 ${w} ${h}`} className="block w-full overflow-visible" role="img" aria-label={`XP each week, oldest first: ${weeks.map((x) => `${x.xp}`).join(', ')}`}>
       <line x1="0" y1={base} x2={w} y2={base} stroke={RULE} strokeWidth="1" />
       {weeks.map((x, i) => {
-        const left = i * (bw + gap);
-        const bh = ((base - top) * x.xp) / max;
+        const left = i * (30 + gap);
+        const bh = x.xp > 0 ? Math.max(4, Math.round((76 * x.xp) / max)) : 0;
         const last = i === n - 1;
         return (
           <g key={i}>
             <title>{`Week of ${x.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${x.xp} XP`}</title>
-            {x.xp > 0 ? (
-              <path
-                className="gtr-grow"
-                style={{ animationDelay: `${i * 60}ms` }}
-                d={`M${left} ${base} V${base - bh + 4} Q${left} ${base - bh} ${left + 4} ${base - bh} H${left + bw - 4} Q${left + bw} ${base - bh} ${left + bw} ${base - bh + 4} V${base} Z`}
-                fill={last ? AMBER : AMBER_SOFT}
-              />
-            ) : (
-              <line x1={left + 2} y1={base - 1} x2={left + bw - 2} y2={base - 1} stroke="#C9C2D6" strokeWidth="2" strokeDasharray="2 3" />
+            {bh ? <rect className="gtr-grow" style={{ animationDelay: `${i * 50}ms` }} x={left} y={base - bh} width="30" height={bh} rx="6" fill={last ? AMBER : '#C9C2D6'} /> : (
+              <line x1={left + 3} y1={base - 1.5} x2={left + 27} y2={base - 1.5} stroke="#C9C2D6" strokeWidth="2" strokeDasharray="2 3" />
             )}
-            {last ? (
-              <text x={left + bw / 2} y={base - bh - 5} textAnchor="middle" fontSize="12" fontWeight="800" fill={INK}>
-                {x.xp}
-              </text>
-            ) : null}
-            <text x={left + bw / 2} y={h - 3} textAnchor="middle" fontSize="10.5" fontWeight={last ? 700 : 500} fill={last ? INK : MUTED}>
-              {last ? 'Now' : shortDate(x.start)}
+            <text x={left + 15} y={h - 6} textAnchor="middle" fontSize="11" fontWeight={last ? 600 : 400} fill={last ? INK : MUTED}>
+              {last ? 'Now' : weekLabel(x.start, weeks[i - 1]?.start)}
             </text>
           </g>
         );
@@ -133,31 +119,34 @@ export function Meter({ pct, tone = 'mint' }: { pct: number; tone?: 'mint' | 'am
   );
 }
 
-function Trend({ skill }: { skill: Skill }) {
-  if (skill.pct === null) return <span className="w-9 flex-none" />;
-  if (skill.before === null) return <span className="w-9 flex-none text-right text-[12px] font-bold text-gtr-muted">new</span>;
+const SKILL_PICK: Record<Skill['id'], Celluloid> = { changes: 'mint', runs: 'amber', neck: 'cherry', ear: 'tortoise' };
+
+function trendText(skill: Skill): string {
+  if (skill.pct === null || skill.before === null) return '';
   const d = skill.pct - skill.before;
-  return (
-    <span className={`flex w-9 flex-none items-center justify-end text-[12px] font-bold ${d > 0 ? 'text-[#1F8A72]' : 'text-gtr-muted'}`}>
-      {d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0'}
-    </span>
-  );
+  return d > 0 ? `, up ${d} on last month` : d < 0 ? `, down ${-d} on last month` : ', same as last month';
 }
 
-/** One skill's accuracy: name, how much was heard, a meter and the change on last month. */
+/** One skill's accuracy: a pick filled to it, how much was heard and the change on last month. */
 export function SkillRow({ skill, href, last }: { skill: Skill; href: string; last?: boolean }) {
+  const none = skill.pct === null;
   return (
     <Link
       href={href}
-      className={`gtr-press flex min-h-[58px] items-center gap-2.5 text-gtr-ink no-underline hover:text-gtr-ink ${last ? '' : 'border-b border-gtr-rule'}`}
+      className={`gtr-press flex min-h-[56px] items-center gap-3 px-4 py-1.5 text-gtr-ink no-underline hover:text-gtr-ink ${last ? '' : 'border-b border-gtr-rule'}`}
     >
+      {none ? (
+        <Pick size={28} fill="none" dashed />
+      ) : (
+        <PickMeter value={skill.pct! / 100} size={28} fill={SKILL_PICK[skill.id]} label={`${skill.pct}%`} />
+      )}
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-extrabold">{skill.name}</span>
-        <span className="block text-[12.5px] text-gtr-muted">{skill.pct === null ? (skill.of ? `${skill.count}, not enough yet` : 'Nothing heard yet') : skill.count}</span>
+        <span className="block text-[15px] font-semibold leading-[1.3]">{skill.name}</span>
+        <span className="block text-[13px] leading-[1.35] text-gtr-muted">
+          {none ? (skill.of ? `${skill.count}, not enough yet` : 'Nothing heard yet') : `${skill.count}${trendText(skill)}`}
+        </span>
       </span>
-      {skill.pct === null ? null : <Meter pct={skill.pct} />}
-      <span className="w-11 flex-none text-right font-display text-[18px] font-black">{skill.pct === null ? '–' : `${skill.pct}%`}</span>
-      <Trend skill={skill} />
+      <span className="flex-none text-right font-display text-[22px] font-extrabold tabular-nums">{none ? '–' : `${skill.pct}%`}</span>
     </Link>
   );
 }
@@ -165,17 +154,16 @@ export function SkillRow({ skill, href, last }: { skill: Skill; href: string; la
 /** Something to work on, with its fix one tap away. */
 export function WorkRow({ spot, last }: { spot: WorkSpot; last?: boolean }) {
   return (
-    <div className={`flex items-center gap-3 py-[11px] ${last ? '' : 'border-b border-gtr-rule'}`}>
-      <Pick size={24} fill="amber" tilt="right" />
+    <div className={`flex items-center gap-3 px-4 py-2.5 ${last ? '' : 'border-b border-gtr-rule'}`}>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-extrabold leading-snug">{spot.title}</span>
-        <span className="block text-[12.5px] leading-snug text-gtr-muted">
+        <span className="block text-[15px] font-semibold leading-[1.3]">{spot.title}</span>
+        <span className="block text-[13px] leading-[1.35] text-gtr-muted">
           {spot.area}. {spot.why}
         </span>
       </span>
       <Link
         href={spot.href}
-        className="gtr-press flex h-9 flex-none items-center rounded-xl bg-gtr-lining px-3 text-[13px] font-extrabold text-gtr-ink no-underline hover:text-gtr-ink"
+        className="gtr-press flex h-11 flex-none items-center rounded-xl bg-gtr-ink px-3.5 text-[15px] font-semibold text-white no-underline hover:text-white"
       >
         {spot.action}
       </Link>

@@ -89,7 +89,7 @@ function TunerButton() {
 }
 
 /** Where you are: this level's pick filling as its stops clear. */
-function LevelTile({ course, xpWeek }: { course: CourseState; xpWeek: number | null }) {
+function LevelTile({ course }: { course: CourseState }) {
   const lesson = course.next;
   if (!lesson) {
     return (
@@ -120,7 +120,6 @@ function LevelTile({ course, xpWeek }: { course: CourseState; xpWeek: number | n
           {cleared} <span className="text-[18px] font-semibold text-gtr-muted">of {stops.length} stops</span>
         </span>
         <span className="mt-1.5 block text-[15px] leading-snug text-gtr-text">
-          {xpWeek !== null && xpWeek > 0 ? `${xpWeek.toLocaleString()} XP this week. ` : ''}
           {stops.length - cleared === 1 ? 'One stop to the pick.' : `${stops.length - cleared} stops to the pick.`}
         </span>
       </span>
@@ -129,21 +128,50 @@ function LevelTile({ course, xpWeek }: { course: CourseState; xpWeek: number | n
 }
 
 /** Days in a row, and this week's practice days as picks. */
-function StreakTile({ streak, done, goal, loaded }: { streak: number; done: number; goal: number; loaded: boolean }) {
+function StreakTile({
+  streak,
+  done,
+  goal,
+  loaded,
+  xp,
+  changes,
+}: {
+  streak: number;
+  done: number;
+  goal: number;
+  loaded: boolean;
+  /** XP since Monday, once the report has loaded. */
+  xp: number | null;
+  /** Changes in time over the last 30 days, or null before enough were heard. */
+  changes: number | null;
+}) {
   return (
-    <Link href="/progress" className={`gtr-press mt-2.5 flex items-center justify-between gap-2.5 px-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink ${TILE}`}>
-      <span>
-        <span className="block font-display text-[22px] font-extrabold leading-[1.1]">
-          {!loaded ? ' ' : streak > 1 ? `${streak} days in a row` : streak === 1 ? '1 day so far' : 'Start a streak today'}
+    <Link href="/progress" className={`gtr-press mt-2.5 block px-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink ${TILE}`}>
+      <span className="flex items-center justify-between gap-2.5">
+        <span>
+          <span className="block font-display text-[22px] font-extrabold leading-[1.1]">
+            {!loaded ? ' ' : streak > 1 ? `${streak} days in a row` : streak === 1 ? '1 day so far' : 'Start a streak today'}
+          </span>
+          <span className="mt-0.5 block text-[13px] text-gtr-muted">
+            This week: {done} of {goal} practice days
+          </span>
         </span>
-        <span className="mt-0.5 block text-[13px] text-gtr-muted">
-          This week: {done} of {goal} practice days
+        <span className="flex flex-none gap-1" role="img" aria-label={`This week: ${done} of ${goal} practice days`}>
+          {Array.from({ length: goal }, (_, i) => (
+            <Pick key={i} size={23} fill={i < done ? LEVEL_PICKS[i % LEVEL_PICKS.length] : 'card'} dashed={i >= done} />
+          ))}
         </span>
       </span>
-      <span className="flex flex-none gap-1" role="img" aria-label={`This week: ${done} of ${goal} practice days`}>
-        {Array.from({ length: goal }, (_, i) => (
-          <Pick key={i} size={23} fill={i < done ? LEVEL_PICKS[i % LEVEL_PICKS.length] : 'card'} dashed={i >= done} />
-        ))}
+      <span className="mt-2 flex items-center gap-4 whitespace-nowrap border-t border-gtr-rule pt-2">
+        <span>
+          <span className="font-display text-[18px] font-extrabold tabular-nums">{xp === null ? '–' : xp.toLocaleString()}</span>{' '}
+          <span className="text-[13px] text-gtr-muted">XP this week</span>
+        </span>
+        <span>
+          <span className="font-display text-[18px] font-extrabold tabular-nums">{changes === null ? '–' : `${changes}%`}</span>{' '}
+          <span className="text-[13px] text-gtr-muted">changes in time</span>
+        </span>
+        <Icon name="chevron" size={18} className="ml-auto flex-none text-gtr-faint" />
       </span>
     </Link>
   );
@@ -261,8 +289,15 @@ export default function TodayPage() {
 
       {course.ready && !course.fresh ? (
         <>
-          <LevelTile course={course} xpWeek={report.ready ? xpThisWeek(report) : null} />
-          <StreakTile streak={streak} done={done} goal={goal} loaded={loaded} />
+          <LevelTile course={course} />
+          <StreakTile
+            streak={streak}
+            done={done}
+            goal={goal}
+            loaded={loaded}
+            xp={report.ready ? xpThisWeek(report) : null}
+            changes={report.ready ? (report.skills.find((x) => x.id === 'changes')?.pct ?? null) : null}
+          />
         </>
       ) : null}
 

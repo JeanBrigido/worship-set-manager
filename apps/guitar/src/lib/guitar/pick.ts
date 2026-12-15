@@ -29,7 +29,7 @@ export const DARK_PICKS: ReadonlySet<Celluloid> = new Set<Celluloid>(['tortoise'
 /** Each course level earns its own pick, in this order. Blender renders one of each. */
 export const LEVEL_PICKS: readonly Celluloid[] = ['tortoise', 'cherry', 'mint', 'pearloid', 'amber', 'onyx'];
 
-const PICK_NAMES: Record<Celluloid, string> = {
+export const PICK_NAMES: Record<Celluloid, string> = {
   tortoise: 'tortoiseshell',
   cherry: 'cherry',
   mint: 'mint',

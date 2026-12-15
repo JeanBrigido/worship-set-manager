@@ -121,11 +121,22 @@ export function LevelPick({ n, earned, size = 36 }: { n: number; earned: boolean
 export const syncDot = (s: SyncStatus) => (s === 'offline' || s === 'error' ? '#E0942F' : '#33BFA0');
 
 /** The signed-in person's initial in an ink circle, with the sync dot. */
-export function Avatar({ name, size = 40, sync }: { name: string | null | undefined; size?: number; sync?: SyncStatus }) {
+export function Avatar({
+  name,
+  size = 40,
+  sync,
+  tone = 'ink',
+}: {
+  name: string | null | undefined;
+  size?: number;
+  sync?: SyncStatus;
+  /** Ink with a white letter, or a white disc with an ink letter. */
+  tone?: 'ink' | 'card';
+}) {
   const initial = (name?.trim()[0] ?? '?').toUpperCase();
   return (
     <span
-      className="relative inline-flex flex-none items-center justify-center rounded-full bg-gtr-ink font-display font-black text-white"
+      className={`relative inline-flex flex-none items-center justify-center rounded-full font-display ${tone === 'ink' ? 'bg-gtr-ink font-black text-white' : 'bg-gtr-card font-extrabold text-gtr-ink'}`}
       style={{ width: size, height: size, fontSize: size * 0.45 }}
     >
       {initial}
