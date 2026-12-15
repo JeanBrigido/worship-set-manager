@@ -12,15 +12,27 @@ import { type AccidentalStyle } from './notes';
 export interface Segment<C> {
   chord: C | null;
   lyric: string;
+  /** Parse only: the text as pasted, when it wasn't a clean chord and had to be read as one. */
+  typed?: string;
+  /** Import only: the chord was looked at and kept, so it's no longer flagged. */
+  checked?: boolean;
 }
 
 export interface Line<C> {
   segments: Segment<C>[];
+  /** Parse only: the paste lost its spacing, so the chords were spread over the words. */
+  spread?: boolean;
 }
 
 export interface Section<C> {
   name: string;
   lines: Line<C>[];
+  /** How many times the section is played in a row ("Coro x2"). Absent means once. */
+  repeat?: number;
+  /** Parse only: the name was worked out rather than read from a label. */
+  guess?: 'likely' | 'unsure';
+  /** Parse only: the name the app would suggest for an unsure section. */
+  suggest?: string;
 }
 
 export interface SongMeta {
@@ -33,7 +45,16 @@ export interface SongMeta {
   time?: string;
   copyright?: string;
   ccli?: string;
+  /** Songwriter, when the source names one apart from the artist ("AUTOR:"). */
+  author?: string;
 }
+
+/**
+ * What each pasted line was read as, for showing the paste back: chords, words,
+ * a section label, a line read into the song's details (title, capo), a line
+ * left out (site code, songwriter, tab), or blank.
+ */
+export type LineKind = 'chords' | 'words' | 'label' | 'used' | 'skip' | 'blank';
 
 export type ChartFormat = 'chordpro' | 'chords-over-lyrics';
 
@@ -42,6 +63,10 @@ export interface ParsedChart {
   meta: SongMeta;
   sections: Section<Chord>[];
   warnings: string[];
+  /** Tab lines that were left out. */
+  tabLines?: number;
+  /** Chords over lyrics only: what each input line was read as, in order. */
+  lineKinds?: LineKind[];
 }
 
 /** What gets stored. `v` lets the format change later without guessing. */
@@ -53,6 +78,7 @@ export interface NumberChart {
 export function mapChart<A, B>(sections: readonly Section<A>[], fn: (chord: A) => B): Section<B>[] {
   return sections.map((section) => ({
     name: section.name,
+    ...(section.repeat && section.repeat > 1 ? { repeat: section.repeat } : {}),
     lines: section.lines.map((line) => ({
       segments: line.segments.map((seg) => ({
         chord: seg.chord === null ? null : fn(seg.chord),
@@ -115,7 +141,7 @@ export function chartToChordPro(sections: readonly Section<Chord>[], meta: SongM
   if (meta.time) out.push(`{time: ${meta.time}}`);
   for (const section of sections) {
     if (out.length) out.push('');
-    out.push(`{c: ${section.name}}`);
+    out.push(`{c: ${section.name}${section.repeat && section.repeat > 1 ? ` x${section.repeat}` : ''}}`);
     for (const line of section.lines) {
       out.push(line.segments.map((s) => (s.chord ? `[${formatChord(s.chord)}]` : '') + s.lyric).join('').trimEnd());
     }

@@ -7,6 +7,7 @@ describe('isBlockedHost', () => {
     expect(isBlockedHost('ultimate-guitar.com')).toBe(true);
     expect(isBlockedHost('songselect.ccli.com')).toBe(true);
     expect(isBlockedHost('chordify.net')).toBe(true);
+    expect(isBlockedHost('acordes.lacuerda.net')).toBe(true);
   });
 
   it('allows other sites and look-alikes', () => {
