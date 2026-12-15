@@ -151,12 +151,24 @@ const META_KEY = 'gtr-progress-sync-v1';
 export interface Storage {
   get(key: string): string | null;
   set(key: string, value: string): void;
+  remove(key: string): void;
 }
 
 const browserStorage: Storage = {
   get: (k) => (typeof localStorage === 'undefined' ? null : localStorage.getItem(k)),
   set: (k, v) => localStorage.setItem(k, v),
+  remove: (k) => localStorage.removeItem(k),
 };
+
+/** The account this phone last synced for, if it's not this one. */
+function otherUser(s: Storage, user: string | null): boolean {
+  try {
+    const m = JSON.parse(s.get(META_KEY) ?? 'null') as Partial<SyncMeta> | null;
+    return !!m?.user && m.user !== user;
+  } catch {
+    return false;
+  }
+}
 
 function readMeta(s: Storage, user: string | null): SyncMeta {
   const fresh: SyncMeta = { user, cursor: null, synced: {} };
@@ -257,6 +269,20 @@ export async function syncProgress(call: Call, user: string | null, s: Storage =
     serverTime: string;
   };
 
+  // The progress here belongs to another account: show this one's, send none of it.
+  if (otherUser(s, user)) {
+    const byKey = new Map(items.map((r) => [r.key, r]));
+    for (const key of Object.keys(PROGRESS_KEYS)) {
+      const r = byKey.get(key);
+      if (r) writeLocal(s, key, r.value);
+      else s.remove(key);
+      meta.synced[key] = text(r?.value);
+    }
+    s.set(META_KEY, JSON.stringify({ user, cursor: serverTime, synced: meta.synced }));
+    announce(Object.keys(PROGRESS_KEYS));
+    return;
+  }
+
   const { send, changed } = reconcile(s, items, meta.synced);
   for (const batch of batches(send)) {
     const at = new Date().toISOString();
@@ -275,8 +301,12 @@ export async function syncProgress(call: Call, user: string | null, s: Storage =
   }
   s.set(META_KEY, JSON.stringify({ user, cursor: serverTime, synced: meta.synced }));
 
-  if (changed.length && typeof window !== 'undefined') {
-    for (const key of Array.from(new Set(changed))) window.dispatchEvent(new StorageEvent('storage', { key }));
-    for (const e of STORE_EVENTS) window.dispatchEvent(new Event(e));
-  }
+  announce(changed);
+}
+
+/** Lets open screens reload what sync wrote. */
+function announce(keys: readonly string[]): void {
+  if (!keys.length || typeof window === 'undefined') return;
+  for (const key of Array.from(new Set(keys))) window.dispatchEvent(new StorageEvent('storage', { key }));
+  for (const e of STORE_EVENTS) window.dispatchEvent(new Event(e));
 }

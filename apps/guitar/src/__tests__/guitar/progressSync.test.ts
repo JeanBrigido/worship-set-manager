@@ -18,6 +18,7 @@ function memory(init: Record<string, string> = {}): Storage & { data: Record<str
     data,
     get: (k) => (k in data ? data[k]! : null),
     set: (k, v) => void (data[k] = v),
+    remove: (k) => void delete data[k],
   };
 }
 
@@ -244,5 +245,34 @@ describe('syncProgress', () => {
     await syncProgress(call, 'u1', s);
     await syncProgress(call, 'u2', s);
     expect(urls.map((u) => u.includes('since='))).toEqual([false, true, false]);
+  });
+
+  it('a phone that synced for another account takes this one’s progress and sends none', async () => {
+    const s = memory({
+      'wsm-guitar-course-done': '["a"]',
+      'gtr-start-v1': 'placed',
+      'gtr-progress-sync-v1': JSON.stringify({ user: 'u1', cursor: 'x', synced: {} }),
+    });
+    const methods: string[] = [];
+    const call = async (_url: string, init?: RequestInit) => {
+      methods.push(init?.method ?? 'GET');
+      return { data: { items: [item('wsm-guitar-course-done', ['z'])], serverTime: '2026-12-15T12:00:00.000Z' } };
+    };
+    await syncProgress(call, 'u2', s);
+    expect(methods).toEqual(['GET']);
+    expect(s.data['wsm-guitar-course-done']).toBe('["z"]');
+    expect(s.data['gtr-start-v1']).toBeUndefined();
+  });
+
+  it('a phone used signed out sends its progress to the account it signs into', async () => {
+    const s = memory({ 'wsm-guitar-course-done': '["a"]' });
+    const methods: string[] = [];
+    const call = async (_url: string, init?: RequestInit) => {
+      methods.push(init?.method ?? 'GET');
+      if (init?.method === 'PUT') return { data: { items: JSON.parse(String(init.body)).items } };
+      return { data: { items: [], serverTime: '2026-12-15T12:00:00.000Z' } };
+    };
+    await syncProgress(call, 'u1', s);
+    expect(methods).toEqual(['GET', 'PUT']);
   });
 });
