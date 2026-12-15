@@ -1,4 +1,5 @@
 import { SLIPS_ALLOWED } from '@/lib/listen/barGrade';
+import { requestSync } from '@/lib/guitar/sync';
 import { type CheckSpec, COURSE, type CourseLesson, LEVELS, checkSummary, levelLessons } from './course';
 
 /**
@@ -177,6 +178,7 @@ export function recordTry(lessonId: string, t: StopTry): void {
   const all = readTries();
   all[lessonId] = [...(all[lessonId] ?? []), t].slice(-MAX_TRIES);
   localStorage.setItem(TRIES_KEY, JSON.stringify(all));
+  requestSync();
 }
 
 /** A stop that had goes but didn't clear: the warm-up slows it down. */

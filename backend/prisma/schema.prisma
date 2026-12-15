@@ -40,6 +40,7 @@ model User {
   guitarSongs         GuitarSong[]
   guitarPractice      GuitarPracticeEntry[]
   guitarDrillStats    GuitarDrillStat[]
+  guitarProgress      GuitarProgress[]
 }
 
 /// ///////////////////////////////////////////////////
@@ -475,6 +476,22 @@ model GuitarDrillStat {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, itemId])
+  @@index([userId, updatedAt])
+}
+
+/// Other guitar progress kept per user, one JSON value per key: course
+/// choices, stop tries, heard changes, play-along bests, set runs, week goal.
+/// The device merges and sends whole values; the newer device edit wins.
+model GuitarProgress {
+  userId          String
+  /// The device's storage key, e.g. "gtr-stop-tries-v1".
+  key             String
+  value           Json
+  clientUpdatedAt DateTime
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
   @@index([userId, updatedAt])
 }
 
