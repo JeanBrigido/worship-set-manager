@@ -77,8 +77,27 @@ export function openDoubts(sections: readonly Section<Chord>[], key: Key): Chord
   return chordDoubts(sections, key).filter((d) => !sections[d.section]?.lines[d.line]?.segments[d.segment]?.checked);
 }
 
+const RAISED: Record<string, string> = {
+  '0': '⁰',
+  '1': '¹',
+  '2': '²',
+  '3': '³',
+  '4': '⁴',
+  '5': '⁵',
+  '6': '⁶',
+  '7': '⁷',
+  '8': '⁸',
+  '9': '⁹',
+};
+
+/** "5(7)" to "5⁷", raised like the chart shows extensions. */
+export function raiseExtensions(text: string): string {
+  return text.replace(/\((\d+)\)/g, (_, d: string) => d.replace(/\d/g, (x) => RAISED[x]!));
+}
+
+/** A chord's number for running text: "5⁷", raised like the chart shows it, not "5(7)". */
 export function numberText(chord: Chord, key: Key): string {
-  return formatNumber(chordToNumber(chord, key), 'unicode');
+  return raiseExtensions(formatNumber(chordToNumber(chord, key), 'unicode'));
 }
 
 /** The six chords of the major key, 1 to 6m. */
@@ -164,6 +183,17 @@ export function setChord(sections: readonly Section<Chord>[], at: Spot, chord: C
     g.checked = true;
     delete g.typed;
   }
+  return out;
+}
+
+/** Marks every chord in a section as looked at and kept. */
+export function keepSection(sections: readonly Section<Chord>[], index: number): Section<Chord>[] {
+  const out = clone(sections);
+  out[index]?.lines.forEach((l) =>
+    l.segments.forEach((g) => {
+      if (g.chord) g.checked = true;
+    }),
+  );
   return out;
 }
 
