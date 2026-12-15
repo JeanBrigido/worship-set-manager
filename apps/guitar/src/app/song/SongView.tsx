@@ -154,6 +154,9 @@ export function SongView({ id }: { id: string }) {
             {activeCapo ? `, capo ${activeCapo}` : ''}
           </button>
         ) : null}
+        <Link href={`/along/song?id=${song.id}`} className="text-gtr-ink hover:text-gtr-ink">
+          Play along with the band
+        </Link>
         <Link href={`/song/edit?id=${song.id}`} className="text-gtr-ink hover:text-gtr-ink">
           {song.builtIn ? 'Edit a copy' : 'Edit'}
         </Link>

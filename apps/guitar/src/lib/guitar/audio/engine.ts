@@ -2,6 +2,7 @@
 
 import { type Chord, bassMidi, drumBar, loopPosition, padVoicing } from '@wsm/theory';
 import type * as ToneNS from 'tone';
+import { songPosition } from '../along/along';
 
 /**
  * All sound in the guitar section is made here, in the browser, with Tone.js:
@@ -205,6 +206,18 @@ export interface LoopConfig {
   tag?: number;
   /** Use the high listening tick for the click, so the mic can tell it from the guitar. */
   listenTick?: boolean;
+  /** Beats each chord lasts, for a song played through: overrides barsPerChord, and chords may change mid-bar. */
+  lengths?: number[];
+  /** Click-only beats before the first chord. Beat counts passed back include them. */
+  countIn?: number;
+}
+
+/** Where a beat falls in the loop or song; null during the count-in. */
+function positionOf(beat: number, c: LoopConfig): { chord: number; beat: number; beatInChord: number } | null {
+  const n = beat - (c.countIn ?? 0);
+  if (n < 0) return null;
+  if (c.lengths) return songPosition(n, c.lengths, c.beatsPerBar);
+  return loopPosition(n, { chords: c.chords.length, beatsPerBar: c.beatsPerBar, barsPerChord: c.barsPerChord });
 }
 
 /**
@@ -285,11 +298,12 @@ export class LoopPlayer {
         this.resetPending = false;
         transport.timeSignature = c.beatsPerBar;
       }
-      const shape = { chords: c.chords.length, beatsPerBar: c.beatsPerBar, barsPerChord: c.barsPerChord };
-      const pos = loopPosition(this.beat, shape);
-      const chord = c.chords[pos.chord];
       const beatLen = 60 / transport.bpm.value;
       const eighth = beatLen / 2;
+      const at = positionOf(this.beat, c);
+      // Count-in: the click alone, counting the bar.
+      const pos = at ?? { chord: -1, beat: this.beat % c.beatsPerBar, beatInChord: -1 };
+      const chord = at ? c.chords[pos.chord] : undefined;
 
       if (chord && pos.beatInChord === 0) {
         k.pad.releaseAll(time);
@@ -303,11 +317,11 @@ export class LoopPlayer {
       }
       if (chord && c.mix.bass) {
         const root = bassMidi(chord);
-        if (pos.beat === 0) k.bass.triggerAttackRelease(freq(T, root), beatLen * 1.8, time, 0.9);
+        if (pos.beat === 0 || pos.beatInChord === 0) k.bass.triggerAttackRelease(freq(T, root), beatLen * 1.8, time, 0.9);
         else if (c.beatsPerBar === 4 && pos.beat === 2) k.bass.triggerAttackRelease(freq(T, root), beatLen * 0.9, time, 0.7);
         else if (c.beatsPerBar === 4 && pos.beat === 3) k.bass.triggerAttackRelease(freq(T, root + 12), beatLen * 0.45, time + eighth, 0.5);
       }
-      if (c.mix.drums) {
+      if (c.mix.drums && at) {
         for (const hit of drumBar(c.beatsPerBar)) {
           if (Math.floor(hit.eighth / 2) !== pos.beat) continue;
           const at = time + (hit.eighth % 2) * eighth;
@@ -316,8 +330,9 @@ export class LoopPlayer {
           else k.hat.triggerAttackRelease(300, '32n', at, hit.velocity);
         }
       }
-      if (c.mix.click && c.listenTick) k.tick.triggerAttackRelease(pos.beat === 0 ? 5500 : 4500, 0.03, time, pos.beat === 0 ? 1 : 0.7);
-      else if (c.mix.click) k.click.triggerAttackRelease(pos.beat === 0 ? 1600 : 1000, 0.03, time, pos.beat === 0 ? 1 : 0.6);
+      const clickOn = c.mix.click || !at;
+      if (clickOn && c.listenTick) k.tick.triggerAttackRelease(pos.beat === 0 ? 5500 : 4500, 0.03, time, pos.beat === 0 ? 1 : 0.7);
+      else if (clickOn) k.click.triggerAttackRelease(pos.beat === 0 ? 1600 : 1000, 0.03, time, pos.beat === 0 ? 1 : 0.6);
 
       const count = this.beat;
       const tag = c.tag;
