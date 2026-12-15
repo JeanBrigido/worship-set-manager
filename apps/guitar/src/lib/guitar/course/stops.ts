@@ -1,5 +1,5 @@
 import { SLIPS_ALLOWED } from '@/lib/listen/barGrade';
-import { type CheckSpec, COURSE, type CourseLesson, LEVELS, levelLessons } from './course';
+import { type CheckSpec, COURSE, type CourseLesson, LEVELS, checkSummary, levelLessons } from './course';
 
 /**
  * A level is a path of stops, one per lesson, cleared in order. The session
@@ -130,6 +130,8 @@ export function clearLine(check: CheckSpec): string {
       return `${check.need} of ${check.of} right.`;
     case 'self':
       return 'You tick off each thing once you’ve really done it.';
+    case 'run':
+      return `${checkSummary(check)}, heard by the app. Two slips a run are fine.`;
   }
 }
 
@@ -141,6 +143,16 @@ export interface StopTry {
   /** What a clean go needs. */
   need: number;
   clean: boolean;
+  /** A scale run's spot that slipped most, for the fix round. */
+  spot?: RunTrySpot;
+}
+
+/** Where a run slipped: which run of the check, and the notes around the slips. */
+export interface RunTrySpot {
+  run: number;
+  from: number;
+  to: number;
+  where: string;
 }
 
 /** Changes a heard minute needs to land to be clean. */
@@ -173,10 +185,23 @@ export function needsEasing(tries: readonly StopTry[], now: number): boolean {
   return before.length > 0 && !before.some((t) => t.clean);
 }
 
-/** The check at a slower tempo, for the warm-up. Only clean checks have one. */
-export function easedCheck(check: CheckSpec): Extract<CheckSpec, { kind: 'clean' }> | null {
-  return check.kind === 'clean' ? { ...check, bpm: Math.max(50, check.bpm - EASE_BY), minutes: 1 } : null;
+export type EasedCheck = Extract<CheckSpec, { kind: 'clean' | 'run' }>;
+
+/** The check at a slower tempo, for the warm-up. Heard checks have one: a minute, or the first run. */
+export function easedCheck(check: CheckSpec): EasedCheck | null {
+  if (check.kind === 'clean') return { ...check, bpm: Math.max(50, check.bpm - EASE_BY), minutes: 1 };
+  if (check.kind === 'run') return { ...check, runs: check.runs.slice(0, 1).map((r) => ({ ...r, findRoot: false })), bpm: Math.max(50, check.bpm - EASE_BY) };
+  return null;
 }
+
+/** The latest spot a run check slipped on, if its latest go had one. */
+export function lastRunSpot(tries: readonly StopTry[]): RunTrySpot | null {
+  const t = tries.at(-1);
+  return t && !t.clean && t.spot ? t.spot : null;
+}
+
+/** The fix round's tempo for a slipped spot. */
+export const FIX_SLOWER = 10;
 
 /** "Almost: 13 of 15", from this session's best go. */
 export function bestTry(tries: readonly StopTry[]): StopTry | null {
