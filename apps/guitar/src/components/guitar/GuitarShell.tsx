@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
 import { setSyncEnabled, syncNow } from '@/lib/guitar/sync';
 
@@ -36,19 +36,71 @@ function SyncBridge() {
   return null;
 }
 
-/** Offline support: the service worker only exists in production builds. */
-function useServiceWorker() {
+/** Don't ask the server for a new version more than once a minute. */
+const UPDATE_CHECK_MS = 60_000;
+
+/**
+ * Offline support, and getting new releases onto the phone. The service worker
+ * only exists in production builds.
+ *
+ * An installed app on a phone is resumed, not reloaded, so it never asks for a
+ * new worker by itself: check whenever it comes back to the screen. When a new
+ * version takes over (the worker skips waiting and claims the page), reload,
+ * but never in the middle of something: only while the app is hidden, when it
+ * comes back, or on the next move to another screen.
+ */
+function useServiceWorker(pathname: string) {
+  const pending = useRef(false);
+
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
-      console.warn('Guitar offline support unavailable', err);
-    });
+    const sw = navigator.serviceWorker;
+    // The first install also takes over the page; that isn't a new version.
+    const hadController = Boolean(sw.controller);
+    let reg: ServiceWorkerRegistration | null = null;
+    let lastCheck = Date.now();
+
+    sw.register('/sw.js', { scope: '/' })
+      .then((r) => {
+        reg = r;
+      })
+      .catch((err) => {
+        console.warn('Guitar offline support unavailable', err);
+      });
+
+    const onNewVersion = () => {
+      if (!hadController) return;
+      pending.current = true;
+      if (document.visibilityState === 'hidden') window.location.reload();
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (pending.current) {
+        window.location.reload();
+        return;
+      }
+      if (reg && Date.now() - lastCheck > UPDATE_CHECK_MS) {
+        lastCheck = Date.now();
+        reg.update().catch(() => undefined);
+      }
+    };
+    sw.addEventListener('controllerchange', onNewVersion);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      sw.removeEventListener('controllerchange', onNewVersion);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
+
+  // A new version arrived while this screen was open: load the next screen fresh.
+  useEffect(() => {
+    if (pending.current) window.location.reload();
+  }, [pathname]);
 }
 
 export function GuitarShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
-  useServiceWorker();
+  useServiceWorker(pathname);
   const showTabs = TABS.some((t) => t.match(pathname)) || pathname === '/tools';
 
   return (
