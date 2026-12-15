@@ -1,5 +1,6 @@
 'use client';
 
+import type { TabExercise } from '@/lib/guitar/roads/roads';
 import type { WrittenResult } from './written';
 
 /**
@@ -24,6 +25,10 @@ export interface StoredTake {
   firstBeat: number;
   beatLen: number;
   results: WrittenResult[];
+  /** A song part's take keeps its own tab, title and way back: parts aren't road skills. */
+  ex?: TabExercise;
+  title?: string;
+  back?: string;
 }
 
 function open(): Promise<IDBDatabase> {
