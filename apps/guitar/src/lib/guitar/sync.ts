@@ -1,6 +1,7 @@
 'use client';
 
 import { getMeta, guitarDb, setMeta } from './db';
+import { syncProgress } from './progressSync';
 import type { DrillStatRow, GuitarSong, PracticeEntry } from './types';
 
 /**
@@ -11,6 +12,8 @@ import type { DrillStatRow, GuitarSong, PracticeEntry } from './types';
  *    returns its copy, which replaces ours.
  * 2. Pull: songs changed on the server since the last sync replace local
  *    copies unless ours are newer and still waiting to be pushed.
+ *
+ * 3. Progress kept in this device's storage merges both ways (progressSync.ts).
  *
  * Failures are quiet: the library works offline, and the next sync retries.
  */
@@ -267,10 +270,12 @@ export function onSyncStatus(fn: (s: SyncStatus) => void): () => void {
 }
 
 let enabled = false;
+let user: string | null = null;
 
 /** Sync only runs while a user is signed in. */
-export function setSyncEnabled(on: boolean): void {
+export function setSyncEnabled(on: boolean, userId: string | null = null): void {
   enabled = on;
+  user = on ? userId : null;
   if (!on) setStatus('signed-out');
 }
 
@@ -295,6 +300,7 @@ export async function syncNow(): Promise<SyncStatus> {
         await pullPractice();
         await pushDrill();
         await pullDrill();
+        await syncProgress(call, user);
       } while (again);
       setStatus('idle');
       return 'idle' as const;

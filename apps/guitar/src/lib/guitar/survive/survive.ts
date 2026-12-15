@@ -1,5 +1,6 @@
 import { type Key, keyName, parseKey, shapeKeyFor } from '@wsm/theory';
 import type { GuitarSong } from '../types';
+import { requestSync } from '@/lib/guitar/sync';
 import { type AlongSlip, type AlongSong, type ChangeHeard, MIN_BPM, alongSong, barsFor, picksFor } from '../along/along';
 
 /**
@@ -193,6 +194,7 @@ function write(key: string, value: unknown) {
   if (typeof localStorage === 'undefined') return;
   localStorage.setItem(key, JSON.stringify(value));
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SET_EVENT));
+  requestSync();
 }
 
 export const loadSetRecords = () => read<Record<string, SetRecord>>(RUNS_KEY, {});

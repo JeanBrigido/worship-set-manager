@@ -10,6 +10,7 @@ import {
   shapeKeyFor,
 } from '@wsm/theory';
 import type { GuitarSong } from '../types';
+import { requestSync } from '@/lib/guitar/sync';
 
 /**
  * Play along: a song or progression played through once with the band, the
@@ -237,6 +238,7 @@ function write(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     window.dispatchEvent(new Event('gtr-along'));
+    requestSync();
   } catch {
     // Storage full or blocked: play along still works, it just won't remember.
   }

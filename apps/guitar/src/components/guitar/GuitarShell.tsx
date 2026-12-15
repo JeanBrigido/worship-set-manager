@@ -46,11 +46,12 @@ const TABS = [
 ];
 
 function SyncBridge() {
-  const { status } = useSession();
+  const { status, data } = useSession();
+  const userId = data?.user?.id ?? null;
   useEffect(() => {
     if (status === 'loading') return;
     const on = status === 'authenticated';
-    setSyncEnabled(on);
+    setSyncEnabled(on, userId);
     if (!on) return;
     void syncNow();
     const kick = () => void syncNow();
@@ -61,7 +62,7 @@ function SyncBridge() {
       window.removeEventListener('online', kick);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [status]);
+  }, [status, userId]);
   return null;
 }
 
