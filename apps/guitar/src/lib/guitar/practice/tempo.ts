@@ -36,7 +36,23 @@ export const TEMPO_CHANGES: readonly TempoChange[] = [
   { id: 'A-E', key: 'A', from: '1', to: '5' },
 ];
 
-export const tempoChange = (id: string) => TEMPO_CHANGES.find((c) => c.id === id);
+/**
+ * A change by id: one of the ladder's, or any change written as
+ * "key:from:to" ("D:5:6m"), which the coach uses for changes it heard you slip on.
+ */
+export function tempoChange(id: string): TempoChange | undefined {
+  const listed = TEMPO_CHANGES.find((c) => c.id === id);
+  if (listed) return listed;
+  const [key, from, to, extra] = id.split(':');
+  if (extra !== undefined || !key || !from || !to || !parseKey(key) || !parseNumber(from) || !parseNumber(to)) return undefined;
+  return { id, key, from, to };
+}
+
+/** The ladder's id for a change, when it has one, else its "key:from:to" id. */
+export function changeIdFor(key: string, from: string, to: string): string {
+  const name = changeName({ id: '', key, from, to });
+  return TEMPO_CHANGES.find((c) => changeName(c) === name)?.id ?? `${key}:${from}:${to}`;
+}
 
 const chordName = (key: string, n: string) => formatChord(numberToChord(parseNumber(n)!, parseKey(key)!), 'unicode');
 

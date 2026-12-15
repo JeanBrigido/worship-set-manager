@@ -106,7 +106,14 @@ function tempoTrick(spot: WeakSpot): TrickStep[] {
   return [
     { text: `Drop to ${spot.bpm} bpm, where it can be clean, and play just ${changeName(c)} for a minute.` },
     { text: TEMPO_TIPS[c.id] ?? 'Look at where your fingers are going, not where they are, and lift them only just off the strings.' },
-    { text: 'Start moving on beat 4, so the new chord is ready on beat 1.' },
+    {
+      text:
+        spot.slip === 'early'
+          ? 'Hold the old chord right through beat 4, and move on the click, not before it.'
+          : spot.slip === 'missed'
+            ? 'Strum on every 1, even if the chord isn’t ready yet. Keeping time matters more than a perfect chord.'
+            : 'Start moving on beat 4, so the new chord is ready on beat 1.',
+    },
   ];
 }
 

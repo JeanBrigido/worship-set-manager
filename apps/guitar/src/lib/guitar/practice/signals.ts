@@ -1,4 +1,5 @@
 import type { PracticeEntry } from '../types';
+import type { HeardChange } from '../../listen/heardLog';
 import { weakSpots } from './coach';
 import type { PlanSignals } from './plan';
 import type { ItemStat } from './srs';
@@ -58,11 +59,11 @@ const ratio = (steps: StepResult[]): number | null => {
 
 export function planSignals(
   entries: PracticeEntry[],
-  opts: { now: Date; day: number; songKeys: string[]; stats?: Record<string, ItemStat> },
+  opts: { now: Date; day: number; songKeys: string[]; stats?: Record<string, ItemStat>; heard?: HeardChange[] },
 ): PlanSignals {
   const weekAgo = opts.now.getTime() - 7 * 86_400_000;
   const tempo = tempoResults(entries);
-  const weak = weakSpots({ stats: opts.stats ?? {}, tempo, now: opts.now.getTime() });
+  const weak = weakSpots({ stats: opts.stats ?? {}, tempo, heard: opts.heard, now: opts.now.getTime() });
   const all = stepsOf(entries);
   const week = stepsOf(entries.filter((e) => Date.parse(e.startedAt) >= weekAgo));
 
