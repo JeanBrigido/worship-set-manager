@@ -45,7 +45,8 @@ export function plainWords(text: string): string {
     .trim();
 }
 
-function guessLanguage(sections: readonly Section<Chord>[]): 'es' | 'en' {
+/** Spanish or English, from the words and labels: picks the section names to offer. */
+export function guessLanguage(sections: readonly Section<Chord>[]): 'es' | 'en' {
   const words = plainWords(sections.flatMap((s) => [s.name, ...s.lines.map(lyricOf)]).join(' ')).split(' ');
   const es = new Set([
     'que',

@@ -15,6 +15,7 @@ export {
   fitsKey,
   readTypedChord,
   plainWords,
+  guessLanguage,
   type PastedChart,
   type ChordDoubt,
 } from './paste';

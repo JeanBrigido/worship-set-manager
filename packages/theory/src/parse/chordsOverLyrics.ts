@@ -10,7 +10,7 @@
  */
 
 import { type Chord, parseChord } from '../chords';
-import { type Line, type ParsedChart, type Segment, type SongMeta } from '../chart';
+import { type Line, type LineKind, type ParsedChart, type Segment, type SongMeta } from '../chart';
 import { SectionBuilder, inlineHeader, isSiteCodeLine, readMetaLine, sectionHeader } from './common';
 import { solfegeToLetters } from './solfege';
 
@@ -200,12 +200,24 @@ function readTopLines(lines: readonly string[], meta: SongMeta): Set<number> {
 const REPEAT_OPEN = /^\s*(\/\/|\|\|:)\s*/;
 const REPEAT_CLOSE = /\s*(\/\/|:\|\|)\s*$/;
 
+/** A details line is "used" when it gives the song something it keeps (key, capo, title), else "skip". */
+function metaKind(line: string): LineKind {
+  const m: SongMeta = {};
+  readMetaLine(line, m);
+  return Object.keys(m).some((k) => k !== 'author' && k !== 'copyright' && k !== 'ccli') ? 'used' : 'skip';
+}
+
 export function parseChordsOverLyrics(text: string): ParsedChart {
   const meta: SongMeta = {};
   const warnings: string[] = [];
   const builder = new SectionBuilder();
   const lines = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
   const top = readTopLines(lines, meta);
+  const kinds: LineKind[] = lines.map((l) => (l.trim() ? 'words' : 'blank'));
+  top.forEach((i) => {
+    const line = lines[i] as string;
+    kinds[i] = isSiteCodeLine(line) ? 'skip' : readMetaLine(line, {}) ? metaKind(line) : 'used';
+  });
   let pending: ChordToken[] | null = null;
   let sawTitleCandidate = top.size > 0;
   let tabLines = 0;
@@ -228,9 +240,13 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     if (isTabLine(line)) {
       flush();
       tabLines += 1;
+      kinds[i] = 'skip';
       continue;
     }
-    if (isSiteCodeLine(line)) continue;
+    if (isSiteCodeLine(line)) {
+      kinds[i] = 'skip';
+      continue;
+    }
 
     // A header may be followed by chords on the same line: "Intro: G C D", "INTRO Em Bm"
     const inline = inlineHeader(line);
@@ -240,6 +256,7 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
         flush();
         builder.start(inline.header.name, inline.header.repeat);
         builder.add({ segments: chords.map((t) => chordOnly(t)) });
+        kinds[i] = 'chords';
         // The label covers this line only; what follows starts its own section.
         builder.breakStanza();
         continue;
@@ -250,6 +267,7 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     if (header) {
       flush();
       builder.start(header.name, header.repeat);
+      kinds[i] = 'label';
       continue;
     }
 
@@ -257,11 +275,13 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     if (chords) {
       flush();
       pending = chords;
+      kinds[i] = 'chords';
       continue;
     }
 
     if (readMetaLine(line, meta)) {
       flush();
+      kinds[i] = metaKind(line);
       continue;
     }
 
@@ -271,6 +291,7 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
       if (next !== undefined && (readChordLine(next) || sectionHeader(next) || readMetaLine(next, { ...meta }))) {
         meta.title = line.trim();
         sawTitleCandidate = true;
+        kinds[i] = 'used';
         continue;
       }
     }
@@ -299,9 +320,8 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
   if (!sections.some((s) => s.lines.some((l) => l.segments.some((g) => g.chord)))) {
     warnings.push('No chord lines were found. Put each chord line directly above its lyric line.');
   }
-  return tabLines > 0
-    ? { format: 'chords-over-lyrics', meta, sections, warnings, tabLines }
-    : { format: 'chords-over-lyrics', meta, sections, warnings };
+  const base: ParsedChart = { format: 'chords-over-lyrics', meta, sections, warnings, lineKinds: kinds };
+  return tabLines > 0 ? { ...base, tabLines } : base;
 }
 
 function chordOnly(t: ChordToken): Segment<Chord> {

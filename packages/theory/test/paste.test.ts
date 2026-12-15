@@ -260,3 +260,11 @@ describe('English charts still read as before', () => {
     expect(names(p.sections)).toEqual(['Chorus', 'Verse', 'Chorus']);
   });
 });
+
+describe('line kinds', () => {
+  it('says what each pasted line was read as', () => {
+    const text = ['Grupo Ejemplo', 'Canción de prueba', 'AUTOR: Ana Ejemplo', 'gejm0001', 'Capo 2', '', 'CORO', 'G     C', 'Santo es tu nombre', 'e|---0---1---3---|'].join('\n');
+    const kinds = importPaste(text).parsed.lineKinds;
+    expect(kinds).toEqual(['used', 'used', 'skip', 'skip', 'used', 'blank', 'label', 'chords', 'words', 'skip']);
+  });
+});

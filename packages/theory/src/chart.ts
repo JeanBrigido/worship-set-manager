@@ -14,6 +14,8 @@ export interface Segment<C> {
   lyric: string;
   /** Parse only: the text as pasted, when it wasn't a clean chord and had to be read as one. */
   typed?: string;
+  /** Import only: the chord was looked at and kept, so it's no longer flagged. */
+  checked?: boolean;
 }
 
 export interface Line<C> {
@@ -47,6 +49,13 @@ export interface SongMeta {
   author?: string;
 }
 
+/**
+ * What each pasted line was read as, for showing the paste back: chords, words,
+ * a section label, a line read into the song's details (title, capo), a line
+ * left out (site code, songwriter, tab), or blank.
+ */
+export type LineKind = 'chords' | 'words' | 'label' | 'used' | 'skip' | 'blank';
+
 export type ChartFormat = 'chordpro' | 'chords-over-lyrics';
 
 export interface ParsedChart {
@@ -56,6 +65,8 @@ export interface ParsedChart {
   warnings: string[];
   /** Tab lines that were left out. */
   tabLines?: number;
+  /** Chords over lyrics only: what each input line was read as, in order. */
+  lineKinds?: LineKind[];
 }
 
 /** What gets stored. `v` lets the format change later without guessing. */
