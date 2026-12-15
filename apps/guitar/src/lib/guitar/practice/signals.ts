@@ -116,7 +116,8 @@ export function describeEntry(e: PracticeEntry): { title: string; detail: string
   const d = e.details as Partial<StepResult> & { level?: string; steps?: StepResult[] };
   const title = KIND_NAMES[e.kind];
   if (e.kind === 'lesson') {
-    const l = e.details as { lesson?: string; key?: string; title?: string; course?: string };
+    const l = e.details as { lesson?: string; key?: string; title?: string; course?: string; placedThrough?: number };
+    if (typeof l.placedThrough === 'number') return { title: 'Found your level', detail: l.placedThrough === 1 ? 'Level 1 passed' : `Levels 1 to ${l.placedThrough} passed` };
     if (l.course && l.title) return { title: 'Lesson passed', detail: l.title };
     return { title, detail: l.lesson ? `${l.lesson.replace(/-/g, ' ')}${l.key ? ` in ${l.key}` : ''}` : null };
   }
