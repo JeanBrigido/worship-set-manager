@@ -3,7 +3,8 @@ import { FRET_LEVELS, UNLOCK_AT } from './fretDrill';
 import { KEY_ITEMS, itemKey } from './keyDrill';
 import { degreeOf } from './earPairs';
 import { type ItemStat, LEARNED_BOX, SLOW_MS, mastery } from './srs';
-import { RUNG, START_BPM, type TempoResult, ladder } from './tempo';
+import type { HeardChange, HeardKind } from '../../listen/heardLog';
+import { RUNG, START_BPM, type TempoResult, changeIdFor, changeName, ladder, tempoChange } from './tempo';
 import { listText } from './quiz';
 
 /**
@@ -34,6 +35,8 @@ export interface WeakSpot {
   /** Tempo: the change and the slower tempo to rebuild at. */
   change?: string;
   bpm?: number;
+  /** Tempo, when the app heard it: how the change keeps slipping. */
+  slip?: Exclude<HeardKind, 'ok'>;
   /** Numbers in keys: the keys, as written ("E", "Bb"). */
   keys?: string[];
 }
@@ -41,6 +44,8 @@ export interface WeakSpot {
 export interface CoachInput {
   stats: Record<string, ItemStat | undefined>;
   tempo: TempoResult[];
+  /** Chord changes the listening checks heard, oldest first. */
+  heard?: HeardChange[];
   now: number;
 }
 
@@ -242,9 +247,85 @@ export function tempoSpots(input: Pick<CoachInput, 'tempo' | 'now'>): WeakSpot[]
   return out;
 }
 
+// ------------------------------------------------------------- heard changes
+
+/** The last this many tries at a change decide whether it's weak. */
+const HEARD_WINDOW = 20;
+/** Fewer tries than this say nothing yet. */
+const HEARD_MIN = 8;
+/** Slipping on this share of tries makes a change weak... */
+const HEARD_RATE = 0.3;
+/** ...as long as one kind of slip happened at least this often. */
+const HEARD_KIND_MIN = 3;
+
+/**
+ * Changes the app heard you slip on: late, early, still on the old chord, or
+ * no strum. A change is weak when, in its last 20 heard tries in the past two
+ * weeks, at least 8 in all, three in ten slipped, mostly the same way.
+ */
+export function heardSpots(input: Pick<CoachInput, 'heard' | 'now'>): WeakSpot[] {
+  const groups = new Map<string, HeardChange[]>();
+  for (const h of input.heard ?? []) {
+    if (input.now - h.at > RECENT) continue;
+    const change = tempoChange(changeIdFor(h.key, h.from, h.to));
+    if (!change) continue;
+    // Grouped by the chords' names, so G to C counts the same in any lesson.
+    const name = changeName(change);
+    groups.set(name, [...(groups.get(name) ?? []), h]);
+  }
+  const out: WeakSpot[] = [];
+  groups.forEach((all, name) => {
+    const tries = all.slice(-HEARD_WINDOW);
+    if (tries.length < HEARD_MIN) return;
+    const slips = tries.filter((t) => t.kind !== 'ok');
+    const rate = slips.length / tries.length;
+    if (rate < HEARD_RATE) return;
+    const counts = new Map<Exclude<HeardKind, 'ok'>, number>();
+    for (const t of slips) counts.set(t.kind as Exclude<HeardKind, 'ok'>, (counts.get(t.kind as Exclude<HeardKind, 'ok'>) ?? 0) + 1);
+    let kind: Exclude<HeardKind, 'ok'> = 'late';
+    let k = 0;
+    counts.forEach((n, kk) => {
+      if (n > k) {
+        k = n;
+        kind = kk;
+      }
+    });
+    if (k < HEARD_KIND_MIN) return;
+    const last = tries[tries.length - 1]!;
+    const id = changeIdFor(last.key, last.from, last.to);
+    const [from, to] = name.split(' to ') as [string, string];
+    const of = `${k} of your last ${tries.length} changes`;
+    const slipBpms = slips.map((t) => t.bpm).sort((a, b) => a - b);
+    const at = slipBpms[Math.floor(slipBpms.length / 2)]!;
+    const bpm = Math.max(START_BPM, Math.round((at - 2 * RUNG) / 2) * 2);
+    const words: Record<Exclude<HeardKind, 'ok'>, [string, string]> = {
+      late: [`Getting to ${to} on time`, `Late into ${to} from ${from} on ${of}.`],
+      early: [`Holding ${from} for the whole bar`, `Early into ${to}, leaving ${from} before the click, on ${of}.`],
+      stuck: [`Getting off ${from} in time`, `Still on ${from} when ${to} came, on ${of}.`],
+      missed: [`Strumming on the change to ${to}`, `No strum on the change from ${from} to ${to}, on ${of}.`],
+    };
+    out.push({
+      id: `heard:${id}`,
+      area: 'tempo',
+      title: words[kind][0],
+      why: words[kind][1],
+      items: [],
+      away: false,
+      score: 3 + rate * 3,
+      change: id,
+      bpm,
+      slip: kind,
+    });
+  });
+  return out.sort((a, b) => b.score - a.score);
+}
+
 /** Everything worth fixing, weakest first. */
 export function weakSpots(input: CoachInput): WeakSpot[] {
-  return [...fretSpots(input), ...keySpots(input), ...capoSpots(input), ...earSpots(input), ...tempoSpots(input)].sort((a, b) => b.score - a.score);
+  const heard = heardSpots(input);
+  // What the app heard says more than a stuck climb on the same change.
+  const tempo = tempoSpots(input).filter((t) => !heard.some((h) => h.change === t.change));
+  return [...fretSpots(input), ...keySpots(input), ...capoSpots(input), ...earSpots(input), ...tempo, ...heard].sort((a, b) => b.score - a.score);
 }
 
 /** The spots to show for the moment: guitar in hand, or not. */

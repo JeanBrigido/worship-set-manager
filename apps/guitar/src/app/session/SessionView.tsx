@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FretDrill } from '@/components/guitar/FretDrill';
 import { FixDrill } from '@/components/guitar/coach/FixDrill';
+import { loadHeard } from '@/lib/listen/heardLog';
 import { QuizWithIntro } from '@/components/guitar/quiz/QuizWithIntro';
 import { EarStep } from '@/components/guitar/session/EarStep';
 import { LooperStep } from '@/components/guitar/session/LooperStep';
@@ -134,7 +135,7 @@ export function SessionView() {
     const now = new Date();
     // The whole log: the tempo ladder needs every climb, and it stays small.
     void Promise.all([practiceSince(new Date(0)), listOwnSongs(), loadDrillStats('')]).then(([entries, songs, stats]) => {
-      signals.current = planSignals(entries, { now, day: dayNumber(now), songKeys: keysByUse(songs.map((s) => s.key)), stats });
+      signals.current = planSignals(entries, { now, day: dayNumber(now), songKeys: keysByUse(songs.map((s) => s.key)), stats, heard: loadHeard() });
       setPlan(makePlan(m, signals.current, lessonRef.current, awayNow));
     });
     // Plan once the course state is known; never re-plan mid-session.
@@ -161,7 +162,7 @@ export function SessionView() {
     if (phase !== 'done' || !plan) return;
     const now = new Date();
     void Promise.all([practiceSince(new Date(0)), loadDrillStats('')]).then(([entries, stats]) => {
-      const after = weakSpots({ stats, tempo: tempoResults(entries), now: now.getTime() });
+      const after = weakSpots({ stats, tempo: tempoResults(entries), heard: loadHeard(), now: now.getTime() });
       const days = daysPracticed(entries, weekStart(now), addDays(weekStart(now), 7));
       setWrap({ debrief: debrief(results.current, plan, after), week: `${days} of ${goal} practice days this week. ${goalLine(days, goal)}` });
     });

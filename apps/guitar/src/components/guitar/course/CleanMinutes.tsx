@@ -1,6 +1,6 @@
 'use client';
 
-import { formatChord, loopChords, loopPosition, numberToChord, parseKey, parseProgression, shapeKeyFor } from '@wsm/theory';
+import { formatChord, keyName, loopChords, loopPosition, numberToChord, parseKey, parseProgression, shapeKeyFor } from '@wsm/theory';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
@@ -9,6 +9,7 @@ import { Pick } from '@/components/guitar/Pick';
 import { ChangeStrip, type ChangeMark, StripLegend, markFor } from '@/components/guitar/listen/ChangeStrip';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import { type Bar, type BarResult, type MinuteSummary, barText, gradeBars, slipText, slipTip, summarize } from '@/lib/listen/barGrade';
+import { type HeardKind, addHeard } from '@/lib/listen/heardLog';
 import { loadLatency } from '@/lib/listen/latency';
 import { useChangeListener } from '@/lib/listen/useChangeListener';
 
@@ -176,6 +177,19 @@ export function CleanMinutes({
         detail,
       };
       setMinute(heard);
+      // Every change, for the coach: the first bar has no change into it.
+      const handsKey = keyName(capo ? shapeKey : key);
+      const at = Date.now();
+      addHeard(
+        all.slice(1).map((r, j) => ({
+          at,
+          key: handsKey,
+          from: numbers[j % numbers.length]!,
+          to: numbers[(j + 1) % numbers.length]!,
+          kind: markFor(r) as HeardKind,
+          bpm,
+        })),
+      );
       if (!summary.clean) {
         setClean(0);
         setPhase('heard');
