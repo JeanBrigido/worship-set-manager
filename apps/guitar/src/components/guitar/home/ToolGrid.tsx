@@ -13,7 +13,7 @@ interface ToolTile {
 export function ToolGrid({ course }: { course: CourseState }) {
   const earOpen = course.openTools.some((t) => t.id === 'ear');
   const tiles: ToolTile[] = [
-    { href: '/along', icon: 'play', title: 'Play along', sub: 'Songs with the band, heard' },
+    { href: '/along', icon: 'play', title: 'Play', sub: 'Grooves and songs, scored' },
     { href: '/looper', icon: 'loop', title: 'Looper', sub: 'Any progression, any key' },
     { href: '/songs', icon: 'music', title: 'Songs', sub: 'Charts in numbers' },
     earOpen

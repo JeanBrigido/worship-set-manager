@@ -45,7 +45,7 @@ const median = (xs: number[]) => {
 
 export class TunerFilter {
   private target: number | null;
-  private readonly tuning: readonly number[];
+  private tuning: readonly number[];
   private readonly a4: number;
   private readonly tolerance: number;
   private readonly minClarity: number;
@@ -70,6 +70,12 @@ export class TunerFilter {
   setTarget(target: number | null): void {
     this.target = target;
     this.inTuneSince = null;
+  }
+
+  /** Switches the open strings (standard, requinto, drop D) and starts listening fresh. */
+  setTuning(tuning: readonly number[]): void {
+    this.tuning = tuning;
+    this.reset();
   }
 
   reset(): void {

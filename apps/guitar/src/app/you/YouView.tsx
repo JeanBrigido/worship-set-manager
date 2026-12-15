@@ -4,8 +4,11 @@ import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Icon } from '@/components/guitar/icons';
-import { ProgressHeader, Section } from '@/components/guitar/progress/parts';
-import { Avatar, BadgePick, LevelPick, Rows, syncDot, useSyncStatus } from '@/components/guitar/profile/parts';
+import { ProgressHeader } from '@/components/guitar/progress/parts';
+import { Avatar, BadgePick, LevelPick, useSyncStatus } from '@/components/guitar/profile/parts';
+import { Pick, PickMeter } from '@/components/guitar/Pick';
+import { levelStops } from '@/lib/guitar/course/stops';
+import { levelPick } from '@/lib/guitar/pick';
 import { BadgeCelebration } from '@/components/guitar/profile/BadgeCelebration';
 import { Page, Segmented } from '@/components/guitar/ui';
 import { LEVELS } from '@/lib/guitar/course/course';
@@ -40,33 +43,32 @@ function clock(t: string): string {
 const SIGN_IN = `/signin?callbackUrl=${encodeURIComponent('/progress?welcome=1')}`;
 
 function Row({
-  icon,
   title,
   sub,
   href,
-  right,
   last,
   onClick,
+  lead,
 }: {
-  icon: ReactNode;
   title: string;
   sub?: string;
   href?: string;
-  right?: ReactNode;
   last?: boolean;
   onClick?: () => void;
+  /** The first row's pick is amber: it's the one most opened. */
+  lead?: boolean;
 }) {
   const body = (
     <>
-      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gtr-lining text-gtr-ink">{icon}</span>
+      {href ? <Pick size={24} fill={lead ? 'amber' : 'card'} /> : null}
       <span className="min-w-0 flex-1 text-left">
-        <span className="block text-[15px] font-extrabold">{title}</span>
-        {sub ? <span className="block text-[12.5px] text-gtr-muted">{sub}</span> : null}
+        <span className="block text-[15px] font-semibold leading-[1.3]">{title}</span>
+        {sub ? <span className="block text-[13px] leading-[1.35] text-gtr-muted">{sub}</span> : null}
       </span>
-      {right ?? (href ? <Icon name="chevron" size={18} className="text-gtr-faint" /> : null)}
+      {href ? <Icon name="chevron" size={16} className="text-gtr-faint" /> : null}
     </>
   );
-  const cls = `flex min-h-[56px] w-full items-center gap-3 py-2 text-gtr-ink no-underline hover:text-gtr-ink ${last ? '' : 'border-b border-gtr-rule'}`;
+  const cls = `flex min-h-[56px] w-full items-center gap-3 px-4 py-1.5 text-gtr-ink no-underline hover:text-gtr-ink ${last ? '' : 'border-b border-gtr-rule'}`;
   if (href)
     return (
       <Link href={href} className={`gtr-press ${cls}`}>
@@ -82,6 +84,11 @@ function Row({
   return <div className={cls}>{body}</div>;
 }
 
+/** A white group of rows. */
+const Rows = ({ children }: { children: ReactNode }) => <div className="rounded-[20px] bg-gtr-card py-1">{children}</div>;
+
+const Heading = ({ children }: { children: ReactNode }) => <h2 className="mb-2 mt-5 text-[15px] font-semibold">{children}</h2>;
+
 const glyph = (d: ReactNode) => (
   <svg
     width={20}
@@ -96,47 +103,6 @@ const glyph = (d: ReactNode) => (
   >
     {d}
   </svg>
-);
-const I_USER = glyph(
-  <>
-    <circle cx="12" cy="8.5" r="4" />
-    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-  </>,
-);
-const I_BELL = glyph(
-  <>
-    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
-    <path d="M10 20.5a2 2 0 0 0 4 0" />
-  </>,
-);
-const I_WAVE = glyph(<path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4" />);
-const I_TIMER = glyph(
-  <>
-    <circle cx="12" cy="13" r="8" />
-    <path d="M12 9v4l2.5 1.5" />
-    <path d="M9.5 2.5h5" />
-  </>,
-);
-const I_CHART = glyph(
-  <>
-    <path d="M4 19V5" />
-    <path d="M4 19h16" />
-    <path d="M8 15l3-4 3 2 4-6" />
-  </>,
-);
-const I_OUT = glyph(
-  <>
-    <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
-    <path d="M10 16l-4-4 4-4" />
-    <path d="M6 12h10" />
-  </>,
-);
-const I_MUSIC = glyph(
-  <>
-    <path d="M9 18V5l11-2v13" />
-    <circle cx="6" cy="18" r="3" />
-    <circle cx="17" cy="16" r="3" />
-  </>,
 );
 
 /** Who you are, your picks and badges, and the settings that were spread around the app. */
@@ -159,16 +125,17 @@ export function YouView() {
   const level = LEVELS.find((l) => l.n === report.course.currentLevel);
   const longest = streaks(report.entries).longest;
   const reminderOn = reminder?.days.some(Boolean);
+  const latest = acc.earned.slice().sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0];
 
   return (
     <Page className="pb-12 pt-3">
       <ProgressHeader title="You" />
 
-      <div className="mt-1.5 flex items-center gap-3.5">
+      <div className="mt-2.5 flex items-center gap-3.5">
         {signedIn ? (
-          <Avatar name={name} size={64} />
+          <Avatar name={name} size={56} sync={sync} tone="card" />
         ) : (
-          <span className="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-gtr-card text-gtr-muted">
+          <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full bg-gtr-card text-gtr-muted">
             {glyph(
               <>
                 <circle cx="12" cy="8.5" r="4" />
@@ -178,33 +145,16 @@ export function YouView() {
           </span>
         )}
         <span className="min-w-0">
-          <span className="block truncate font-display text-[24px] font-black">{signedIn ? name : 'Not signed in'}</span>
-          <span className="flex items-center gap-1.5 text-[13px] text-gtr-muted">
-            {signedIn ? (
-              <span className="h-2 w-2 flex-none rounded-full" style={{ background: syncDot(sync) }} />
-            ) : (
-              <Icon name="phone" size={14} />
-            )}
+          <span className="block truncate font-display text-[24px] font-extrabold leading-[1.1]">{signedIn ? name : 'Not signed in'}</span>
+          <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-gtr-muted">
+            {signedIn ? null : <Icon name="phone" size={14} />}
             {signedIn ? syncLine(sync) : 'Everything is only on this phone'}
           </span>
         </span>
       </div>
 
-      {signedIn ? (
-        <div className="mt-3.5 grid grid-cols-3 gap-2">
-          {[
-            [level ? `Level ${level.n}` : 'All done', level?.title ?? 'Every level'],
-            [report.total.toLocaleString(), 'XP in all'],
-            [`${longest} ${longest === 1 ? 'day' : 'days'}`, 'Best streak'],
-          ].map(([big, small]) => (
-            <span key={small} className="rounded-[18px] bg-gtr-card p-3">
-              <span className="block font-display text-[21px] font-black leading-tight">{big}</span>
-              <span className="block truncate text-[12px] text-gtr-muted">{small}</span>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-3.5 rounded-[22px] bg-gtr-card p-4 shadow-[inset_0_0_0_2px_#E0942F]">
+      {signedIn ? null : (
+        <div className="mt-4 rounded-[20px] bg-gtr-card p-4 shadow-[inset_0_0_0_2px_#E0942F]">
           <h2 className="font-display text-[19px] font-extrabold leading-tight">Sign in with your set manager account</h2>
           <p className="mt-1.5 text-[14px] leading-normal text-gtr-text">
             Keeps your lessons, XP and badges safe, and on any phone. Adds your songs and this Sunday’s set.
@@ -218,98 +168,105 @@ export function YouView() {
         </div>
       )}
 
-      <Section
-        title="Picks and badges"
-        note={`${acc.levels.length} ${acc.levels.length === 1 ? 'pick' : 'picks'}, ${acc.earned.length} ${acc.earned.length === 1 ? 'badge' : 'badges'}`}
-      >
-        <Link href="/you/badges" className="gtr-press block rounded-[22px] bg-gtr-card p-3.5 text-gtr-ink no-underline hover:text-gtr-ink">
-          <span className="flex items-center gap-2">
-            {LEVELS.map((l) => (
-              <LevelPick key={l.n} n={l.n} earned={acc.levels.includes(l.n)} size={32} />
-            ))}
+      <Link href="/you/badges" className="gtr-press mt-4 block rounded-[20px] bg-gtr-card px-4 pb-3.5 pt-3 text-gtr-ink no-underline hover:text-gtr-ink">
+        <span className="flex items-baseline justify-between">
+          <span className="font-display text-[20px] font-extrabold">Your pick case</span>
+          <span className="text-[13px] text-gtr-muted">
+            {acc.levels.length} of {LEVELS.length} picks, {acc.earned.length} {acc.earned.length === 1 ? 'badge' : 'badges'}
           </span>
-          <span className="mt-3 flex items-center gap-2.5">
-            {acc.earned.length ? (
-              acc.earned.slice(0, 4).map((b) => <BadgePick key={b.id} badge={b} size={38} />)
-            ) : acc.next ? (
-              <>
-                <BadgePick badge={acc.next} size={34} locked />
-                <span className="min-w-0 text-[13px] leading-snug text-gtr-muted">
-                  Next: {acc.next.title}. {acc.next.left}.
-                </span>
-              </>
-            ) : (
-              <span className="text-[13px] text-gtr-muted">Badges come from playing the app heard.</span>
-            )}
-            <span className="ml-auto flex flex-none items-center gap-0.5 text-[13px] font-extrabold">
-              All
-              <Icon name="chevron" size={16} />
-            </span>
-          </span>
-        </Link>
-      </Section>
-
-      <Section title="Practice">
-        <Rows>
-          <Row icon={I_CHART} title="Your progress" sub="XP, accuracy, what needs work" href="/progress" />
-          <Row
-            icon={I_BELL}
-            title="Week goal and reminder"
-            sub={`${goal} days a week, ${reminder && reminderOn ? clock(reminder.time) : 'no reminder'}`}
-            href="/week"
-          />
-          <Row
-            icon={I_TIMER}
-            title="Timing setup"
-            sub={
-              latency
-                ? `This phone: ${Math.round(latency.ms)} ms, checked ${new Date(latency.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                : 'Not set up on this phone'
+        </span>
+        <span className="mt-3 grid grid-cols-6 justify-items-center">
+          {LEVELS.map((l) => {
+            const earned = acc.levels.includes(l.n);
+            if (!earned && l.n === report.course.currentLevel && report.course.next) {
+              const stops = levelStops(l.n, report.course.done);
+              const cleared = stops.filter((x) => x.state === 'cleared').length;
+              return (
+                <PickMeter key={l.n} value={cleared / stops.length} size={40} fill={levelPick(l.n)} label={`Level ${l.n}: ${cleared} of ${stops.length} stops`}>
+                  {l.n}
+                </PickMeter>
+              );
             }
-            href="/timing"
-          />
-          <Row
-            icon={I_WAVE}
-            title="Listening"
-            sub={detailed?.on ? 'Detailed listening is on' : 'Standard. Detailed listening is off'}
-            href="/you/listening"
-            last
-          />
-        </Rows>
-      </Section>
+            return <LevelPick key={l.n} n={l.n} earned={earned} size={40} />;
+          })}
+        </span>
+        <span className="mt-3 flex items-center gap-2.5 border-t border-gtr-rule pt-2.5">
+          {latest ? (
+            <>
+              <BadgePick badge={latest} size={26} />
+              <span className="min-w-0 flex-1 text-[15px]">
+                <span className="font-semibold">Latest:</span> {latest.title}
+              </span>
+            </>
+          ) : acc.next ? (
+            <>
+              <BadgePick badge={acc.next} size={26} locked />
+              <span className="min-w-0 flex-1 text-[13px] leading-snug text-gtr-muted">
+                Next: {acc.next.title}. {acc.next.left}.
+              </span>
+            </>
+          ) : (
+            <span className="flex-1 text-[13px] text-gtr-muted">Badges come from playing the app heard.</span>
+          )}
+          <span className="flex flex-none items-center gap-0.5 text-[15px] font-semibold">
+            All
+            <Icon name="chevron" size={16} className="text-gtr-faint" />
+          </span>
+        </span>
+      </Link>
 
-      <Section title="Charts">
-        <Rows>
-          <div className="flex min-h-[64px] items-center gap-3 py-2">
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gtr-lining text-gtr-ink">{I_MUSIC}</span>
-            <span className="flex-1 text-[15px] font-extrabold">Show</span>
-            <Segmented
-              label="Show charts as"
-              className="!h-11 w-[200px]"
-              options={[
-                { value: 'numbers', label: 'Numbers' },
-                { value: 'chords', label: 'Chords' },
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-          </div>
-        </Rows>
-      </Section>
+      <div className="mt-2.5 grid grid-cols-3 gap-2">
+        {[
+          [level ? `Level ${level.n}` : 'All done', level?.title ?? 'Every level'],
+          [`${longest} ${longest === 1 ? 'day' : 'days'}`, 'Best streak'],
+          [report.total.toLocaleString(), 'XP in all'],
+        ].map(([big, small]) => (
+          <span key={small} className="rounded-2xl bg-gtr-card px-3 py-2.5">
+            <span className="block font-display text-[22px] font-extrabold leading-[1.1] tabular-nums">{big}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-gtr-muted">{small}</span>
+          </span>
+        ))}
+      </div>
+
+      <Heading>Practice</Heading>
+      <Rows>
+        <Row lead title="Your progress" sub="XP, accuracy, what needs work" href="/progress" />
+        <Row title="Week goal and reminder" sub={`${goal} days a week, ${reminder && reminderOn ? `reminder at ${clock(reminder.time)}` : 'no reminder'}`} href="/week" />
+        <Row
+          title="Timing setup"
+          sub={
+            latency
+              ? `This phone: ${Math.round(latency.ms)} ms, checked ${new Date(latency.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+              : 'Not set up on this phone'
+          }
+          href="/timing"
+        />
+        <Row title="Listening" sub={detailed?.on ? 'Detailed listening is on' : 'Standard. Detailed listening is off'} href="/you/listening" last />
+      </Rows>
+
+      <Heading>Charts</Heading>
+      <div className="flex items-center justify-between gap-3 rounded-[20px] bg-gtr-card px-4 py-2.5">
+        <span className="whitespace-nowrap text-[15px]">Show songs in</span>
+        <Segmented
+          label="Show songs in"
+          className="!h-12 w-[184px]"
+          options={[
+            { value: 'numbers', label: 'Numbers' },
+            { value: 'chords', label: 'Chords' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+      </div>
 
       {signedIn ? (
-        <Section title="Account">
+        <>
+          <Heading>Account</Heading>
           <Rows>
-            <Row icon={I_USER} title="Set manager account" sub={data?.user?.email ?? 'Songs and Sunday sets come from here'} />
-            <Row
-              icon={I_OUT}
-              title="Sign out"
-              sub="Your progress stays on your account"
-              onClick={() => void signOut({ callbackUrl: '/' })}
-              last
-            />
+            <Row title="Set manager account" sub={data?.user?.email ?? 'Songs and Sunday sets come from here'} />
+            <Row title="Sign out" sub="Your progress stays on your account" onClick={() => void signOut({ callbackUrl: '/' })} last />
           </Rows>
-        </Section>
+        </>
       ) : null}
 
       <BadgeCelebration acc={acc} />
