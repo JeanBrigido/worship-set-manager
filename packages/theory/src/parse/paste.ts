@@ -9,7 +9,7 @@ import { soundingKeyFor } from '../capo';
 import { type Line, type ParsedChart, type Section, chartChords } from '../chart';
 import { type Chord, chordQuality, formatChord, parseChord } from '../chords';
 import { type KeyCandidate, detectKey } from '../detectKey';
-import { type Key, parseKey, relativeMajor } from '../keys';
+import { type Key, allKeys, keyName, parseKey, relativeMajor, relativeMinor } from '../keys';
 import { chordToNumber, numberToChord } from '../nashville';
 import { looksLikeChordPro, parseChordPro } from './chordpro';
 import { parseChordsOverLyrics } from './chordsOverLyrics';
@@ -341,6 +341,43 @@ function diatonicOnRoot(chord: Chord, key: Key): Chord | null {
   return chord.bass ? { ...fixed, bass: chord.bass } : fixed;
 }
 
+export interface SectionKeyNote {
+  section: number;
+  /** The key the section's chords sit in instead: "Em" while the song is in E. */
+  key: Key;
+}
+
+/**
+ * A chords-only part (intro, interlude, ending) whose chords mostly sit in
+ * another key. Said once for the part, instead of a flag on every chord: chart
+ * sites sometimes write an intro in the wrong key. Chords you looked at and
+ * kept don't count.
+ */
+export function sectionKeyNotes(sections: readonly Section<Chord>[], key: Key): SectionKeyNote[] {
+  const notes: SectionKeyNote[] = [];
+  sections.forEach((section, s) => {
+    if (!section.lines.length || !section.lines.every(isChordOnly)) return;
+    const segs = section.lines.flatMap((l) => l.segments.filter((g) => g.chord && !g.checked));
+    const chords = segs.map((g) => g.chord as Chord);
+    if (chords.length < 3) return;
+    const outside = new Set(chords.filter((c) => !fitsKey(c, key)).map((c) => formatChord(c)));
+    if (outside.size < 2) return;
+    const fits = (k: Key) => chords.filter((c) => fitsKey(c, k)).length;
+    const home = fits(key);
+    let best: Key | null = null;
+    for (const k of allKeys('major')) {
+      if (keyName(k) === keyName(key)) continue;
+      if (fits(k) > (best ? fits(best) : home) && fits(k) >= chords.length * 0.6) best = k;
+    }
+    if (!best) return;
+    // Shown as minor when the part starts on its 6m.
+    const first = chordToNumber(chords[0]!, best);
+    const minor = first.degree === 6 && first.accidental === 0 && chordQuality(chords[0]!) === 'minor';
+    notes.push({ section: s, key: minor ? relativeMinor(best) : best });
+  });
+  return notes;
+}
+
 /** Points at chords worth a second look. `key` is the major key the numbers count from. */
 export function chordDoubts(sections: readonly Section<Chord>[], key: Key): ChordDoubt[] {
   const doubts: ChordDoubt[] = [];
@@ -379,11 +416,12 @@ export function chordDoubts(sections: readonly Section<Chord>[], key: Key): Chor
     });
   });
 
+  const noted = new Set(sectionKeyNotes(sections, key).map((n) => n.section));
   sections.forEach((section, s) =>
     section.lines.forEach((line, l) =>
       line.segments.forEach((seg, g) => {
         const chord = seg.chord;
-        if (!chord || has(s, l, g) || fitsKey(chord, key)) return;
+        if (!chord || has(s, l, g) || fitsKey(chord, key) || noted.has(s)) return;
         if ((counts.get(formatChord(chord)) ?? 0) > 2) return;
         const suggestion = diatonicOnRoot(chord, key);
         doubts.push(
@@ -424,7 +462,10 @@ function rankKeys(chords: readonly Chord[]): KeyCandidate[] {
     return { c, score: c.score + bonus };
   });
   scored.sort((a, b) => b.score - a.score);
-  return scored.map((s) => s.c);
+  // The ranking changed, so the lead (and how sure it is) comes from the new scores.
+  const margin = scored[0]!.score - (scored[1]?.score ?? scored[0]!.score - 1);
+  const sure = Math.round(Math.min(1, Math.max(0, margin * 2.5)) * 100) / 100;
+  return scored.map((s, i) => ({ ...s.c, confidence: i === 0 ? sure : 0 }));
 }
 
 export interface PastedChart {
@@ -446,6 +487,8 @@ export interface PastedChart {
   time: string;
   timeGuessed: boolean;
   doubts: ChordDoubt[];
+  /** Chords-only parts that sit in another key. */
+  keyNotes: SectionKeyNote[];
   /** Lines whose chords were spread over the words because the paste lost its spacing. */
   spreadLines: number;
   tabLines: number;
@@ -495,6 +538,7 @@ export function importPaste(text: string, opts: { key?: Key } = {}): PastedChart
     time: parsed.meta.time ?? '4/4',
     timeGuessed: !parsed.meta.time,
     doubts: chordDoubts(sections, key),
+    keyNotes: sectionKeyNotes(sections, key),
     spreadLines: sections.reduce((n, s) => n + s.lines.filter((l) => l.spread).length, 0),
     tabLines: parsed.tabLines ?? 0,
   };

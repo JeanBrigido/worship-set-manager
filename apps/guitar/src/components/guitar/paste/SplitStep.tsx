@@ -2,8 +2,8 @@
 
 import { type Chord, type Key, type Section, formatChord } from '@wsm/theory';
 import { Fragment, useState } from 'react';
-import { isUnsure, lyricOf, numberText } from '@/lib/guitar/pasteDraft';
-import { Icon, PLUS, Pill, Primary } from './bits';
+import { isUnsure, lyricOf } from '@/lib/guitar/pasteDraft';
+import { Icon, Num, PLUS, Pill, Primary } from './bits';
 
 function LineView({ section, line, songKey }: { section: Section<Chord>; line: number; songKey: Key }) {
   const chords = (section.lines[line]?.segments ?? []).flatMap((g) => (g.chord ? [g.chord] : []));
@@ -15,7 +15,9 @@ function LineView({ section, line, songKey }: { section: Section<Chord>; line: n
           {chords.map((c, i) => (
             <span key={i} className="whitespace-nowrap">
               <span className="font-display text-[15px] font-extrabold">{formatChord(c, 'unicode')}</span>{' '}
-              <span className="font-display text-[13px] font-bold text-gtr-text">{numberText(c, songKey)}</span>
+              <span className="font-display text-[13px] font-bold text-gtr-text">
+                <Num chord={c} songKey={songKey} />
+              </span>
             </span>
           ))}
         </div>

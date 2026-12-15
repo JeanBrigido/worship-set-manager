@@ -1,6 +1,6 @@
 'use client';
 
-import { type Chord, type ChordDoubt, type Key, type Section, formatChord } from '@wsm/theory';
+import { type Chord, type ChordDoubt, type Key, type Section, type SectionKeyNote, formatChord, keyName } from '@wsm/theory';
 import type { ReactNode } from 'react';
 import { type Spot, chordAt, chordSpots, cueOf, isUnsure, numberText, sectionMeta } from '@/lib/guitar/pasteDraft';
 import { ChordTile, FlagPick, Icon, OkPick, PEN, Primary, UnsurePick } from './bits';
@@ -50,6 +50,8 @@ export function CheckStep({
   sections,
   songKey,
   doubts,
+  keyNotes,
+  onKeep,
   onName,
   onChord,
   onSave,
@@ -61,12 +63,16 @@ export function CheckStep({
   sections: readonly Section<Chord>[];
   songKey: Key;
   doubts: readonly ChordDoubt[];
+  keyNotes: readonly SectionKeyNote[];
+  onKeep: (section: number) => void;
   onName: (section: number) => void;
   onChord: (at: Spot) => void;
   onSave: () => void;
   saving: boolean;
 }) {
   const unsure = sections.filter(isUnsure).length;
+  // A part in another key counts as one thing to check, however many chords it has.
+  const toCheck = doubts.length + keyNotes.length;
   const flagged = (s: Spot) => doubts.some((d) => d.section === s.section && d.line === s.line && d.segment === s.segment);
 
   return (
@@ -77,9 +83,9 @@ export function CheckStep({
 
       <div className="mt-3 flex gap-2.5">
         <Stat
-          value={doubts.length}
-          label={doubts.length === 1 ? 'chord to check' : 'chords to check'}
-          marker={doubts.length ? <FlagPick size={22} /> : <OkPick size={22} />}
+          value={toCheck}
+          label={toCheck === 1 ? 'chord to check' : 'chords to check'}
+          marker={toCheck ? <FlagPick size={22} /> : <OkPick size={22} />}
         />
         <Stat
           value={unsure}
@@ -137,6 +143,26 @@ export function CheckStep({
             {sectionDoubts.map((d) => (
               <DoubtLine key={`${d.line}-${d.segment}`} doubt={d} sections={sections} songKey={songKey} />
             ))}
+            {keyNotes
+              .filter((n) => n.section === i)
+              .map((n) => (
+                <div key="key" className="mt-2.5 flex items-start gap-2 text-[13px] leading-snug text-gtr-text">
+                  <FlagPick size={16} />
+                  <span className="flex-1">
+                    <b className="font-semibold text-gtr-ink">
+                      These chords fit {keyName(n.key, 'unicode')}, not {keyName(songKey, 'unicode')}.
+                    </b>{' '}
+                    Chart sites sometimes write a part in the wrong key. Tap a chord to change it, or keep them.
+                    <button
+                      type="button"
+                      onClick={() => onKeep(i)}
+                      className="gtr-press mt-2 flex h-11 items-center rounded-full border-2 border-gtr-rule bg-gtr-card px-3.5 text-[13px] font-semibold text-gtr-ink"
+                    >
+                      Keep them
+                    </button>
+                  </span>
+                </div>
+              ))}
           </section>
         );
       })}

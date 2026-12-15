@@ -1,11 +1,11 @@
 'use client';
 
-import { type Chord, type Key, type Section, guessLanguage, importPaste, keyName, looksLikeChordPro, parseKey, shapeKeyFor } from '@wsm/theory';
+import { type Chord, type Key, type Section, guessLanguage, importPaste, sectionKeyNotes, keyName, looksLikeChordPro, parseKey, shapeKeyFor } from '@wsm/theory';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
-import { type Spot, draftToSong, isUnsure, joinWithNext, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
+import { type Spot, draftToSong, isUnsure, joinWithNext, keepSection, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
 import { createSong, updateSong, useOwnSongs } from '@/lib/guitar/songs';
 import type { GuitarSong, SongSource } from '@/lib/guitar/types';
 import { CheckStep } from './paste/CheckStep';
@@ -88,6 +88,7 @@ export function AddSong() {
   const draftKey = `${text}\u0000${edits.key ?? ''}`;
   const sections = useMemo(() => (draft && draft.from === draftKey ? draft.sections : (pasted?.sections ?? [])), [draft, draftKey, pasted]);
   const doubts = useMemo(() => (pasted ? openDoubts(sections, pasted.key) : []), [sections, pasted]);
+  const keyNotes = useMemo(() => (pasted ? sectionKeyNotes(sections, pasted.key) : []), [sections, pasted]);
   const lang = useMemo(() => guessLanguage(sections), [sections]);
   const edit = (next: Section<Chord>[]) => setDraft({ from: draftKey, sections: next });
 
@@ -194,6 +195,8 @@ export function AddSong() {
             sections={sections}
             songKey={pasted.key}
             doubts={doubts}
+            keyNotes={keyNotes}
+            onKeep={(i) => edit(keepSection(sections, i))}
             onName={setNaming}
             onChord={setChordAt}
             onSave={onSave}

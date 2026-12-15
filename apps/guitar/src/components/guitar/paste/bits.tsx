@@ -1,9 +1,13 @@
 'use client';
 
-import { type Chord, type Key, formatChord } from '@wsm/theory';
+import { type Chord, type Key, chordToNumber, formatChord } from '@wsm/theory';
 import type { ComponentProps, ReactNode } from 'react';
 import { numberText } from '@/lib/guitar/pasteDraft';
+import { NumberLabel } from '../Chart';
 import { Pick } from '../Pick';
+
+/** A chord's number as the rest of the app shows it: extensions raised, "5⁷" not "5(7)". */
+export const Num = ({ chord, songKey }: { chord: Chord; songKey: Key }) => <NumberLabel chord={chordToNumber(chord, songKey)} />;
 
 /** Celluloid buttons for the importer: 64 tall, primary in Gabarito 22. */
 export const PRIMARY =
@@ -95,7 +99,7 @@ export function ChordTile({
       <span
         className={`font-display text-[15px] font-bold leading-none tabular-nums ${on ? 'text-white' : flag ? 'text-gtr-ink' : 'text-gtr-text'}`}
       >
-        {num}
+        <Num chord={chord} songKey={songKey} />
       </span>
       {flag ? (
         <span className="absolute -right-1 -top-2">

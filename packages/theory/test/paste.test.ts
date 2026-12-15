@@ -13,6 +13,8 @@ import {
   solfegeToLetters,
   toNumberChart,
   type Chord,
+  syllables,
+  sectionKeyNotes,
 } from '../src';
 import { CLIPPED_INTRO, INLINE_INTRO, LABELS, LOST_SPACING, SANTO, SLASH_REPEAT, SOLFEGE } from './fixtures/pastes';
 
@@ -107,7 +109,7 @@ describe('a paste that lost its spacing (no blank lines, no labels)', () => {
   });
 
   it('spreads squashed chords over the words', () => {
-    expect(lineText(p.sections[0]!, 2)).toBe('[G]¿y quién vendrá [D]a encender la [A]mañana en el valle?');
+    expect(lineText(p.sections[0]!, 2)).toBe('[G]¿y quién vendrá a [D]encender la mañana [A]en el valle?');
     expect(p.sections[0]!.lines[2]!.spread).toBe(true);
     expect(p.spreadLines).toBe(6);
   });
@@ -145,13 +147,25 @@ describe('an inline intro with a typo, in capitals', () => {
     expect(keyName(p.displayKey)).toBe('E');
   });
 
-  it('asks about the typo and the intro chords outside the key', () => {
+  it('asks about the typo, and says once that the intro chords fit another key (D)', () => {
     const misread = p.doubts.find((d) => d.kind === 'misread');
     expect(misread).toMatchObject({ section: 0, line: 0, segment: 2, typed: 'Dmm' });
     expect(formatChord(misread!.chord)).toBe('Dm');
-    const outside = p.doubts.filter((d) => d.kind === 'outside').map((d) => formatChord(d.chord));
-    expect(outside).toEqual(['Em', 'Bm', 'Em']);
+    expect(p.doubts.filter((d) => d.kind === 'outside')).toEqual([]);
+    expect(p.keyNotes.map((n) => [n.section, keyName(n.key)])).toEqual([[0, 'D']]);
     expect(p.doubts.every((d) => d.section === 0)).toBe(true);
+  });
+
+  it('drops the note once the intro chords are looked at and kept', () => {
+    const kept = p.sections.map((s, i) =>
+      i === 0 ? { ...s, lines: s.lines.map((l) => ({ ...l, segments: l.segments.map((g) => ({ ...g, checked: true })) })) } : s,
+    );
+    expect(sectionKeyNotes(kept, p.key)).toEqual([]);
+  });
+
+  it('gives no note for a part that fits the song key', () => {
+    expect(importPaste(SANTO).keyNotes).toEqual([]);
+    expect(importPaste(CLIPPED_INTRO).keyNotes).toEqual([]);
   });
 
   it('numbers the intro chords so they stand out', () => {
@@ -190,7 +204,7 @@ describe('// repeat marks', () => {
     expect(names(p.sections)).toEqual(['Verso 1', 'Verso 2', 'Coro']);
     expect(p.sections[2]!.repeat).toBe(2);
     expect(p.sections[2]!.guess).toBeUndefined();
-    expect(lineText(p.sections[2]!, 0)).toBe('[E]Recíbeme como un [B]canto de amor');
+    expect(lineText(p.sections[2]!, 0)).toBe('[E]Recíbeme como [B]un canto de amor');
     expect(lineText(p.sections[2]!, 3)).toBe('[A]ser, Señor.');
   });
 
@@ -266,5 +280,36 @@ describe('line kinds', () => {
     const text = ['Grupo Ejemplo', 'Canción de prueba', 'AUTOR: Ana Ejemplo', 'gejm0001', 'Capo 2', '', 'CORO', 'G     C', 'Santo es tu nombre', 'e|---0---1---3---|'].join('\n');
     const kinds = importPaste(text).parsed.lineKinds;
     expect(kinds).toEqual(['used', 'used', 'skip', 'skip', 'used', 'blank', 'label', 'chords', 'words', 'skip']);
+  });
+});
+
+describe('key confidence', () => {
+  it('stays sure of Em when the most common chord moves it to the top', () => {
+    const p = importPaste(CLIPPED_INTRO);
+    expect(keyName(p.displayKey)).toBe('Em');
+    expect(p.candidates[0]!.confidence).toBeGreaterThanOrEqual(0.25);
+  });
+});
+
+describe('spreading chords when spacing was lost', () => {
+  it('counts syllables, Spanish diphthongs included', () => {
+    expect(['que', 'bueno', 'leer', 'país', 'María', 'maravillosa', 'luz', 'Dios'].map(syllables)).toEqual([1, 2, 2, 2, 3, 5, 1, 1]);
+  });
+
+  it('puts each chord where the syllables are shared out evenly, not the words', () => {
+    const p = parseChordsOverLyrics('G D\na la luz de la maravillosa gracia\n');
+    const line = p.sections[0]!.lines[0]!;
+    expect(line.spread).toBe(true);
+    const at = line.segments.filter((g) => g.chord).map((g) => [formatChord(g.chord!), g.lyric.trim().split(' ')[0]]);
+    expect(at).toEqual([
+      ['G', 'a'],
+      ['D', 'maravillosa'],
+    ]);
+  });
+
+  it('never puts two chords on one word while words are left', () => {
+    const p = parseChordsOverLyrics('E B C#m A\nTú eres santo Señor\n');
+    const words = p.sections[0]!.lines[0]!.segments.filter((g) => g.chord).map((g) => g.lyric.trim());
+    expect(words.every((w) => w.length > 0)).toBe(true);
   });
 });

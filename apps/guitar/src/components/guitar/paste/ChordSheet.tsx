@@ -4,7 +4,7 @@ import { type Chord, type ChordDoubt, type Key, type Section, formatChord, keyNa
 import { type ReactNode, useState } from 'react';
 import { type Spot, baseName, chordAt, isUnsure, keyChords, matchingSpots, numberText, spotText } from '@/lib/guitar/pasteDraft';
 import { Sheet } from '../Sheet';
-import { ChordTile, FlagPick, Icon, Label, OkPick, PEN, Pill, Primary, Secondary } from './bits';
+import { ChordTile, FlagPick, Icon, Label, Num, OkPick, PEN, Pill, Primary, Secondary } from './bits';
 
 interface Option {
   chord: Chord;
@@ -23,7 +23,9 @@ function OptionRow({ option, songKey, on, onPick }: { option: Option; songKey: K
     >
       <span className="w-11 font-display text-[22px] font-extrabold">{formatChord(option.chord, 'unicode')}</span>
       <span className="flex-1">
-        <span className="block font-display text-[15px] font-bold">{numberText(option.chord, songKey)}</span>
+        <span className="block font-display text-[15px] font-bold">
+          <Num chord={option.chord} songKey={songKey} />
+        </span>
         <span className={`block text-[13px] ${on ? 'text-white' : 'text-gtr-muted'}`}>{option.sub}</span>
       </span>
       {option.marker}

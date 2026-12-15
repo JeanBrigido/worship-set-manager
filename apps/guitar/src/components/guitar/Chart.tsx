@@ -113,8 +113,15 @@ export function ChartView({
   return (
     <div className="flex flex-col gap-8">
       {chart.sections.map((section, si) => (
-        <section key={si} aria-label={section.name}>
-          <h2 className="mb-3 text-[15px] font-bold text-gtr-ink">{section.name}</h2>
+        <section key={si} aria-label={section.repeat && section.repeat > 1 ? `${section.name}, played ${section.repeat} times` : section.name}>
+          <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-bold text-gtr-ink">
+            {section.name}
+            {section.repeat && section.repeat > 1 ? (
+              <span aria-hidden="true" className="font-display text-[15px] font-extrabold text-gtr-muted">
+                ×{section.repeat}
+              </span>
+            ) : null}
+          </h2>
           <div className="flex flex-col gap-3.5">
             {section.lines.map((line, li) => {
               const instrumental = line.segments.every((s) => !s.lyric.trim());

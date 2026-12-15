@@ -130,19 +130,53 @@ export function chordsLostSpacing(tokens: readonly ChordToken[], lyric: string):
   return end < lyric.trim().length * 0.6;
 }
 
-/** Puts chords on evenly spaced words when their columns can't be trusted. */
+const VOWELS = 'aeiouáéíóúü';
+/** Strong vowels, plus accented i and u, which break a diphthong ("pa-ís", "Ma-rí-a"). */
+const STRONG = 'aeoáéíóú';
+
+/**
+ * Rough syllable count for placing chords: vowel groups, split where two
+ * strong vowels meet. Good for Spanish ("que" 1, "bue-no" 2, "le-er" 2) and
+ * close enough for English.
+ */
+export function syllables(word: string): number {
+  const w = word.toLowerCase().normalize('NFC').replace(/[^a-záéíóúüñ]/g, '');
+  if (!w) return 0;
+  let n = 0;
+  let prev = '';
+  for (const ch of w) {
+    if (VOWELS.includes(ch) && (!VOWELS.includes(prev) || (STRONG.includes(ch) && STRONG.includes(prev)))) n += 1;
+    prev = ch;
+  }
+  return Math.max(1, n);
+}
+
+/**
+ * Puts chords on the words where they'd fall if the line's syllables were
+ * shared out evenly between them, when the columns can't be trusted. Chords
+ * change on the beat, and syllables follow the beat better than words do.
+ */
 export function spreadChordsOverLyric(tokens: readonly ChordToken[], lyric: string): Line<Chord> {
-  const words: number[] = [];
+  const words: Array<{ at: number; syl: number }> = [];
   const re = /\S+/g;
   const text = lyric.replace(/\s+$/, '');
   let found: RegExpExecArray | null;
-  while ((found = re.exec(text))) words.push(found.index);
+  let total = 0;
+  while ((found = re.exec(text))) {
+    words.push({ at: found.index, syl: total });
+    total += syllables(found[0]);
+  }
   const placed: ChordToken[] = [];
   let lastWord = -1;
   tokens.forEach((tok, i) => {
-    let w = Math.floor((i * words.length) / tokens.length);
-    if (w <= lastWord) w = lastWord + 1;
-    const column = w < words.length ? (words[w] as number) : lyric.length + 1 + i;
+    const target = (i * total) / tokens.length;
+    let w = lastWord + 1;
+    for (let k = w + 1; k < words.length; k++) {
+      if (Math.abs(words[k]!.syl - target) < Math.abs(words[w]!.syl - target)) w = k;
+    }
+    // Leave room for the chords still to come.
+    w = Math.min(w, Math.max(lastWord + 1, words.length - (tokens.length - i)));
+    const column = w < words.length ? words[w]!.at : lyric.length + 1 + i;
     lastWord = w;
     placed.push({ ...tok, column });
   });

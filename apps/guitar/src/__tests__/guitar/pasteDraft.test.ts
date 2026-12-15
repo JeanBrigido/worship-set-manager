@@ -1,10 +1,12 @@
-import { type Chord, formatChord, formatNumber, importPaste, keyName, parseChord } from '@wsm/theory';
+import { type Chord, formatChord, formatNumber, importPaste, keyName, parseChord, parseKey, sectionKeyNotes } from '@wsm/theory';
 import { describe, expect, it } from 'vitest';
 import {
   chordAt,
   chordSpots,
   draftToSong,
   joinWithNext,
+  keepSection,
+  numberText,
   matchingSpots,
   openDoubts,
   renameSection,
@@ -16,7 +18,7 @@ import {
   spotText,
 } from '@/lib/guitar/pasteDraft';
 import type { GuitarSong } from '@/lib/guitar/types';
-import { SANTO } from '../../../../../packages/theory/test/fixtures/pastes';
+import { INLINE_INTRO, SANTO } from '../../../../../packages/theory/test/fixtures/pastes';
 
 const chord = (s: string) => parseChord(s) as Chord;
 const names = (sections: { name: string }[]) => sections.map((s) => s.name);
@@ -146,5 +148,23 @@ describe('same title', () => {
     expect(changes).not.toHaveProperty('kind');
     expect(changes).not.toHaveProperty('setManagerSongVersionId');
     expect(changes).toMatchObject({ key: 'D', capo: 2, chart: { v: 1, sections: [] } });
+  });
+});
+
+describe('an intro in another key', () => {
+  const p = importPaste(INLINE_INTRO);
+
+  it('is one note until its chords are kept', () => {
+    expect(sectionKeyNotes(p.sections, p.key)).toHaveLength(1);
+    expect(sectionKeyNotes(keepSection(p.sections, 0), p.key)).toEqual([]);
+  });
+});
+
+describe('numbers in text', () => {
+  it('raises a seventh like the chart does', () => {
+    const e = parseKey('E')!;
+    expect(numberText(chord('B7'), e)).toBe('5⁷');
+    expect(numberText(chord('C#m'), e)).toBe('6m');
+    expect(numberText(chord('B/D#'), e)).toBe('5/7');
   });
 });

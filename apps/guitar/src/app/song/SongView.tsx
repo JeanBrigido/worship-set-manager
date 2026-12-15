@@ -1,6 +1,7 @@
 'use client';
 
 import { chordsUsed, formatNumber, keyName } from '@wsm/theory';
+import { raiseExtensions } from '@/lib/guitar/pasteDraft';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -51,7 +52,7 @@ export function SongView({ id }: { id: string }) {
 
   const bump = () => setTick((t) => t + 1);
   const flip = tick % 2 ? 'gtr-flip-a' : 'gtr-flip-b';
-  const used = chordsUsed(song.chart).map((c) => formatNumber(c, 'unicode'));
+  const used = chordsUsed(song.chart).map((c) => raiseExtensions(formatNumber(c, 'unicode')));
   const sub = [song.artist, song.timeSignature, song.tempo ? `${song.tempo} bpm` : null].filter(Boolean).join(', ');
   const note = song.builtIn ? progressionNote(song.id) : undefined;
   const changedKey = shift !== 0 || activeCapo !== song.capo;
