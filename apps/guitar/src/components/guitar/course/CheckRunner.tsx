@@ -14,7 +14,7 @@ import { RichText } from './Explain';
  * A lesson's check: the thing you do to pass it. `onPass` runs once, when
  * the check is passed; the caller saves the lesson as done.
  */
-export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: () => void }) {
+export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: (detail?: string) => void }) {
   const check = lesson.check;
   return (
     <section aria-labelledby="check-h">
@@ -44,7 +44,7 @@ export function CheckRunner({ lesson, onPass }: { lesson: CourseLesson; onPass: 
             beatsPerBar={check.beatsPerBar}
             beats={check.beats}
             need={check.minutes}
-            onPassed={onPass}
+            onPassed={(heard) => onPass(heard ? `${heard.summary.ok} of ${heard.summary.bars} changes landed, heard by the app.` : undefined)}
           />
         ) : check.kind === 'quiz' ? (
           <QuizCheck check={check} onPass={onPass} />

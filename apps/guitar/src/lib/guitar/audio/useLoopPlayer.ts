@@ -9,18 +9,26 @@ import { type LoopConfig, LoopPlayer } from './engine';
  * since Play (null when stopped); config changes apply live. The screen
  * stays on while it plays, and leaving the page stops the sound.
  */
-export function useLoopPlayer(config: LoopConfig, onRunningChange?: (running: boolean) => void) {
+export function useLoopPlayer(
+  config: LoopConfig,
+  onRunningChange?: (running: boolean) => void,
+  /** Each beat's audio-clock time as it is scheduled, for grading what the mic hears. */
+  onSchedule?: (beatCount: number, time: number, beatLen: number) => void,
+) {
   const [beat, setBeat] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const player = useRef<LoopPlayer | null>(null);
   const runningCb = useRef(onRunningChange);
   runningCb.current = onRunningChange;
+  const scheduleCb = useRef(onSchedule);
+  scheduleCb.current = onSchedule;
 
   useWakeLock(playing);
 
   if (!player.current && typeof window !== 'undefined') {
     player.current = new LoopPlayer(config, (b) => setBeat(b));
+    player.current.onSchedule = (b, t, len) => scheduleCb.current?.(b, t, len);
   }
 
   useEffect(() => {
