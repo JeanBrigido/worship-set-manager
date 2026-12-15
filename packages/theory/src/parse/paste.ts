@@ -462,7 +462,8 @@ function rankKeys(chords: readonly Chord[]): KeyCandidate[] {
     return { c, score: c.score + bonus };
   });
   scored.sort((a, b) => b.score - a.score);
-  // The ranking changed, so the lead (and how sure it is) comes from the new scores.
+  if (scored[0]!.c === candidates[0]) return scored.map((s) => s.c);
+  // A new key took the lead, so how sure it is comes from the new scores.
   const margin = scored[0]!.score - (scored[1]?.score ?? scored[0]!.score - 1);
   const sure = Math.round(Math.min(1, Math.max(0, margin * 2.5)) * 100) / 100;
   return scored.map((s, i) => ({ ...s.c, confidence: i === 0 ? sure : 0 }));
