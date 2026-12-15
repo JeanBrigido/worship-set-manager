@@ -11,6 +11,7 @@ import { RichText } from '@/components/guitar/course/Explain';
 import { BackLink, Page, SecondaryLink } from '@/components/guitar/ui';
 import { COURSE, LEVELS, TOOLS, checkSummary, courseLesson, lessonPlace, levelLessons } from '@/lib/guitar/course/course';
 import { markLessonDone, useCourse } from '@/lib/guitar/course/progress';
+import { isLevelCheck } from '@/lib/guitar/course/stops';
 import { levelPick, pickSpin } from '@/lib/guitar/pick';
 
 /** One course lesson: watch the demo, read why it matters, try it, then pass its check. */
@@ -27,9 +28,9 @@ export function CourseLessonView() {
   const done = course.done.has(lesson.id);
   const open = course.levelOpen(lesson.level);
   const unlocks = TOOLS.find((t) => t.opensWith === lesson.id);
-  // Lessons in a level can be passed in any order: the level is done when
-  // this one is the last of them still to pass.
-  const finishesLevel = levelLessons(lesson.level).every((l) => l.id === lesson.id || course.done.has(l.id));
+  // The level is done when this is the last of its lessons still to pass, or
+  // when it's the level check, which clears the whole level.
+  const finishesLevel = isLevelCheck(lesson.id) || levelLessons(lesson.level).every((l) => l.id === lesson.id || course.done.has(l.id));
   const nextLevelStart = levelLessons(lesson.level + 1)[0];
 
   useEffect(() => {

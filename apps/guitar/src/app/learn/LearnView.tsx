@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Pick, PickMeter } from '@/components/guitar/Pick';
 import { Page } from '@/components/guitar/ui';
+import { Icon } from '@/components/guitar/icons';
 import { LEVELS, TOOLS, checkSummary, levelLessons } from '@/lib/guitar/course/course';
 import { setCourseSkipped, useCourse } from '@/lib/guitar/course/progress';
+import { SESSION_MINUTES, clearLine, isLevelCheck, levelStops } from '@/lib/guitar/course/stops';
 import { levelPick, pickName } from '@/lib/guitar/pick';
 
 const toolTitle = (id: string) => TOOLS.find((t) => t.opensWith === id)?.title;
 
-/** The course: six levels, the current one open, each lesson with its check. */
+/** The course: six levels, each a path of stops cleared in order. The current level opens on your stop. */
 export function LearnView() {
   const course = useCourse();
   const [open, setOpen] = useState<number | null>(null);
@@ -24,7 +26,7 @@ export function LearnView() {
     <Page className="pb-12 pt-8">
       <h1 className="font-display text-[40px] font-extrabold leading-none tracking-[-1px]">Learn</h1>
       <p className="mt-3 text-[17px] leading-[1.45] text-gtr-text">
-        Six levels, six picks to earn. A lesson is done when you pass its check. Pass every lesson in a level to earn its pick and open the next level.
+        Six levels, six picks to earn. Each lesson is a stop on the level’s path, and a stop clears when you pass its check. The level check at the end earns the pick and opens the next level.
       </p>
 
       <div className="mt-6 flex flex-col gap-3">
@@ -75,40 +77,56 @@ export function LearnView() {
               {expanded ? (
                 <div id={`level-${lv.n}`} className="gtr-fill px-4 pb-4">
                   <p className="pl-[58px] text-sm leading-snug text-gtr-muted">{lv.about}</p>
-                  {/* Lessons hang on a string, a pick at each one. */}
+                  {/* Stops hang on a string: cleared ones filled, yours ringed, the rest to come. */}
                   <ol className="relative mt-2 before:absolute before:bottom-6 before:left-[21px] before:top-6 before:w-0.5 before:bg-gtr-rule">
-                    {lessons.map((l) => {
-                      const done = course.done.has(l.id);
-                      const next = course.ready && course.next?.id === l.id;
+                    {levelStops(lv.n, course.done).map(({ lesson: l, state }) => {
+                      const here = course.ready && state === 'current' && !locked;
+                      const cleared = state === 'cleared';
+                      const boss = isLevelCheck(l.id);
                       const opens = toolTitle(l.id);
                       return (
-                        <li key={l.id}>
-                          <Link
-                            href={`/learn/lesson?id=${l.id}`}
-                            aria-current={next ? 'step' : undefined}
-                            className="relative flex items-start gap-3 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink"
-                          >
-                            <span className="flex w-11 flex-none justify-center">
-                              {done ? (
-                                <Pick size={22} fill={levelPick(lv.n)} />
-                              ) : next ? (
-                                <Pick size={22} fill="card" className="gtr-today-pick" />
+                        <li key={l.id} aria-current={here ? 'step' : undefined}>
+                          <Link href={`/learn/lesson?id=${l.id}`} className="relative flex items-start gap-3 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink">
+                            <span className="flex w-11 flex-none justify-center pt-0.5">
+                              {boss && !cleared ? (
+                                <Pick size={24} fill={here ? 'card' : 'soft'} dashed={!here} className={here ? 'gtr-today-pick' : ''} />
+                              ) : cleared ? (
+                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-gtr-amber">
+                                  <Icon name="check" size={14} stroke={3.4} />
+                                </span>
+                              ) : here ? (
+                                <span className="gtr-stop-ring h-[22px] w-[22px] rounded-full bg-gtr-card" />
                               ) : (
-                                <Pick size={22} fill="card" stroke="#C9C2D6" />
+                                <span className="h-[22px] w-[22px] rounded-full border-2 border-dashed border-gtr-faint bg-gtr-card" />
                               )}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className={`block text-base leading-snug ${next ? 'font-extrabold' : 'font-semibold'} ${locked ? 'text-gtr-text' : ''}`}>
+                              <span className={`block text-base leading-snug ${here ? 'font-extrabold' : 'font-semibold'} ${locked ? 'text-gtr-text' : ''}`}>
                                 {l.title}
-                                <span className="sr-only">{done ? ', passed' : next ? ', up next' : ''}</span>
+                                <span className="sr-only">{cleared ? ', cleared' : here ? ', you are here' : ''}</span>
                               </span>
-                              <span className={`mt-0.5 block text-sm leading-snug ${next ? 'text-gtr-ink' : 'text-gtr-muted'}`}>
-                                {done ? 'Passed: ' : 'Check: '}
-                                {checkSummary(l.check)}
-                                {opens ? `. ${done ? 'Opened' : 'Opens'} ${opens.toLowerCase()}` : ''}
+                              <span className={`mt-0.5 block text-sm leading-snug ${here ? 'text-gtr-ink' : 'text-gtr-muted'}`}>
+                                {cleared ? 'Cleared' : here ? `You’re here. ${clearLine(l.check)}` : boss ? `Earns ${pickName(levelPick(lv.n))}. ${checkSummary(l.check)}` : checkSummary(l.check)}
+                                {opens ? `. ${cleared ? 'Opened' : 'Opens'} ${opens.toLowerCase()}` : ''}
                               </span>
                             </span>
                           </Link>
+                          {here ? (
+                            <div className="mb-2 pl-14">
+                              <Link
+                                href="/session?away=0"
+                                className="gtr-press flex h-12 items-center justify-center gap-2 rounded-btn bg-gtr-ink font-display text-[17px] font-extrabold text-white no-underline hover:text-white"
+                              >
+                                <Icon name="play" size={16} filled />
+                                Continue, {SESSION_MINUTES} min
+                              </Link>
+                            </div>
+                          ) : null}
+                          {boss && !cleared && !here && !locked && course.ready ? (
+                            <Link href={`/learn/lesson?id=${l.id}`} className="mb-1 ml-14 flex min-h-11 items-center text-[15px] font-bold text-gtr-ink">
+                              Already know this level? Take the level check now
+                            </Link>
+                          ) : null}
                         </li>
                       );
                     })}

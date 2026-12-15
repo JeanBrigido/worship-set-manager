@@ -1,0 +1,490 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FretDrill } from '@/components/guitar/FretDrill';
+import { LevelUp } from '@/components/guitar/LevelUp';
+import { Pick } from '@/components/guitar/Pick';
+import { CheckRunner } from '@/components/guitar/course/CheckRunner';
+import { DemoPlayer } from '@/components/guitar/course/DemoPlayer';
+import { RichText } from '@/components/guitar/course/Explain';
+import { StepGuide } from '@/components/guitar/course/StepGuide';
+import { StopPath } from '@/components/guitar/home/StopPath';
+import { Icon } from '@/components/guitar/icons';
+import { SessionFixStep } from '@/components/guitar/session/FixRound';
+import { TempoStep } from '@/components/guitar/session/TempoStep';
+import { BackLink, Page } from '@/components/guitar/ui';
+import { LEVELS, TOOLS, checkSummary, courseLesson, levelLessons } from '@/lib/guitar/course/course';
+import { markLessonDone, useCourse } from '@/lib/guitar/course/progress';
+import {
+  ROUNDS,
+  SESSION_MINUTES,
+  type StopTry,
+  bestTry,
+  clearLine,
+  clearedBy,
+  easedCheck,
+  isLevelCheck,
+  levelStops,
+  loadTries,
+  needsEasing,
+  recordTry,
+} from '@/lib/guitar/course/stops';
+import { levelPick, pickName } from '@/lib/guitar/pick';
+import { loadDrillStats, practiceSince, usePracticeRecorder } from '@/lib/guitar/practice/log';
+import { type PlanSignals, dayNumber } from '@/lib/guitar/practice/plan';
+import { type StepResult, keysByUse, planSignals } from '@/lib/guitar/practice/signals';
+import { changeName, tempoChange } from '@/lib/guitar/practice/tempo';
+import { listOwnSongs, useLibrary } from '@/lib/guitar/songs';
+import { readiness } from '@/lib/guitar/survive/survive';
+import { useUpcomingSets } from '@/lib/guitar/survive/useSets';
+import { useWakeLock } from '@/lib/guitar/useWakeLock';
+import { loadHeard } from '@/lib/listen/heardLog';
+
+type Phase = 'plan' | 'round' | 'done';
+
+const USE = ROUNDS.findIndex((r) => r.id === 'use');
+
+/** Rounds as segments: done ones amber, the current one ink, the rest a track. */
+function RoundBar({ at }: { at: number }) {
+  return (
+    <div className="mt-3 flex gap-1.5" aria-hidden="true">
+      {ROUNDS.map((r, i) => (
+        <span key={r.id} className={`h-1.5 flex-1 rounded-[3px] ${i < at ? 'bg-gtr-amber' : i === at ? 'bg-gtr-ink' : 'bg-gtr-rule'}`} />
+      ))}
+    </div>
+  );
+}
+
+/** Each go at the check as a bar, against what a clean go needs. Newest last. */
+function TriesChart({ tries }: { tries: StopTry[] }) {
+  const shown = tries.slice(-8);
+  if (!shown.length) return null;
+  const need = shown[shown.length - 1]!.need;
+  const of = Math.max(...shown.map((t) => t.of), 1);
+  const line = (need / of) * 100;
+  return (
+    <figure className="mt-5 rounded-tile bg-gtr-card p-4">
+      <figcaption className="flex items-baseline justify-between text-[14px]">
+        <span className="font-extrabold">Your goes at the check</span>
+        <span className="text-gtr-muted">Clean needs {need}</span>
+      </figcaption>
+      <div
+        role="img"
+        aria-label={shown.map((t, i) => `Go ${i + 1}: ${t.score} of ${t.of}${t.clean ? ', clean' : ''}`).join('. ')}
+        className="relative mt-3 flex h-[92px] items-end gap-1.5 border-b border-gtr-rule2"
+      >
+        <span aria-hidden="true" className="absolute inset-x-0 border-t-2 border-dashed border-gtr-ink/40" style={{ bottom: `${line}%` }} />
+        {shown.map((t, i) => (
+          <span key={i} className="relative flex h-full max-w-[40px] flex-1 flex-col justify-end">
+            <span
+              className={`gtr-draw rounded-t-[4px] ${t.clean ? 'bg-gtr-mint' : 'bg-gtr-amber'}`}
+              style={{ height: `${Math.max(4, (t.score / of) * 100)}%`, animationDelay: `${i * 60}ms` }}
+            />
+          </span>
+        ))}
+      </div>
+      <div aria-hidden="true" className="mt-1.5 flex gap-1.5 text-center text-[12px] tabular-nums text-gtr-muted">
+        {shown.map((t, i) => (
+          <span key={i} className="max-w-[40px] flex-1">
+            {t.score}
+          </span>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+/** A song from Sunday's set that's ready to play along with, to use the skill in. */
+function SundaySong() {
+  const { sets } = useUpcomingSets();
+  const { data: own, builtIn } = useLibrary();
+  const song = useMemo(() => {
+    const library = [...(own ?? []), ...builtIn];
+    for (const ref of sets?.[0]?.songs ?? []) {
+      const r = readiness(ref, library);
+      if (r.kind === 'ready') return r.song;
+    }
+    return null;
+  }, [sets, own, builtIn]);
+  if (!song) return null;
+  return (
+    <Link href={`/along/song?id=${song.id}`} className="gtr-press mt-3 flex items-center gap-3 rounded-tile bg-gtr-card p-4 text-gtr-ink no-underline hover:text-gtr-ink">
+      <Icon name="play" size={22} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-extrabold">Use it in {song.title}</span>
+        <span className="block text-[13px] text-gtr-muted">From Sunday’s set. The app hears every change.</span>
+      </span>
+      <Icon name="chevron" size={18} className="text-gtr-faint" />
+    </Link>
+  );
+}
+
+/**
+ * The session on your current stop: warm up, learn it, use it (its check),
+ * fix a weak spot. The stop clears when the check passes; if it doesn't,
+ * it's tomorrow's stop again, warmed up slower.
+ */
+export function StopSession({ lessonId }: { lessonId: string }) {
+  const lesson = courseLesson(lessonId)!;
+  const level = LEVELS[lesson.level - 1]!;
+  const course = useCourse();
+  const recorder = usePracticeRecorder('session');
+  const [phase, setPhase] = useState<Phase>('plan');
+  const [round, setRound] = useState(0);
+  const [signals, setSignals] = useState<PlanSignals | null>(null);
+  const [before, setBefore] = useState<StopTry[] | null>(null);
+  const [tries, setTries] = useState<StopTry[]>([]);
+  const [cleared, setCleared] = useState(false);
+  const [detail, setDetail] = useState<string>();
+  const [celebrating, setCelebrating] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const results = useRef<StepResult[]>([]);
+  // The stops as they stood when the session began, so the path doesn't jump mid-session.
+  const startDone = useRef<Set<string> | null>(null);
+  if (startDone.current === null && course.ready) startDone.current = new Set(course.done);
+
+  useWakeLock(phase === 'round');
+
+  useEffect(() => {
+    const now = new Date();
+    setBefore(loadTries(lessonId));
+    void Promise.all([practiceSince(new Date(0)), listOwnSongs(), loadDrillStats('')]).then(([entries, songs, stats]) => {
+      setSignals(planSignals(entries, { now, day: dayNumber(now), songKeys: keysByUse(songs.map((s) => s.key)), stats, heard: loadHeard() }));
+    });
+  }, [lessonId]);
+
+  const report = useCallback(
+    (i: number, patch: Partial<StepResult> & Pick<StepResult, 'kind'>) => {
+      results.current[i] = { ...(results.current[i] ?? { seconds: 0 }), ...patch } as StepResult;
+      recorder.setDetails({ minutes: SESSION_MINUTES, stop: lessonId, steps: results.current.filter(Boolean) });
+    },
+    [recorder, lessonId],
+  );
+
+  if (!signals || !before || !startDone.current) return <Page className="pt-8">{null}</Page>;
+
+  const eased = needsEasing(before, Date.now()) ? easedCheck(lesson.check) : null;
+  const spot = signals.weak[0];
+  const climb = tempoChange(signals.climb.change);
+  const stops = levelStops(level.n, startDone.current);
+  const here = stops.find((s) => s.lesson.id === lesson.id);
+  const last = bestTry(before);
+  const finishesLevel = isLevelCheck(lesson.id) || levelLessons(level.n).every((l) => l.id === lesson.id || startDone.current!.has(l.id));
+
+  const whatFor: Record<(typeof ROUNDS)[number]['id'], string> = {
+    warm: eased ? `A slow minute of this stop at ${eased.bpm} bpm` : climb ? `${changeName(climb)} at ${signals.climb.bpm} bpm, your tempo rung` : 'Loosen up on the four chords',
+    learn: lesson.demo ? 'The demo, and what to listen for' : 'What it is and why it matters',
+    use: `The check: ${checkSummary(lesson.check)}`,
+    fix: spot ? spot.title : 'Notes on the neck',
+  };
+
+  const begin = () => {
+    setPhase('round');
+    setRound(0);
+    recorder.setRunning(true);
+    recorder.setDetails({ minutes: SESSION_MINUTES, stop: lessonId, steps: [] });
+    window.scrollTo(0, 0);
+  };
+
+  const finish = () => {
+    recorder.setRunning(false);
+    setPhase('done');
+    if (cleared && finishesLevel) setCelebrating(true);
+    window.scrollTo(0, 0);
+  };
+
+  const pass = (d?: string) => {
+    setCleared(true);
+    setDetail(d);
+    report(USE, { kind: 'lesson', lesson: lesson.id, passed: true });
+    // The session logs the time, so the lesson's own entry carries none.
+    void markLessonDone(lesson, 0);
+  };
+
+  const addTry = (t: StopTry) => {
+    recordTry(lesson.id, t);
+    setTries((cur) => [...cur, t]);
+  };
+
+  if (phase === 'plan') {
+    return (
+      <Page className="pb-10 pt-5">
+        <BackLink href="/" label="Back to Today" />
+        <p className="mt-3 text-[15px] font-semibold text-gtr-muted">
+          Level {level.n}, stop {here?.index ?? 1} of {stops.length}
+        </p>
+        <h1 className="mt-1 font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.5px]">{lesson.title}</h1>
+        <div className="mt-4">
+          <StopPath stops={stops} />
+        </div>
+
+        <ol className="mt-6 rounded-tile bg-gtr-card px-4">
+          {ROUNDS.map((r, i) => (
+            <li key={r.id} className={`flex items-start gap-3.5 py-3.5 ${i < ROUNDS.length - 1 ? 'border-b border-gtr-rule' : ''}`}>
+              <span className={`mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full font-display text-[15px] font-black ${r.id === 'use' ? 'bg-gtr-amber' : 'bg-gtr-soft'}`}>
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-bold">{r.title}</span>
+                <span className="block text-[14px] leading-snug text-gtr-muted">{whatFor[r.id]}</span>
+              </span>
+              <span className="flex-none text-[14px] font-semibold tabular-nums">{r.minutes} min</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-4 rounded-tile bg-gtr-tint p-4">
+          <p className="text-[15px] font-extrabold">The stop clears when</p>
+          <p className="mt-1 text-[15px] leading-normal text-gtr-ink">{clearLine(lesson.check)}</p>
+          {last ? (
+            <p className="mt-2 text-[14px] text-gtr-text">
+              Your best go so far: {last.score} of {last.of}
+              {eased ? `. Tonight warms up slower, at ${eased.bpm} bpm.` : '.'}
+            </p>
+          ) : null}
+          {lesson.check.kind === 'self' ? <p className="mt-2 text-[14px] text-gtr-text">The app can’t hear this one yet, so it clears on your word.</p> : null}
+        </div>
+
+        <button
+          type="button"
+          onClick={begin}
+          className="gtr-press mt-6 flex h-16 w-full items-center justify-center gap-2 rounded-btn bg-gtr-ink font-display text-[19px] font-extrabold text-white"
+        >
+          <Icon name="play" size={18} filled />
+          Start, {SESSION_MINUTES} min
+        </button>
+        <p className="mt-2.5 text-center text-[13px] text-gtr-muted">Guitar in hand. The screen stays on while you practice.</p>
+      </Page>
+    );
+  }
+
+  if (phase === 'done') {
+    const nextStop = course.next;
+    const nextLevelStart = levelLessons(level.n + 1)[0];
+    const opened = TOOLS.find((t) => t.opensWith && clearedBy(lesson.id).includes(t.opensWith));
+    const best = bestTry(tries);
+    const nowStops = levelStops(level.n, course.done);
+    const rows: Array<{ title: string; text: string; ok: boolean }> = ROUNDS.map((r, i) => {
+      const res = results.current[i];
+      if (r.id === 'use') {
+        const lastGo = tries[tries.length - 1];
+        return { title: r.title, text: cleared ? (lastGo ? `${lastGo.score} of ${lastGo.of}, passed` : 'Passed') : best ? `Best go: ${best.score} of ${best.of}` : 'Not tried', ok: cleared };
+      }
+      if (!res) return { title: r.title, text: 'Skipped', ok: false };
+      if (res.kind === 'tempo') return { title: r.title, text: `${res.bpm} bpm, ${res.clean ? 'clean' : 'not clean yet'}`, ok: !!res.clean };
+      if (res.answered) return { title: r.title, text: `${res.correct ?? 0} of ${res.answered} right`, ok: true };
+      return { title: r.title, text: 'Done', ok: true };
+    });
+    return (
+      <Page className="pb-10 pt-8">
+        {celebrating ? (
+          <LevelUp
+            level={level.n}
+            next={nextLevelStart ? { n: nextLevelStart.level, title: LEVELS[nextLevelStart.level - 1]!.title, href: '/' } : undefined}
+            unlock={opened ? { title: opened.title, note: opened.note } : undefined}
+            onClose={() => setCelebrating(false)}
+          />
+        ) : null}
+        {cleared ? (
+          <>
+            <Pick size={56} fill={levelPick(level.n)} mark="check" className="gtr-flick" />
+            <h1 className="mt-4 font-display text-[40px] font-black leading-none tracking-[-1px]">Stop cleared</h1>
+            <p className="mt-3 text-[17px] leading-normal text-gtr-text">
+              {lesson.title} is done.{' '}
+              {finishesLevel
+                ? nextLevelStart
+                  ? `That’s Level ${level.n}, and ${pickName(levelPick(level.n))}. Level ${nextLevelStart.level} is open.`
+                  : 'That’s the whole course.'
+                : nextStop
+                  ? `Next stop: ${nextStop.title}.`
+                  : ''}
+            </p>
+            {finishesLevel ? null : (
+              <div className="mt-5">
+                <StopPath stops={nowStops} />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <Pick size={56} fill="none" dashed />
+            <h1 className="mt-4 font-display text-[40px] font-black leading-none tracking-[-1px]">Not cleared yet</h1>
+            <p className="mt-3 text-[17px] leading-normal text-gtr-text">
+              {best && !best.clean ? (best.need - best.score <= 3 ? `Almost: ${best.score} of ${best.need}. ` : `Your best go landed ${best.score} of ${best.of}; clean needs ${best.need}. `) : ''}
+              {lesson.title} stays your stop.{' '}
+              {easedCheck(lesson.check)
+                ? `Next time warms up with a slow minute at ${easedCheck(lesson.check)!.bpm} bpm, then the check again.`
+                : 'Next time, the check again.'}
+            </p>
+            <TriesChart tries={[...before, ...tries]} />
+          </>
+        )}
+
+        <ul className="mt-6 rounded-tile bg-gtr-card px-4">
+          {rows.map((r, i) => (
+            <li key={r.title} className={`flex min-h-[50px] items-center gap-3 text-[15px] ${i < rows.length - 1 ? 'border-b border-gtr-rule' : ''}`}>
+              {r.ok ? <Icon name="check" size={18} stroke={3} className="text-gtr-mint" /> : <span className="h-[18px] w-[18px] flex-none rounded-full border-2 border-dashed border-gtr-faint" />}
+              <span className="whitespace-nowrap font-bold">{r.title}</span>
+              <span className="ml-auto text-right text-[14px] text-gtr-muted">{r.text}</span>
+            </li>
+          ))}
+        </ul>
+
+        {cleared && lesson.check.kind === 'clean' ? <SundaySong /> : null}
+
+        {cleared ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              setAttempt((a) => a + 1);
+              setRound(USE);
+              setPhase('round');
+              recorder.setRunning(true);
+              window.scrollTo(0, 0);
+            }}
+            className="gtr-press mt-6 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-soft text-[17px] font-bold text-gtr-ink"
+          >
+            Try the check again now
+          </button>
+        )}
+        <Link
+          href="/"
+          className="gtr-press mt-3 flex h-16 items-center justify-center rounded-btn bg-gtr-ink font-display text-[19px] font-extrabold text-white no-underline hover:text-white"
+        >
+          Back to Today
+        </Link>
+      </Page>
+    );
+  }
+
+  const r = ROUNDS[round]!;
+  const nextRound = ROUNDS[round + 1];
+  return (
+    <Page className="pb-10 pt-5">
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={finish} aria-label="End session" className="-ml-2.5 flex h-11 w-11 items-center justify-center">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <span className="text-[15px] font-bold">
+          Round {round + 1} of {ROUNDS.length}: {r.title}
+        </span>
+        <span className="w-11 text-right text-[13px] tabular-nums text-gtr-muted">{r.minutes} min</span>
+      </div>
+      <RoundBar at={round} />
+
+      <div className="mt-6" key={`${r.id}-${attempt}`}>
+        {r.id === 'warm' ? (
+          eased ? (
+            <>
+              <p className="text-[15px] font-semibold text-gtr-muted">Slower first</p>
+              <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.05]">{lesson.title}, at {eased.bpm} bpm</h1>
+              <p className="mt-2 text-[15px] leading-normal text-gtr-text">It didn’t clear last time, so tonight starts {lesson.check.kind === 'clean' ? lesson.check.bpm - eased.bpm : 0} bpm slower. Get it clean here, then take the check at full tempo.</p>
+              <div className="mt-5">
+                <CheckRunner lesson={lesson} check={eased} title="A slow minute" onPass={() => report(0, { kind: 'warmup', bpm: eased.bpm, clean: true })} />
+              </div>
+            </>
+          ) : climb ? (
+            <TempoStep params={signals.climb} onUpdate={(res) => report(0, { kind: 'tempo', ...res })} />
+          ) : (
+            <>
+              <h1 className="font-display text-[30px] font-extrabold leading-[1.05]">Loosen up</h1>
+              <p className="mt-2 text-[15px] leading-normal text-gtr-text">Strum G, C, D and Em slowly, a bar each, until your hand moves without looking.</p>
+            </>
+          )
+        ) : r.id === 'learn' ? (
+          <>
+            <p className="text-[15px] font-semibold text-gtr-muted">
+              Level {level.n}, stop {here?.index ?? 1}
+            </p>
+            <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.05]">{lesson.title}</h1>
+            {lesson.demo ? (
+              <div className="mt-4">
+                <DemoPlayer demo={lesson.demo} onFinish={() => report(1, { kind: 'lesson', lesson: lesson.id })} />
+              </div>
+            ) : null}
+            <h2 className="mt-6 text-lg font-extrabold">Why it matters</h2>
+            <p className="mt-1 text-base leading-[1.55] text-gtr-text">
+              <RichText text={lesson.why} />
+            </p>
+            <h2 className="mt-5 text-lg font-extrabold">You’ve got it when</h2>
+            <p className="mt-1 text-base leading-[1.55] text-gtr-text">
+              <RichText text={lesson.gotIt} />
+            </p>
+          </>
+        ) : r.id === 'use' ? (
+          <>
+            <p className="text-[15px] font-semibold text-gtr-muted">{lesson.title}</p>
+            <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.05]">Use it</h1>
+            {cleared ? (
+              <div className="gtr-fill mt-5 flex items-center gap-3.5 rounded-tile bg-gtr-card p-4" role="status">
+                <Pick size={44} fill={levelPick(level.n)} mark="check" className="gtr-flick" />
+                <span>
+                  <span className="block font-display text-[22px] font-extrabold">Stop cleared</span>
+                  <span className="block text-[15px] text-gtr-text">{detail ?? checkSummary(lesson.check)}</span>
+                </span>
+              </div>
+            ) : (
+              <>
+                <p className="mt-2 rounded-xl bg-gtr-tint px-3.5 py-3 text-[15px] leading-normal text-gtr-ink">
+                  <strong>Clears at:</strong> {clearLine(lesson.check)}
+                </p>
+                {tries.length ? (
+                  <p className="mt-2 text-[14px] text-gtr-muted" role="status">
+                    Best go tonight: {bestTry(tries)!.score} of {bestTry(tries)!.of}. Clean needs {bestTry(tries)!.need}.
+                  </p>
+                ) : null}
+                <div className="mt-5">
+                  <CheckRunner lesson={lesson} title="The check" onTry={addTry} onPass={pass} />
+                </div>
+              </>
+            )}
+          </>
+        ) : spot ? (
+          <SessionFixStep
+            spot={spot}
+            onAnswer={(a) => {
+              const prev = results.current[3];
+              report(3, { kind: 'fix', spot: spot.id, area: spot.area, answered: (prev?.answered ?? 0) + 1, correct: (prev?.correct ?? 0) + (a.correct ? 1 : 0) });
+            }}
+            onTempo={(t) => report(3, { kind: 'fix', spot: spot.id, area: spot.area, ...t })}
+          />
+        ) : (
+          <>
+            <h1 className="font-display text-[30px] font-extrabold leading-[1.05]">Notes on the neck</h1>
+            <StepGuide doText="Find the note it asks for on the neck. Right answers first; speed comes on its own." why="Nothing’s slipping lately, so tonight keeps the neck in reach." gotIt="You get 9 of 10 right without counting up from the open string." />
+            <div className="mt-5" />
+            <FretDrill
+              embedded
+              onResult={(res) => {
+                const prev = results.current[3];
+                report(3, { kind: 'fretboard', answered: (prev?.answered ?? 0) + 1, correct: (prev?.correct ?? 0) + (res.correct ? 1 : 0) });
+              }}
+            />
+          </>
+        )}
+      </div>
+
+      <div className="mt-8">
+        <button
+          type="button"
+          onClick={() => {
+            if (!results.current[round]) report(round, { kind: r.id === 'fix' ? 'fix' : r.id === 'warm' ? 'warmup' : 'lesson', lesson: r.id === 'learn' ? lesson.id : undefined });
+            if (nextRound) {
+              setRound(round + 1);
+              window.scrollTo(0, 0);
+            } else finish();
+          }}
+          className="gtr-press flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink text-lg font-bold text-white"
+        >
+          {nextRound ? `Next: ${nextRound.title}` : 'Finish'}
+        </button>
+        {r.id === 'use' && !cleared ? (
+          <p className="mt-2.5 text-center text-[13px] text-gtr-muted">Not there yet? Move on. It stays your stop until it clears.</p>
+        ) : null}
+      </div>
+    </Page>
+  );
+}
