@@ -6,7 +6,7 @@
  */
 
 import { soundingKeyFor } from '../capo';
-import { type Line, type ParsedChart, type Section, chartChords } from '../chart';
+import { type Line, type ParsedChart, type Section, chartChords, sliceSection } from '../chart';
 import { type Chord, chordQuality, formatChord, parseChord } from '../chords';
 import { type KeyCandidate, detectKey } from '../detectKey';
 import { type Key, allKeys, keyName, parseKey, relativeMajor, relativeMinor } from '../keys';
@@ -162,17 +162,24 @@ function splitByShape(lines: readonly Line<Chord>[]): Line<Chord>[][] {
 
 /** Cuts an unlabeled section into blocks: chord-only runs apart, long runs by shape. */
 function cutBlocks(section: Section<Chord>): Section<Chord>[] {
-  const runs: { chordOnly: boolean; lines: Line<Chord>[] }[] = [];
-  for (const line of section.lines) {
+  if (!section.lines.length) return [{ ...section }];
+  const runs: { chordOnly: boolean; from: number; to: number }[] = [];
+  section.lines.forEach((line, k) => {
     const chordOnly = isChordOnly(line);
     const last = runs[runs.length - 1];
-    if (last && last.chordOnly === chordOnly) last.lines.push(line);
-    else runs.push({ chordOnly, lines: [line] });
-  }
+    if (last && last.chordOnly === chordOnly) last.to = k + 1;
+    else runs.push({ chordOnly, from: k, to: k + 1 });
+  });
   const out: Section<Chord>[] = [];
   for (const run of runs) {
-    const pieces = run.chordOnly ? [run.lines] : splitByShape(run.lines);
-    for (const lines of pieces) out.push({ name: section.name, lines });
+    const pieces = run.chordOnly ? [section.lines.slice(run.from, run.to)] : splitByShape(section.lines.slice(run.from, run.to));
+    let at = run.from;
+    for (const lines of pieces) {
+      // The pieces keep the section's tab under their own lines.
+      const { repeat: _r, ...piece } = sliceSection(section, at, at + lines.length);
+      out.push(piece);
+      at += lines.length;
+    }
   }
   if (section.repeat && out.length) out[out.length - 1]!.repeat = section.repeat;
   return out;
@@ -313,7 +320,7 @@ function splitOnKnownShapes(blocks: (Section<Chord> & { labeled: boolean })[]): 
       if (o === b || p < 3 || b.lines.length - p < 2 || !o.lines.some((l) => !isChordOnly(l))) continue;
       if (chordMatch(b.lines.slice(0, p), o.lines) < 0.75) continue;
       const { repeat, ...rest } = b;
-      blocks.splice(i, 1, { ...rest, lines: b.lines.slice(0, p) }, { ...rest, lines: b.lines.slice(p), ...(repeat ? { repeat } : {}) });
+      blocks.splice(i, 1, { ...sliceSection(rest, 0, p), labeled: false }, { ...sliceSection(rest, p, b.lines.length), labeled: false, ...(repeat ? { repeat } : {}) });
       break;
     }
   }
@@ -351,7 +358,7 @@ function fillCues(sections: readonly Section<Chord>[]): Section<Chord>[] {
     }
     if (!from) continue;
     const { repeat: _r, cue: _c, ...copy } = JSON.parse(JSON.stringify(from)) as Section<Chord>;
-    out.push(s.repeat ? { ...copy, repeat: s.repeat } : copy);
+    out.push({ ...copy, again: true, ...(s.repeat ? { repeat: s.repeat } : {}) });
   }
   return out;
 }
@@ -415,7 +422,7 @@ export interface SectionKeyNote {
 export function sectionKeyNotes(sections: readonly Section<Chord>[], key: Key): SectionKeyNote[] {
   const notes: SectionKeyNote[] = [];
   sections.forEach((section, s) => {
-    if (!section.lines.length || !section.lines.every(isChordOnly)) return;
+    if (section.again || !section.lines.length || !section.lines.every(isChordOnly)) return;
     const segs = section.lines.flatMap((l) => l.segments.filter((g) => g.chord && !g.checked));
     const chords = segs.map((g) => g.chord as Chord);
     if (chords.length < 3) return;
@@ -491,7 +498,8 @@ export function chordDoubts(sections: readonly Section<Chord>[], key: Key): Chor
       }),
     ),
   );
-  return doubts;
+  // A part played again shows no chords of its own to check.
+  return doubts.filter((d) => !sections[d.section]?.again);
 }
 
 // ---------------------------------------------------------------- the whole paste

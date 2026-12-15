@@ -1,5 +1,5 @@
 import { type Chord } from '../chords';
-import { type Line, type Section, type SongMeta } from '../chart';
+import { type Line, type Section, type SongMeta, type TabBlock } from '../chart';
 import { solfegeToLetters } from './solfege';
 
 const SECTION_WORDS_EN =
@@ -194,6 +194,17 @@ export class SectionBuilder {
     return this.current !== null;
   }
 
+  /** Tab for the open section; `under` puts it under the section's last line, the chord line it was played over. */
+  addTab(block: TabBlock, under: boolean): void {
+    if (!this.current) {
+      this.unnamed += 1;
+      this.start(`Section ${this.unnamed}`);
+    }
+    const c = this.current!;
+    block.line = under && c.lines.length ? c.lines.length - 1 : null;
+    (c.tab ??= []).push(block);
+  }
+
   /** "Intro" played again: an empty section that result() fills from the earlier one. */
   cue(name: string, repeat?: number): void {
     this.start(name, repeat);
@@ -203,13 +214,13 @@ export class SectionBuilder {
   /** An earlier section by this name exists and has chords only, no words. */
   isInstrumental(name: string): boolean {
     const n = name.toLowerCase();
-    return this.sections.some((s) => s.name.toLowerCase() === n && s.lines.length > 0 && s.lines.every(chordsOnly));
+    return this.sections.some((s) => s.name.toLowerCase() === n && (s.lines.length > 0 || !!s.tab) && s.lines.every(chordsOnly));
   }
 
   /** The open section is a labeled intro, interlude or solo with only chords so far. */
   openIsInstrumental(): boolean {
     const c = this.current;
-    return !!c && c.lines.length > 0 && INSTRUMENTAL_RE.test(c.name) && c.lines.every(chordsOnly);
+    return !!c && (c.lines.length > 0 || !!c.tab) && INSTRUMENTAL_RE.test(c.name) && c.lines.every(chordsOnly);
   }
 
   /**
@@ -219,7 +230,7 @@ export class SectionBuilder {
   result(opts: { keepCues?: boolean } = {}): Section<Chord>[] {
     const out: Section<Chord>[] = [];
     for (const s of this.sections) {
-      if (s.lines.length > 0) {
+      if (s.lines.length > 0 || s.tab) {
         out.push(s);
         continue;
       }
@@ -236,7 +247,7 @@ export class SectionBuilder {
         continue;
       }
       const { repeat: _r, ...copy } = earlier;
-      out.push(s.repeat ? { ...copy, repeat: s.repeat } : copy);
+      out.push({ ...copy, again: true, ...(s.repeat ? { repeat: s.repeat } : {}) });
     }
     return out;
   }

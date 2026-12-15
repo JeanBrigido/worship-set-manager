@@ -6,6 +6,7 @@ export * from './transpose';
 export * from './capo';
 export * from './detectKey';
 export * from './chart';
+export * from './pastedTab';
 export * from './progressions';
 export * from './parse';
 export * from './fretboard';

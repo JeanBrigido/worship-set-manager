@@ -22,6 +22,7 @@ const lineStyle: Record<LineKind, string> = {
   used: 'font-semibold text-gtr-ink',
   words: 'text-gtr-text',
   skip: 'text-gtr-muted line-through',
+  tab: 'text-gtr-text',
   blank: '',
 };
 
@@ -160,7 +161,7 @@ export function PasteStep({
         {pasteHelp ? <p className="mt-2 text-[13px] leading-snug text-gtr-muted">Press and hold in the box, then choose Paste.</p> : null}
         {hasText && pasted?.parsed.lineKinds ? (
           <p className="mt-2 text-[13px] leading-snug text-gtr-muted">
-            Chords in bold. Struck through: lines the app skips, like the site code, AUTOR and tab.
+            Chords in bold. Struck through: lines the app skips, like the site code and AUTOR.
           </p>
         ) : null}
         {!hasText ? (

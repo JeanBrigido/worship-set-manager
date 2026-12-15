@@ -4,6 +4,7 @@ import {
   chordAt,
   chordSpots,
   draftToSong,
+  dropTab,
   joinWithNext,
   keepSection,
   numberText,
@@ -16,9 +17,10 @@ import {
   setChord,
   splitSection,
   spotText,
+  tabLane,
 } from '@/lib/guitar/pasteDraft';
 import type { GuitarSong } from '@/lib/guitar/types';
-import { INLINE_INTRO, SANTO } from '../../../../../packages/theory/test/fixtures/pastes';
+import { INLINE_INTRO, SANTO, TAB_INTRO } from '../../../../../packages/theory/test/fixtures/pastes';
 
 const chord = (s: string) => parseChord(s) as Chord;
 const names = (sections: { name: string }[]) => sections.map((s) => s.name);
@@ -166,5 +168,51 @@ describe('numbers in text', () => {
     expect(numberText(chord('B7'), e)).toBe('5⁷');
     expect(numberText(chord('C#m'), e)).toBe('6m');
     expect(numberText(chord('B/D#'), e)).toBe('5/7');
+  });
+});
+
+describe('a pasted tab', () => {
+  const p = importPaste(TAB_INTRO);
+  const save = (sections = p.sections) =>
+    draftToSong(
+      { title: 'Luz del alba', artist: '', sections, key: p.key, soundingKey: p.soundingKey, capo: p.capo, tempo: null, time: '4/4', lang: 'es' },
+      { source: 'paste', sourceUrl: null, setManagerSongVersionId: null },
+      (k) => keyName(k),
+    );
+
+  it('says what a section with tab and a part played again hold', () => {
+    expect(sectionMeta(p.sections[0]!)).toBe('Chords and tab');
+    expect(sectionMeta(p.sections[3]!)).toBe('Played again');
+  });
+
+  it('names the chords over each tab bar', () => {
+    const intro = p.sections[0]!;
+    expect(intro.tab!.map((t) => tabLane(intro, t.line))).toEqual(['G Em', 'C G']);
+  });
+
+  it('leaves the tab out of the part and its copies', () => {
+    const out = dropTab(p.sections, 0);
+    expect(out[0]!.tab).toBeUndefined();
+    expect(out[3]!.tab).toBeUndefined();
+    expect(p.sections[0]!.tab).toHaveLength(2);
+  });
+
+  it('keeps the tab through a split and a join', () => {
+    const split = splitSection(p.sections, 0, [1]);
+    expect(split[0]!.tab!.map((t) => t.line)).toEqual([0]);
+    expect(split[1]!.tab!.map((t) => t.line)).toEqual([0]);
+    expect(joinWithNext(split, 0)[0]!.tab).toEqual(p.sections[0]!.tab);
+  });
+
+  it('fixes a chord in the copy when it is fixed in the part', () => {
+    const at = chordSpots(p.sections, 0)[0]!;
+    const out = setChord(p.sections, at, chord('A'));
+    expect(formatChord(chordAt(out, { ...at, section: 3 })!)).toBe('A');
+  });
+
+  it('saves the tab with the shapes it was written for', () => {
+    const song = save();
+    expect(song.chart.sections[0]!.tab!.every((t) => t.shapes === 'G')).toBe(true);
+    expect(song.chart.sections[0]!.tab![0]!.rows.length).toBeGreaterThan(0);
   });
 });

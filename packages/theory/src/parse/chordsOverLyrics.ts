@@ -10,7 +10,7 @@
  */
 
 import { type Chord, parseChord } from '../chords';
-import { type Line, type LineKind, type ParsedChart, type Segment, type SongMeta } from '../chart';
+import { type Line, type LineKind, type ParsedChart, type Segment, type SongMeta, type TabBlock } from '../chart';
 import { SectionBuilder, inlineHeader, isSiteCodeLine, readMetaLine, sectionHeader } from './common';
 import { solfegeToLetters } from './solfege';
 
@@ -285,18 +285,29 @@ export function parseChordsOverLyrics(text: string, opts: { keepCues?: boolean }
     }
   };
 
+  // The tab block being read, while tab lines follow one another.
+  let tab: TabBlock | null = null;
+
   for (let i = 0; i < lines.length; i++) {
     if (top.has(i)) continue;
     let line = lines[i] as string;
+    if (!isTabLine(line)) tab = null;
     if (!line.trim()) {
       flush();
       builder.breakStanza();
       continue;
     }
     if (isTabLine(line)) {
+      // Tab right under a chord line goes with that line: "C G" then the riff played over it.
+      const under = pending !== null;
       flush();
       tabLines += 1;
-      kinds[i] = 'skip';
+      kinds[i] = 'tab';
+      if (!tab) {
+        tab = { line: null, rows: [] };
+        builder.addTab(tab, under);
+      }
+      tab.rows.push(line.replace(/\s+$/, ''));
       continue;
     }
     if (isSiteCodeLine(line)) {

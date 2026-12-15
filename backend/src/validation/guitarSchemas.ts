@@ -22,6 +22,18 @@ const chartSchema = z.object({
     .array(
       z.object({
         name: z.string().max(60),
+        repeat: z.number().int().min(2).max(8).optional(),
+        // Tab pasted with the chart, kept as written: a guide, not graded.
+        tab: z
+          .array(
+            z.object({
+              line: z.number().int().min(0).max(79).nullable(),
+              shapes: z.string().regex(/^[A-G](#|b)?m?$/).optional(),
+              rows: z.array(z.string().max(400)).min(1).max(8),
+            })
+          )
+          .max(16)
+          .optional(),
         lines: z
           .array(
             z.object({
