@@ -35,6 +35,8 @@ const GUITAR_PAGES = [
   '/song/edit',
   '/session',
   '/looper',
+  '/along',
+  '/along/song',
   '/fretboard',
   '/log',
   '/ear',
