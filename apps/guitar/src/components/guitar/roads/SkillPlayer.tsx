@@ -1,6 +1,6 @@
 'use client';
 
-import { loopChords, parseKey, parseProgression } from '@wsm/theory';
+import { type Chord, loopChords, parseKey, parseProgression } from '@wsm/theory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MIC_TEXT } from '@/components/guitar/FretDrill';
 import { ListeningPill } from '@/components/guitar/ListeningPill';
@@ -63,11 +63,20 @@ export function SkillPlayer({
   skill,
   bpm,
   review = false,
+  backing,
+  need: needOverride,
+  onTry,
   onDone,
 }: {
   skill: Skill;
   bpm: number;
   review?: boolean;
+  /** The band under the exercise (a song part): its chords and how many beats each lasts, after a click count-in. */
+  backing?: { chords: Chord[]; lengths: number[]; band: boolean };
+  /** Keeps the go somewhere other than the skill's tries (a song part). */
+  onTry?: (t: { at: number; bpm: number; score: number; of: number; need: number; clean: boolean }) => void;
+  /** Notes in time for a clean go, when not the skill's usual. */
+  need?: number;
   onDone: (r: GoResult) => void;
 }) {
   const ex = skill.exercise;
@@ -79,7 +88,9 @@ export function SkillPlayer({
   const countIn = ex.kind === 'strum' ? ex.cycleBeats : ex.beatsPerBar;
   const total = exerciseBeats(ex);
   const beatLen = 60 / bpm;
-  const { need, of } = needOf(ex);
+  const usual = needOf(ex);
+  const of = usual.of;
+  const need = needOverride ?? usual.need;
 
   useEffect(() => {
     setCanListen(typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia);
@@ -101,15 +112,27 @@ export function SkillPlayer({
   const mic = ex.kind === 'tab' ? notes : strums;
 
   const config = useMemo(
-    () => ({
-      chords: clickChords(),
-      bpm,
-      beatsPerBar: ex.beatsPerBar,
-      barsPerChord: 1 as const,
-      mix: { pad: false, bass: false, drums: false, click: true },
-      listenTick: true,
-    }),
-    [bpm, ex.beatsPerBar],
+    () =>
+      backing
+        ? {
+            chords: backing.chords,
+            lengths: backing.lengths,
+            countIn,
+            bpm,
+            beatsPerBar: ex.beatsPerBar,
+            barsPerChord: 1 as const,
+            mix: { pad: backing.band, bass: backing.band, drums: false, click: true },
+            listenTick: true,
+          }
+        : {
+            chords: clickChords(),
+            bpm,
+            beatsPerBar: ex.beatsPerBar,
+            barsPerChord: 1 as const,
+            mix: { pad: false, bass: false, drums: false, click: true },
+            listenTick: true,
+          },
+    [bpm, ex.beatsPerBar, backing, countIn],
   );
   const loop = useLoopPlayer(config, undefined, (count, time) => {
     beatTimes.current[count] = time;
@@ -182,6 +205,7 @@ export function SkillPlayer({
           firstBeat: due(0) - take.startTime,
           beatLen,
           results,
+          ...(skill.id.startsWith('part:') ? { ex, title: skill.title, back: `/parts/part?id=${skill.id.slice(5)}` } : {}),
         }).catch(() => {
           takeId = null;
         });
@@ -224,7 +248,8 @@ export function SkillPlayer({
     }
     if (detailedOn) r = await written(r);
     const hits = ex.kind === 'tab' ? r.score : (r.strum?.hits ?? 0);
-    recordSkillTry(skill.id, { at: Date.now(), bpm, score: r.score, of, need, clean: r.clean, hits, ...(review ? { review: true } : {}) });
+    if (onTry) onTry({ at: Date.now(), bpm, score: r.score, of, need, clean: r.clean });
+    else recordSkillTry(skill.id, { at: Date.now(), bpm, score: r.score, of, need, clean: r.clean, hits, ...(review ? { review: true } : {}) });
     setPhase('done');
     onDone(r);
   };
@@ -356,7 +381,7 @@ export function SkillPlayer({
       <p className="mt-3 text-[15px] leading-normal text-gtr-text">{skill.how}</p>
       <p className="mt-2 text-[14px] leading-normal text-gtr-muted">
         {ex.kind === 'tab'
-          ? `${ex.notes.filter(isPicked).length} notes at ${bpm} bpm, after ${countIn} clicks. ${need} in time is clean.`
+          ? `${ex.notes.filter(isPicked).length} notes at ${bpm} bpm, after ${countIn} clicks${backing ? ' and the bar before it' : ''}. ${need === of ? 'Every one' : need} in time is clean.`
           : `${ex.meter}, ${ex.chords.length} goes of the pattern at ${bpm} bpm, after ${countIn} clicks. ${need} clean goes is clean. The app hears when each strum lands, not which way it goes.`}
       </p>
       {!canListen || micProblem ? (

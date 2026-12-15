@@ -125,6 +125,26 @@ export function mergeSetRuns(local: Json, remote: Json): Json {
   return out;
 }
 
+/** Song parts: each part from either phone, the newer edit (a delete included) winning. */
+export function mergeParts(local: Json, remote: Json): Json {
+  const l = obj(local);
+  const r = obj(remote);
+  const out: Record<string, Json> = { ...r };
+  for (const [id, p] of Object.entries(l)) if (!isObj(out[id]) || num(obj(p).updatedAt) >= num(obj(out[id]).updatedAt)) out[id] = p;
+  return out;
+}
+
+/** Part tries from both, by part: once each by time, the newest kept. */
+export function mergePartTries(local: Json, remote: Json): Json {
+  const l = obj(local);
+  const r = obj(remote);
+  const out: Record<string, Json> = {};
+  for (const id of Array.from(new Set([...Object.keys(l), ...Object.keys(r)]))) {
+    out[id] = mergeTimed(l[id], r[id], (t) => String(t.at), TRIES_KEEP);
+  }
+  return out;
+}
+
 /** Bars set for each song: both phones' songs, this phone's where both set one. */
 export function mergeBars(local: Json, remote: Json): Json {
   return { ...obj(remote), ...obj(local) };
@@ -141,13 +161,15 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
   'gtr-along-bars-v1': { merge: mergeBars },
   'gtr-set-runs-v1': { merge: mergeSetRuns },
   'gtr-own-sets-v1': {},
+  'gtr-parts-v1': { merge: mergeParts },
+  'gtr-part-tries-v1': { merge: mergePartTries },
   'wsm-guitar-week-goal': {},
   'wsm-guitar-reminder': {},
   'wsm-guitar-intros-seen': { merge: mergeUnion },
 };
 
 /** Events the stores listen to, so open screens pick up what sync brought in. */
-const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills'];
+const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills', 'gtr-parts'];
 
 export interface RemoteItem {
   key: string;

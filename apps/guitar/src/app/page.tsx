@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
 import { StopHero } from '@/components/guitar/home/StopHero';
+import { PartsCard, partsLead } from '@/components/guitar/home/PartsCard';
 import { SundayCard } from '@/components/guitar/home/SundayCard';
 import { ToolGrid } from '@/components/guitar/home/ToolGrid';
 import { Icon } from '@/components/guitar/icons';
@@ -21,6 +22,7 @@ import { BadgeCelebration } from '@/components/guitar/profile/BadgeCelebration';
 import { Avatar, useSyncStatus } from '@/components/guitar/profile/parts';
 import { useAccolades } from '@/lib/guitar/practice/useBadges';
 import { lessonsPassed } from '@/lib/guitar/practice/useReport';
+import { useSundayParts } from '@/lib/guitar/parts/useSundayParts';
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Late night';
@@ -89,6 +91,8 @@ export default function TodayPage() {
   const report = useReport();
   const acc = useAccolades(report);
   const changes = report.skills.find((x) => x.id === 'changes');
+  const sunday = useSundayParts();
+  const lead = partsLead(sunday);
 
   useEffect(() => {
     setNow(new Date());
@@ -125,9 +129,11 @@ export default function TodayPage() {
         {now ? `${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.` : ' '}
       </h1>
 
+      {lead ? <PartsCard sunday={sunday} lead /> : null}
       <StopHero course={course} />
       {status === 'unauthenticated' && report.ready ? <SignInNudge lessons={lessonsPassed(course)} xp={report.total} /> : null}
       <SundayCard />
+      {lead ? null : <PartsCard sunday={sunday} lead={false} />}
       <ToolGrid course={course} />
 
       {spot ? (

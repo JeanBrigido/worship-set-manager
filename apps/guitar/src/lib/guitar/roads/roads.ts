@@ -29,6 +29,8 @@ export interface TabExercise {
   beatsPerBar: 3 | 4;
   bars: number;
   notes: TabNote[];
+  /** Frets count from a capo here (song parts); the notes sound this many semitones higher. */
+  capo?: number;
 }
 
 // ---------------------------------------------------------------- strum

@@ -121,6 +121,8 @@ export const PROGRESS_KEYS = [
   "gtr-along-bars-v1",
   "gtr-set-runs-v1",
   "gtr-own-sets-v1",
+  "gtr-parts-v1",
+  "gtr-part-tries-v1",
   "wsm-guitar-week-goal",
   "wsm-guitar-reminder",
   "wsm-guitar-intros-seen",

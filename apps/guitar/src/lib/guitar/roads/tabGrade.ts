@@ -14,7 +14,7 @@ import { type TabExercise, isPicked, noteMidi } from './roads';
 
 /** The tab as run notes, so the run grading can judge them. Legato notes count as slides. */
 export function asRun(ex: TabExercise): RunNote[] {
-  return ex.notes.map((t) => ({ string: t.string, fret: t.fret, midi: noteMidi(t), degree: 0, ...(isPicked(t) ? {} : { slide: true }) }));
+  return ex.notes.map((t) => ({ string: t.string, fret: t.fret, midi: (noteMidi(t) + (ex.capo ?? 0)), degree: 0, ...(isPicked(t) ? {} : { slide: true }) }));
 }
 
 /** The shortest time between two notes, in beats: the search window scales to it. */
@@ -62,12 +62,12 @@ export function tabSpot(ex: TabExercise, results: readonly NoteResult[]): { text
 
 /** The tab's notes with the time each is due, for comparing with the notes written down from a take. */
 export function tabExpected(ex: TabExercise, beatTimes: readonly number[], countIn: number, beatLen: number): Expected[] {
-  return ex.notes.map((t) => ({ midi: noteMidi(t), due: slotDue(beatTimes, countIn, t.beat, beatLen), ...(isPicked(t) ? {} : { free: true }) }));
+  return ex.notes.map((t) => ({ midi: (noteMidi(t) + (ex.capo ?? 0)), due: slotDue(beatTimes, countIn, t.beat, beatLen), ...(isPicked(t) ? {} : { free: true }) }));
 }
 
 /** The tab's tremolo notes, for counting strokes. */
 export const tremNotes = (ex: TabExercise) =>
-  ex.notes.filter((t) => t.tech === 'trem').map((t) => ({ beat: t.beat, beats: t.beats, midi: noteMidi(t), string: t.string }));
+  ex.notes.filter((t) => t.tech === 'trem').map((t) => ({ beat: t.beat, beats: t.beats, midi: (noteMidi(t) + (ex.capo ?? 0)), string: t.string }));
 
 /** The fret a pitch sits at on a string, or null when it isn't on that string's first 22 frets. */
 export function fretOn(string: number, midi: number): number | null {
@@ -83,13 +83,14 @@ export function writtenSpot(ex: TabExercise, results: readonly WrittenResult[]):
   if (wrong >= 0) {
     const t = ex.notes[wrong]!;
     const played = results[wrong]!.played!;
-    const f = fretOn(t.string, played);
+    const onNeck = fretOn(t.string, played);
+    const f = onNeck === null ? null : onNeck - (ex.capo ?? 0);
     const where = `the ${STRING_LABELS[t.string]} string`;
     const after = results[wrong + 1]?.mark === 'missed' ? ' The note after it didn’t sound.' : '';
     return f !== null && Math.abs(f - t.fret) <= 5
       ? { title: `Note ${wrong + 1}: fret ${f}, not ${t.fret}`, text: `You played fret ${f} on ${where} where the tab has ${t.fret}.${after}`, from: wrong, to: wrong + (after ? 1 : 0) }
       : {
-          title: `Note ${wrong + 1}: ${pitchName(played)}, not ${pitchName(noteMidi(t))}`,
+          title: `Note ${wrong + 1}: ${pitchName(played)}, not ${pitchName(noteMidi(t) + (ex.capo ?? 0))}`,
           text: `The tab has fret ${t.fret} on ${where}; the app heard ${pitchName(played)}.${after}`,
           from: wrong,
           to: wrong + (after ? 1 : 0),
@@ -122,8 +123,8 @@ export function tabSteps(ex: TabExercise): Array<{ midi: number[]; beats: number
   let t = 0;
   for (const n of ex.notes) {
     if (n.beat > t) out.push({ midi: [], beats: n.beat - t });
-    if (n.tech === 'trem') for (let k = 0; k < n.beats * 4; k++) out.push({ midi: [noteMidi(n)], beats: 0.25 });
-    else out.push({ midi: [noteMidi(n)], beats: n.beats });
+    if (n.tech === 'trem') for (let k = 0; k < n.beats * 4; k++) out.push({ midi: [noteMidi(n) + (ex.capo ?? 0)], beats: 0.25 });
+    else out.push({ midi: [noteMidi(n) + (ex.capo ?? 0)], beats: n.beats });
     t = n.beat + n.beats;
   }
   return out;

@@ -75,6 +75,7 @@ export function useAlongRun({
   mix,
   recorder,
   keepMic = false,
+  skip,
   onEnd,
 }: {
   song: AlongSong;
@@ -84,6 +85,8 @@ export function useAlongRun({
   recorder: PracticeRecorder;
   /** Leave the mic open when a song ends (a set). */
   keepMic?: boolean;
+  /** Changes not to grade (by chord index): where a song part is played instead of chords. */
+  skip?: ReadonlySet<number>;
   onEnd: (end: RunEnd) => void;
 }) {
   const bpb = song.beatsPerBar;
@@ -109,7 +112,7 @@ export function useAlongRun({
   const countIn = bpb;
   const total = totalBeats(lengths);
   const starts = useMemo(() => chordStarts(lengths), [lengths]);
-  const changes = useMemo(() => changeIndexes(song), [song]);
+  const changes = useMemo(() => changeIndexes(song).filter((i) => !skip?.has(i)), [song, skip]);
   const distinct = useMemo(() => {
     const m = new Map<string, Chord>();
     for (const c of song.chords) m.set(formatChord(c.chord), c.chord);
@@ -294,6 +297,8 @@ export function useAlongRun({
     current,
     total,
     beat: loop.beat,
+    /** Each beat's audio-clock time and length, by beat count (the count-in included). */
+    beatTimes,
     error: loop.error,
     listener,
     canListen,
