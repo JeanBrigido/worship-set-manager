@@ -2,9 +2,12 @@
 
 import { keyName } from '@wsm/theory';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Pick } from '@/components/guitar/Pick';
 import { PicksRow } from '@/components/guitar/along/PicksRow';
-import { BackLink, Page, PageTitle, SectionHeading } from '@/components/guitar/ui';
+import { Page, PageTitle, SectionHeading } from '@/components/guitar/ui';
+import { LEVEL_PICKS } from '@/lib/guitar/pick';
+import { GROOVE_SKILLS, type GrooveBest, loadGrooveBests } from '@/lib/guitar/play/game';
 import { alongSong, barsFor, bestOf, lastPlayed, type SongRecord } from '@/lib/guitar/along/along';
 import { useAlongRecords } from '@/lib/guitar/along/useAlongRecords';
 import { useLibrary } from '@/lib/guitar/songs';
@@ -52,6 +55,39 @@ function Group({ title, songs, records }: { title: string; songs: GuitarSong[]; 
   );
 }
 
+/** The game: a strum pattern's bass notes and strums slide to the ring, scored as you play. */
+function Grooves() {
+  const [bests, setBests] = useState<Record<string, GrooveBest>>({});
+  useEffect(() => setBests(loadGrooveBests()), []);
+  return (
+    <section aria-label="Grooves" className="mt-6">
+      <SectionHeading className="text-[18px]">Grooves</SectionHeading>
+      <p className="mt-1 text-[15px] text-gtr-text">Bass notes and strums slide to the ring. Every one is heard, scored and timed.</p>
+      <ul className="mt-3 grid grid-cols-2 gap-2.5">
+        {GROOVE_SKILLS.map((s, i) => {
+          const ex = s.exercise;
+          const best = bests[s.id];
+          return (
+            <li key={s.id}>
+              <Link
+                href={`/play/groove?id=${s.id}`}
+                className="gtr-press flex h-full flex-col rounded-tile bg-gtr-card p-3.5 text-gtr-ink no-underline hover:text-gtr-ink"
+              >
+                <Pick size={26} fill={LEVEL_PICKS[i % LEVEL_PICKS.length]} />
+                <span className="mt-2 font-display text-[18px] font-extrabold leading-tight">{s.title}</span>
+                <span className="mt-0.5 text-[13px] text-gtr-muted">
+                  {ex.kind === 'strum' ? ex.meter : ''} at {s.bpm.start} bpm
+                </span>
+                <span className="mt-auto pt-2 text-[13px] font-semibold tabular-nums">{best ? `Best ${best.score.toLocaleString('en-US')}` : 'Not played yet'}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Choose a song to play along with: picks earned so far, and the one to keep going on. */
 export function AlongList() {
   const { data: own, loaded, builtIn } = useLibrary();
@@ -63,8 +99,12 @@ export function AlongList() {
 
   return (
     <Page className="pb-12">
-      <BackLink href="/tools" label="Back to tools" />
-      <PageTitle sub="Play with the band while the chart rolls by. The app hears every change, and a song earns up to three picks.">Play along</PageTitle>
+      <PageTitle sub="Play along and get scored on every beat. The app listens through the mic.">Play</PageTitle>
+
+      <Grooves />
+
+      <SectionHeading className="mt-9 text-[22px]">Songs with the band</SectionHeading>
+      <p className="mt-1 text-[15px] text-gtr-text">The chart rolls by and the app hears every change. A song earns up to three picks.</p>
 
       {last && lastAlong ? (
         <Link
