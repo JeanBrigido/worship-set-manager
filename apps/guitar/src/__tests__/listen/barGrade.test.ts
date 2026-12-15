@@ -1,6 +1,6 @@
 import { type Chord, parseChord } from '@wsm/theory';
 import { describe, expect, it } from 'vitest';
-import { type Bar, type HeardChroma, gradeBars, summarize } from '@/lib/listen/barGrade';
+import { type Bar, type HeardChroma, gradeBars, slipText, slipTip, summarize } from '@/lib/listen/barGrade';
 import { chromaOf } from '@/lib/listen/chroma';
 import { OnsetDetector } from '@/lib/listen/onset';
 
@@ -146,7 +146,10 @@ describe('gradeBars', () => {
       ok,
     }));
     const b = song(['G', 'C'], 6);
-    expect(summarize(results, b).pattern).toBe('Late into C, 2 times');
+    const p = summarize(results, b).pattern!;
+    expect(p).toMatchObject({ kind: 'late', from: 'G', into: 'C', count: 2 });
+    expect(slipText(p)).toBe('Late into C, twice.');
+    expect(slipTip(p, 4)).toContain('Lift off G on the “and” of 4');
   });
 });
 

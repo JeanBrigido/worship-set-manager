@@ -22,6 +22,7 @@ export function CourseLessonView() {
   const course = useCourse();
   const opened = useRef(Date.now());
   const [justDone, setJustDone] = useState(false);
+  const [heardLine, setHeardLine] = useState<string | undefined>();
   const [celebrating, setCelebrating] = useState(false);
   const done = course.done.has(lesson.id);
   const open = course.levelOpen(lesson.level);
@@ -44,7 +45,8 @@ export function CourseLessonView() {
     if (course.ready && finishesLevel && open && !done) void fetch(pickSpin(levelPick(lesson.level))).catch(() => undefined);
   }, [course.ready, finishesLevel, open, done, lesson.level]);
 
-  const pass = () => {
+  const pass = (detail?: string) => {
+    setHeardLine(detail);
     setJustDone(true);
     if (finishesLevel) setCelebrating(true);
     void markLessonDone(lesson, (Date.now() - opened.current) / 1000);
@@ -112,7 +114,7 @@ export function CourseLessonView() {
                     ? nextLevelStart
                       ? `Level ${lesson.level} is done. Level ${nextLevelStart.level}, ${LEVELS[nextLevelStart.level - 1]!.title.toLowerCase()}, is open.`
                       : 'That’s the whole course.'
-                    : checkSummary(lesson.check)}
+                    : (justDone && heardLine) || checkSummary(lesson.check)}
                 </span>
               </span>
             </div>
