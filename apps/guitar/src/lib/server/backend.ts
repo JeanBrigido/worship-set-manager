@@ -16,6 +16,14 @@ async function backendToken(): Promise<string | null> {
   );
 }
 
+/** Reads JSON from the backend's /api/<path> as the signed-in user. Null when signed out. */
+export async function backendGet<T>(path: string): Promise<{ status: number; body: T } | null> {
+  const token = await backendToken();
+  if (!token) return null;
+  const res = await fetch(`${API_BASE}/api/${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+  return { status: res.status, body: (await res.json().catch(() => ({}))) as T };
+}
+
 /** Forwards a request to the backend's /api/<path> as the signed-in user. */
 export async function forward(path: string, init: { method: string; search?: string; body?: string }): Promise<NextResponse> {
   let token: string | null;

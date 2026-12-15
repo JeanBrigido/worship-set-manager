@@ -796,6 +796,7 @@ export const TOOLS: readonly Tool[] = [
   { id: 'timing', href: '/timing', title: 'Timing setup', note: 'Measures your phone’s delay, so timing checks are fair' },
   { id: 'looper', href: '/looper', title: 'Looper', note: 'Play along with a progression in any key' },
   { id: 'along', href: '/along', title: 'Play along', note: 'Play a song with the band; the app hears every change and gives picks' },
+  { id: 'set', href: '/set', title: 'Survive the set', note: 'Play a whole set straight through; every song has to earn a pick' },
   { id: 'chords', href: '/chords', title: 'Chord library', note: 'How to play any chord, and the songs that use it' },
   { id: 'fretboard', href: '/fretboard', title: 'Fretboard', note: 'Learn where the notes are' },
   { id: 'tempo', href: '/tempo', title: 'Tempo ladder', note: 'How fast you can change chords cleanly, and a climb a day' },
