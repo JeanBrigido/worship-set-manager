@@ -316,19 +316,29 @@ export function daysUntil(date: string | null, now = Date.now()): number | null 
 }
 
 /** A part's state in a few words, for lists. */
-export function stateLine(s: PartState, tempo: number): string {
+export function stateLine(s: PartState, tempo: number, now = Date.now()): string {
   switch (s.kind) {
     case 'ready':
-      return 'Ready';
+      return `Ready, clean ${agoText(s.lastClean, now)}`;
     case 'song':
-      return `Clean at ${tempo}. Play it in the song`;
+      return `Clean at ${tempo} on its own, not yet inside the song`;
     case 'close':
-      return `${s.best} of ${tempo}`;
+      return `Clean at ${s.best} of ${tempo}`;
     case 'faded':
-      return 'Was ready. Run it again';
+      return 'Faded. Run it inside the song again';
     default:
-      return 'New';
+      return 'New, not played yet';
   }
+}
+
+/** "today", "yesterday", "3 days ago", by the phone's calendar. */
+export function agoText(at: number, now = Date.now()): string {
+  const day = (t: number) => {
+    const d = new Date(t);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+  };
+  const n = day(now) - day(at);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
 }
 
 /** When a set is, in words: "Tomorrow", "This Sunday". */

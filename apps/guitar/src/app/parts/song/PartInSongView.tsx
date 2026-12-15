@@ -6,10 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ListeningPill } from '@/components/guitar/ListeningPill';
 import { Pick } from '@/components/guitar/Pick';
-import { AlongPlaying } from '@/components/guitar/along/AlongPlaying';
-import { BandChip, PRIMARY_BTN, QUIET_BTN, useBand } from '@/components/guitar/parts/PartBits';
-import { NoteStrip } from '@/components/guitar/roads/SkillPlayer';
-import { TabView } from '@/components/guitar/roads/TabView';
+import { BandChip, PRIMARY_BTN, QUIET_BTN, partNumbers, useBand } from '@/components/guitar/parts/PartBits';
+import { BpmBadge, Card, PartHeader, PartTab, SongCells, laneLabels, marksOf } from '@/components/guitar/parts/PartLook';
 import { BackLink, Page, Stepper } from '@/components/guitar/ui';
 import { type AlongSong, type AlongSummary, chordStarts } from '@/lib/guitar/along/along';
 import { type RunEnd, useAlongRun } from '@/lib/guitar/along/useAlongRun';
@@ -67,6 +65,8 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
 
   const ex: TabExercise = useMemo(() => ({ ...partTab(part, keyName(song.key), song.capo), capo: song.capo || undefined }), [part, song]);
   const start = chordStarts(lengths)[Math.min(part.at, lengths.length - 1)] ?? 0;
+  const lanes = useMemo(() => laneLabels(song, lengths, start, part.bars), [song, lengths, start, part.bars]);
+  const numbers = useMemo(() => partNumbers(part.notes, song), [part.notes, song]);
   // The part placed in the song, for grading against the run's beats.
   const inSongEx: TabExercise = useMemo(
     () => ({ ...ex, bars: Math.ceil((start + ex.bars * bpb) / bpb), notes: ex.notes.map((n) => ({ ...n, beat: n.beat + start })) }),
@@ -131,37 +131,20 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
   };
 
   const header = (right?: React.ReactNode) => (
-    <div className="flex min-h-[52px] items-center gap-2">
-      {phase === 'play' ? (
-        <button
-          type="button"
-          aria-label="Stop"
-          onClick={() => {
-            run.halt();
-            taps.current.stop();
-            setPhase('setup');
-          }}
-          className="-ml-2.5 flex h-11 w-11 flex-none items-center justify-center text-gtr-ink"
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
-      ) : (
-        <BackLink href={back} label={`Back to ${part.name}`} />
-      )}
-      <h1 className="min-w-0 flex-1 truncate font-display text-[22px] font-extrabold">{song.title}</h1>
-      {right}
-    </div>
+    <PartHeader
+      back={
+        phase === 'play'
+          ? () => {
+              run.halt();
+              taps.current.stop();
+              setPhase('setup');
+            }
+          : back
+      }
+      backLabel={phase === 'play' ? 'Stop' : `Back to ${part.name}`}
+      title={song.title}
+      right={right ?? <BpmBadge bpm={tempo} />}
+    />
   );
 
   if (phase === 'play') {
@@ -172,51 +155,76 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
     const barsAway = rel !== null && rel < -bpb ? Math.ceil(-rel / bpb) - 1 : null;
     const above =
       now && rel !== null ? (
-        <div className="mt-3 rounded-[22px] bg-gtr-ink px-2.5 pb-2 pt-3 text-white">
-          <p className="px-1.5 font-display text-[17px] font-extrabold">{rel < 0 ? `${part.name}: next bar` : `${part.name}, now`}</p>
-          <div className="mt-1 rounded-[16px] bg-gtr-card px-1.5 pt-2 text-gtr-ink">
-            <TabView ex={ex} beat={rel >= 0 ? rel : null} label={part.name} />
+        <div className="gtr-pop mt-3 rounded-[26px] bg-gtr-ink px-2.5 pb-2.5 pt-3.5 text-white">
+          <p className="flex items-baseline justify-between gap-2 px-2">
+            <span className="font-display text-[19px] font-extrabold">{rel < 0 ? `${part.name}: next bar` : `${yours(part.name)}, now`}</span>
+            <span className="text-[13.5px] text-white/65">{ex.notes.length} notes</span>
+          </p>
+          <div className="mt-2 rounded-[18px] bg-gtr-card px-2.5 pb-1 pt-3 text-gtr-ink">
+            <PartTab ex={ex} lanes={lanes} numbers={numbers} beat={rel >= 0 ? rel : null} dark label={part.name} />
           </div>
         </div>
       ) : barsAway !== null && barsAway <= 8 ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-card px-3.5 py-2.5 text-[15px] font-bold">
-          {part.name} in {barsAway === 1 ? '1 bar' : `${barsAway} bars`}
+        <p className="mt-3 flex items-center justify-between rounded-[20px] bg-gtr-card px-4 py-3 text-[15px] font-bold">
+          <span>{part.name}</span>
+          <span className="text-gtr-muted">in {barsAway === 1 ? '1 bar' : `${barsAway} bars`}</span>
         </p>
       ) : null;
     return (
       <Page className="pb-32">
-        {header(<ListeningPill on={run.listener.state === 'listening'} level={run.listener.level} />)}
-        <AlongPlaying song={song} lengths={lengths} tempo={tempo} run={run} above={above} />
+        {header(<BpmBadge bpm={tempo} live={run.listener.state === 'listening'} />)}
+        <p className="-mt-1 flex items-center justify-between text-[14px]">
+          <span className="text-gtr-muted">Run through, listening</span>
+          <ListeningPill on={run.listener.state === 'listening'} level={run.listener.level} />
+        </p>
+        <p className="flex justify-between text-[14px]">
+          <span className="font-bold text-gtr-muted">{song.sections[song.chords[run.current]!.section]}</span>
+          <span className="font-extrabold">
+            {run.landed} of {run.heard.length} changes on time
+          </span>
+        </p>
+        <SongCells song={song} current={run.current} marks={new Map(run.heard.map((h) => [h.index, h.kind]))} skip={skip} part={above} />
+        <button
+          type="button"
+          onClick={() => {
+            run.halt();
+            taps.current.stop();
+            setPhase('setup');
+          }}
+          className="gtr-press mt-6 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-card font-display text-[18px] font-extrabold text-gtr-ink shadow-[inset_0_0_0_2px_#1E1B2E]"
+        >
+          Stop
+        </button>
       </Page>
     );
   }
 
   if (phase === 'result' && ran) {
     return (
-      <Page className="flex min-h-[100dvh] flex-col pb-8 pt-3">
+      <Page className="min-h-[100dvh] pb-3 pt-2">
         {header()}
-        <div className="mt-2 grid grid-cols-2 gap-2.5" role="status">
-          <div className="rounded-[20px] bg-gtr-card px-3.5 py-3">
-            <p className="text-[13px] text-gtr-muted">{part.name}</p>
-            <p className="font-display text-[30px] font-black leading-tight">
-              {ran.score} of {ran.of}
-            </p>
-            <p className="text-[13px] text-gtr-muted">{ran.clean ? 'clean' : `clean needs ${ran.need}`}</p>
-          </div>
-          <div className="rounded-[20px] bg-gtr-card px-3.5 py-3">
-            <p className="text-[13px] text-gtr-muted">Chord changes</p>
-            <p className="font-display text-[30px] font-black leading-tight">
+        <div className="gtr-pop mt-1 text-center" role="status">
+          <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
+            {ran.score} of {ran.of}
+          </p>
+          <p className="mt-2 text-[15px] text-gtr-muted">
+            {part.name}, inside the song at {ran.bpm}. {ran.clean ? 'Clean.' : `Clean needs ${ran.need}.`}
+          </p>
+        </div>
+        <Card className="mt-4 px-3 pb-1.5 pt-3.5">
+          <PartTab ex={ex} lanes={lanes} numbers={numbers} marks={marksOf(ran.notes)} label={`${part.name}: how each note went`} />
+        </Card>
+        <Card className="mt-3 flex items-center justify-between px-4 py-3.5">
+          <span className="text-[15px] font-extrabold">Chord changes</span>
+          <span className="text-[15px] text-gtr-muted">
+            <strong className="font-display text-[20px] font-black text-gtr-ink">
               {ran.changes.landed} of {ran.changes.total}
-            </p>
-            <p className="text-[13px] text-gtr-muted">on time</p>
-          </div>
-        </div>
-        <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
-          <TabView ex={ex} results={ran.notes} label={`${part.name}: how each note went`} />
-        </div>
-        <NoteStrip ex={inSongEx} results={ran.notes} />
+            </strong>{' '}
+            on time
+          </span>
+        </Card>
         <ReadyLine part={part} target={target} ran={ran} />
-        <div className="mt-auto pt-6">
+        <div className="sticky bottom-0 -mx-6 mt-auto bg-gradient-to-t from-gtr-lining from-75% to-transparent px-6 pb-2 pt-8">
           <button type="button" onClick={() => void begin()} className={PRIMARY_BTN}>
             Run it through again
           </button>
@@ -229,7 +237,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
   }
 
   return (
-    <Page className="pb-10 pt-3">
+    <Page className="pb-10 pt-2">
       {header()}
       <p className="text-[15px] leading-normal text-gtr-text">
         The whole song with the band, {keyName(song.key, 'unicode')}
@@ -270,8 +278,8 @@ function ReadyLine({ part, target, ran }: { part: SongPart; target: number; ran:
   const state = partState(tries[part.id] ?? [], target);
   const ready = state.kind === 'ready';
   return (
-    <div className="mt-3 flex items-center gap-3 rounded-[22px] bg-gtr-card px-3.5 py-3">
-      <Pick size={30} fill={ready ? 'mint' : 'card'} mark={ready ? 'check' : undefined} />
+    <div className="mt-3 flex items-center gap-3 rounded-[26px] bg-gtr-card px-4 py-3.5">
+      <Pick size={32} fill={ready ? 'mint' : 'card'} mark={ready ? 'check' : undefined} />
       <span className="text-[14.5px] leading-snug">
         {ready
           ? 'Ready for Sunday. It stays ready for 3 days; a run before then keeps it.'
@@ -281,4 +289,10 @@ function ReadyLine({ part, target, ran }: { part: SongPart; target: number; ran:
       </span>
     </div>
   );
+}
+
+/** "Your fill": the part's kind, said to the player. */
+function yours(name: string): string {
+  const kind = name.split(' ')[0]!.toLowerCase();
+  return ['intro', 'fill', 'turnaround', 'solo', 'outro'].includes(kind) ? `Your ${kind}` : name;
 }

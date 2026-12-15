@@ -1,12 +1,13 @@
 'use client';
 
-import { STANDARD_TUNING, keyName, noteToPc } from '@wsm/theory';
-import { useEffect, useMemo, useState } from 'react';
+import { STANDARD_TUNING, keyName, noteToPc, pcNames } from '@wsm/theory';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { PartTab } from '@/components/guitar/parts/PartLook';
 import { TabView } from '@/components/guitar/roads/TabView';
 import { Chip } from '@/components/guitar/ui';
 import { playSteps, stopAllSound } from '@/lib/guitar/audio/engine';
 import { type AlongSong, chordStarts } from '@/lib/guitar/along/along';
-import { type PartNote, type SongPart, barsOf, partTab, placesFor, unsureNotes } from '@/lib/guitar/parts/parts';
+import { type PartNote, type SongPart, barsOf, partTab, placesFor, unsureNotes, whereText } from '@/lib/guitar/parts/parts';
 import { tabSteps } from '@/lib/guitar/roads/tabGrade';
 import { degreeOf } from '@/lib/listen/freeWrite';
 
@@ -55,19 +56,23 @@ export function BandChip({ on, onChange }: { on: boolean; onChange: (on: boolean
 
 /**
  * The song's chords as bars, section by section: tap the chord a part starts
- * on. The bars the part covers are shaded.
+ * on. It shows amber, the bars the part covers paler, and an arrow says where
+ * it leads.
  */
 export function WhereStrip({
   song,
   lengths,
   at,
   bars,
+  into,
   onPick,
 }: {
   song: AlongSong;
   lengths: readonly number[];
   at: number;
   bars: number;
+  /** The section the part leads into, if it ends in a new one. */
+  into: string | null;
   onPick: (i: number) => void;
 }) {
   const starts = chordStarts(lengths);
@@ -83,38 +88,41 @@ export function WhereStrip({
     else sections.push({ name: song.sections[c.section] || `Section ${c.section + 1}`, chords: [i] });
   });
   return (
-    <div className="space-y-3">
-      {sections.map((sec, k) => (
-        <div key={k}>
-          <p className="text-[13px] font-bold text-gtr-muted">{sec.name}</p>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {sec.chords.map((i) => {
-              const on = i === at;
-              const covered = !on && starts[i]! >= from && starts[i]! < to;
-              const w = Math.max(1, lengths[i]! / song.beatsPerBar);
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={`${sec.name}, ${song.chords[i]!.numberText}`}
-                  onClick={() => onPick(i)}
-                  style={{ minWidth: `${Math.min(4, w) * 40}px` }}
-                  className={`h-10 rounded-[10px] px-2 font-display text-[15px] font-extrabold ${
-                    on
-                      ? 'bg-gtr-ink text-white'
-                      : covered
-                        ? 'bg-gtr-amber/40 text-gtr-ink'
-                        : 'bg-gtr-card text-gtr-ink ring-1 ring-inset ring-gtr-rule'
-                  }`}
-                >
-                  {song.chords[i]!.numberText}
-                </button>
-              );
-            })}
+    <div>
+      <div className="flex flex-wrap gap-x-4 gap-y-3">
+        {sections.map((sec, k) => (
+          <div key={k} className="min-w-0">
+            <p className="text-[13px] font-bold text-gtr-muted">{sec.name}</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {sec.chords.map((i) => {
+                const on = i === at;
+                const covered = !on && starts[i]! >= from && starts[i]! < to;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={`${sec.name}, ${song.chords[i]!.numberText}`}
+                    onClick={() => onPick(i)}
+                    className={`gtr-press h-9 min-w-[30px] rounded-[8px] px-1.5 font-display text-[15px] font-black ${
+                      on ? 'bg-gtr-amber text-gtr-ink' : covered ? 'bg-gtr-amber/35 text-gtr-ink' : 'bg-gtr-lining text-gtr-ink'
+                    }`}
+                  >
+                    {song.chords[i]!.numberText}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
+      <p className="mt-2.5 flex items-center gap-2 text-[14.5px] font-bold text-gtr-ink">
+        <svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 1v9h17M15 6l4 4-4 4" />
+        </svg>
+        {whereText(song, lengths, at)}, {bars === 1 ? 'one bar' : `${bars} bars`}
+        {into ? `, into the ${into.toLowerCase()}` : ''}
+      </p>
     </div>
   );
 }
@@ -172,22 +180,36 @@ export function useDemo(): { playing: boolean; toggle: (steps: Array<{ midi: num
   };
 }
 
+/** "E, the 6, open": a place on the neck, said the way the sheet asks it. */
+function placeSub(midi: number, fret: number, song: AlongSong): string {
+  const names = pcNames(((midi % 12) + 12) % 12);
+  const k = keyName(song.key);
+  const flat = /^.[b♭]/.test(k) || k.startsWith('F') || k === 'Dm' || k === 'Gm';
+  const name = flat && names.flat ? names.flat : names.sharp;
+  return `${name}, the ${degreeOf(midi, noteToPc(song.key.tonic))}${fret === 0 ? ', open' : ''}`;
+}
+
 /**
- * What was written down, as tab with numbers over the chords. The app hears
- * pitch, not string: a note an open string could play as easily is asked
- * about, and the tab shows the place picked.
+ * What was written down: the tab with numbers over the chords, then a sheet
+ * that asks, one note at a time, where a note was played when the app can't
+ * tell (it hears pitch, not string). The sheet holds the actions too.
  */
 export function PartReview({
   draft,
   bpm,
   title,
+  lead,
   ask = true,
+  actions,
   onChange,
 }: {
   draft: Draft;
   bpm: number;
   title: string;
+  /** The line under the tab: what was written. */
+  lead: string;
   ask?: boolean;
+  actions: ReactNode;
   onChange: (notes: PartNote[]) => void;
 }) {
   const part = draftPart(draft);
@@ -197,118 +219,124 @@ export function PartReview({
   useEffect(() => {
     if (asked === null) setAsked(ask ? unsureNotes(ex, part.capo) : []);
   }, [asked, ask, ex, part.capo]);
-  const [open, setOpen] = useState<number | null>(null);
+  const [q, setQ] = useState(0);
   const [trimming, setTrimming] = useState(false);
   const demo = useDemo();
   const tonic = noteToPc(draft.song.key.tonic);
+  const now = asked?.[q] ?? null;
 
   const remove = (i: number) => {
     onChange(draft.notes.filter((_, k) => k !== i));
     // Questions are by note number: ask again about what's left.
     setAsked(null);
-    setOpen(null);
+    setQ(0);
   };
 
-  const choose = (i: number, string: number) => {
-    onChange(draft.notes.map((n, k) => (k === i ? { ...n, string } : n)));
-    setOpen(null);
-  };
+  const choose = (i: number, string: number) => onChange(draft.notes.map((n, k) => (k === i ? { ...n, string } : n)));
 
   return (
-    <div>
-      <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
-        <TabView
-          ex={ex}
-          numbers={partNumbers(draft.notes, draft.song)}
-          lanes={draft.lanes}
-          spot={open !== null ? { from: open, to: open } : null}
-          label={title}
-        />
+    <div className="flex flex-1 flex-col">
+      <div className="mt-3 rounded-[26px] bg-gtr-card px-3 pb-1.5 pt-3.5">
+        <PartTab ex={ex} numbers={partNumbers(draft.notes, draft.song)} lanes={draft.lanes} ask={asked ?? []} focus={now} label={title} />
       </div>
-      {part.capo ? <p className="mt-1.5 text-center text-[13px] text-gtr-muted">Capo {part.capo}: frets count from the capo.</p> : null}
-      <button type="button" onClick={() => demo.toggle(tabSteps({ ...ex, capo: part.capo }), bpm)} className={QUIET_BTN}>
-        {demo.playing ? 'Stop' : `Hear it at ${bpm}`}
-      </button>
-      {asked?.length ? (
-        <div className="mt-2 rounded-[22px] bg-gtr-card px-3.5 py-3">
-          <p className="font-display text-[17px] font-extrabold leading-tight">
-            Where did you play {asked.length === 1 ? 'this note' : 'these notes'}?
-          </p>
-          <p className="mt-1 text-[14px] leading-normal text-gtr-text">
-            The app hears the pitch, not the string, and {asked.length === 1 ? 'this note sits' : 'these sit'} in two easy places. The tab
-            shows the one you pick.
-          </p>
-          <ul className="mt-2">
-            {asked.map((i) => {
-              const n = ex.notes[i]!;
-              return (
-                <li key={i} className="border-t border-gtr-rule py-2 first:border-t-0">
-                  <button
-                    type="button"
-                    aria-expanded={open === i}
-                    onClick={() => setOpen(open === i ? null : i)}
-                    className="flex min-h-[44px] w-full items-center justify-between text-left text-[15px]"
-                  >
-                    <span>
-                      <strong>Note {i + 1}</strong>: {STRING_NAMES[n.string]} string, {n.fret === 0 ? 'open' : `fret ${n.fret}`}
-                    </span>
-                    <span className="text-[13px] font-bold text-gtr-muted">{open === i ? 'Close' : 'Change'}</span>
-                  </button>
-                  {open === i ? (
-                    <div className="mt-1 flex flex-wrap gap-2">
-                      {placesFor(draft.notes[i]!.midi, part.capo)
-                        .filter((p) => p.fret <= 12)
-                        .slice(0, 4)
-                        .map((p) => (
-                          <Chip key={p.string} on={p.string === n.string} onClick={() => choose(i, p.string)}>
-                            {STRING_NAMES[p.string]} {p.fret === 0 ? 'open' : `fret ${p.fret}`}
-                          </Chip>
-                        ))}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-      {draft.notes.length > 1 ? (
-        <div className="mt-2">
-          <button type="button" aria-expanded={trimming} onClick={() => setTrimming((v) => !v)} className={QUIET_BTN}>
-            {trimming ? 'Done removing' : 'Remove a note you didn’t play'}
+      <p className="mt-2.5 px-1 text-[14.5px] leading-[1.45] text-gtr-muted">
+        {lead}
+        {asked?.length ? ` ${asked.length === 1 ? 'One' : asked.length} could sit in two places on the neck.` : ''}
+        {part.capo ? ` Capo ${part.capo}: frets count from the capo.` : ''}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-x-5 px-1">
+        <button type="button" onClick={() => demo.toggle(tabSteps({ ...ex, capo: part.capo }), bpm)} className="min-h-11 text-[14.5px] font-bold">
+          {demo.playing ? 'Stop' : `Hear it at ${bpm}`}
+        </button>
+        {draft.notes.length > 1 ? (
+          <button type="button" aria-expanded={trimming} onClick={() => setTrimming((v) => !v)} className="min-h-11 text-[14.5px] font-bold">
+            {trimming ? 'Done removing' : 'Remove a note'}
           </button>
-          {trimming ? (
-            <ul className="flex flex-wrap gap-2">
-              {ex.notes.map((n, i) => (
-                <li key={i}>
-                  <button
-                    type="button"
-                    onClick={() => remove(i)}
-                    aria-label={`Remove note ${i + 1}`}
-                    className="flex h-11 items-center gap-1.5 rounded-full bg-gtr-card px-3.5 text-[14px] font-semibold ring-1 ring-inset ring-gtr-rule"
-                  >
-                    {i + 1}: {STRING_SHORT[n.string]} {n.fret}, {degreeOf(draft.notes[i]!.midi, tonic)}
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.6"
-                      strokeLinecap="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M6 6l12 12M18 6L6 18" />
-                    </svg>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        ) : null}
+      </div>
+      {trimming ? (
+        <ul className="mt-1 flex flex-wrap gap-2">
+          {ex.notes.map((n, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => remove(i)}
+                aria-label={`Remove note ${i + 1}`}
+                className="flex h-11 items-center gap-1.5 rounded-full bg-gtr-card px-3.5 text-[14px] font-semibold ring-1 ring-inset ring-gtr-rule"
+              >
+                {i + 1}: {STRING_SHORT[n.string]} {n.fret}, {degreeOf(draft.notes[i]!.midi, tonic)}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
+
+      <div className="gtr-sheet sticky bottom-0 -mx-2 mt-auto rounded-[26px_26px_22px_22px] bg-gtr-card px-4 pb-3.5 pt-3 shadow-[0_-2px_18px_rgba(30,27,46,0.10)]">
+        <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-gtr-rule" aria-hidden="true" />
+        {now !== null ? (
+          <div>
+            <p className="font-display text-[19px] font-extrabold leading-tight">Where did you play note {now + 1}?</p>
+            <p className="mt-1 text-[14.5px] leading-[1.4] text-gtr-text">
+              The app hears the pitch, not the string, and this note sits in two easy places. The tab shows the one you pick.
+            </p>
+            <div className="mt-2 space-y-1.5">
+              {twoPlaces(draft.notes[now]!.midi, part.capo, ex.notes[now]!.string).map((p) => {
+                  const on = p.string === ex.notes[now]!.string;
+                  return (
+                    <button
+                      key={p.string}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => choose(now, p.string)}
+                      className={`flex min-h-[58px] w-full items-center gap-3 rounded-[16px] px-3.5 text-left ${
+                        on ? 'bg-gtr-ink text-white' : 'bg-gtr-card text-gtr-ink shadow-[inset_0_0_0_2px_#DAD5E3]'
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[16px] font-extrabold">
+                          {STRING_TITLE[p.string]} string, fret {p.fret}
+                        </span>
+                        <span className={`block text-[13.5px] ${on ? 'text-white/70' : 'text-gtr-muted'}`}>
+                          {placeSub(draft.notes[now]!.midi, p.fret, draft.song)}
+                        </span>
+                      </span>
+                      {on ? (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M5 12.5l4.5 4.5L19 7.5" />
+                        </svg>
+                      ) : null}
+                    </button>
+                  );
+                })}
+            </div>
+            {asked!.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => setQ((x) => (x + 1) % asked!.length)}
+                className="mt-1 min-h-11 text-[14px] font-bold text-gtr-ink"
+              >
+                Next question ({q + 1} of {asked!.length})
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <div className={now !== null ? 'mt-2.5' : ''}>{actions}</div>
+      </div>
     </div>
   );
+}
+
+const STRING_TITLE = ['Low E', 'A', 'D', 'G', 'B', 'High E'];
+
+/** The two easiest places for a note, the one the tab shows among them. */
+function twoPlaces(midi: number, capo: number, shown: number) {
+  const all = placesFor(midi, capo).filter((p) => p.fret <= 12);
+  const two = all.slice(0, 2);
+  const cur = all.find((p) => p.string === shown);
+  return cur && !two.includes(cur) ? [two[0]!, cur] : two;
 }
 
 // ---------------------------------------------------------------- typing the tab
