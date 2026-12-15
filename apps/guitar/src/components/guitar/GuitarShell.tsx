@@ -9,40 +9,10 @@ import { setSyncEnabled, syncNow } from '@/lib/guitar/sync';
 
 /** Top-level screens show the tab bar; detail screens have a back arrow instead. */
 const TABS = [
-  {
-    href: '/',
-    label: 'Today',
-    match: (p: string) => p === '/',
-    icon: (
-      <>
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 8v4l3 2" />
-      </>
-    ),
-  },
-  {
-    href: '/learn',
-    label: 'Learn',
-    match: (p: string) => p === '/learn',
-    icon: (
-      <>
-        <path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z" />
-        <path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" />
-      </>
-    ),
-  },
-  {
-    href: '/songs',
-    label: 'Songs',
-    match: (p: string) => p === '/songs',
-    icon: (
-      <>
-        <path d="M9 18V5l11-2v13" />
-        <circle cx="6" cy="18" r="3" />
-        <circle cx="17" cy="16" r="3" />
-      </>
-    ),
-  },
+  { href: '/', label: 'Today', match: (p: string) => p === '/' },
+  { href: '/learn', label: 'Path', match: (p: string) => p === '/learn' },
+  { href: '/along', label: 'Play', match: (p: string) => p === '/along' },
+  { href: '/songs', label: 'Songs', match: (p: string) => p === '/songs' },
 ];
 
 function SyncBridge() {
@@ -84,13 +54,13 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="gtr min-h-[100dvh]">
       <SyncBridge />
-      <div className={showTabs ? 'pb-[calc(84px+env(safe-area-inset-bottom))]' : ''}>{children}</div>
+      <div className={showTabs ? 'pb-[calc(88px+env(safe-area-inset-bottom))]' : ''}>{children}</div>
       {showTabs && (
         <nav
           aria-label="Guitar"
-          className="fixed inset-x-0 bottom-0 z-20 rounded-t-tile bg-gtr-card pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_#DAD5E3]"
+          className="fixed inset-x-0 bottom-0 z-20 border-t border-gtr-rule bg-gtr-card pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="mx-auto grid h-[72px] max-w-2xl" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
+          <div className="mx-auto grid h-[76px] max-w-2xl" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
             {TABS.map((tab) => {
               const active = tab.match(pathname);
               return (
@@ -98,21 +68,12 @@ export function GuitarShell({ children }: { children: React.ReactNode }) {
                   key={tab.href}
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex flex-col items-center justify-center gap-0.5 text-xs ${
-                    active ? 'font-bold text-gtr-ink' : 'font-semibold text-gtr-muted'
-                  }`}
+                  className={`flex flex-col items-center justify-center gap-1 text-[13px] ${active ? 'font-semibold text-gtr-ink' : 'text-gtr-muted'}`}
                 >
-                  <span className="relative flex h-[34px] w-[34px] items-center justify-center">
-                    {active ? (
-                      // The active tab sits on an amber pick.
-                      <svg key={pathname} width="32" height="35" viewBox={PICK_VIEWBOX} aria-hidden="true" className="gtr-drop absolute -top-0.5">
-                        <path d={PICK_PATH} fill="#E0942F" />
-                      </svg>
-                    ) : null}
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="relative -mt-1.5">
-                      {tab.icon}
-                    </svg>
-                  </span>
+                  {/* Each tab is a pick; the one you're on is filled amber. */}
+                  <svg key={active ? pathname : 'off'} width="20" height="22" viewBox={PICK_VIEWBOX} aria-hidden="true" className={active ? 'gtr-drop' : ''}>
+                    <path d={PICK_PATH} fill={active ? '#E0942F' : 'none'} stroke="#1E1B2E" strokeWidth={8} strokeLinejoin="round" />
+                  </svg>
                   {tab.label}
                 </Link>
               );
