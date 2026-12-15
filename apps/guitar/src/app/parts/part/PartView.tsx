@@ -6,8 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Pick } from '@/components/guitar/Pick';
 import { BandChip, PRIMARY_BTN, QUIET_BTN, partNumbers, useBand, useDemo } from '@/components/guitar/parts/PartBits';
-import { type GoResult, NoteStrip, SkillPlayer } from '@/components/guitar/roads/SkillPlayer';
-import { TabView } from '@/components/guitar/roads/TabView';
+import { BpmBadge, Card, LeadInNote, PartHeader, PartTab, RungLadder, laneLabels, marksOf, writtenMarks } from '@/components/guitar/parts/PartLook';
+import { type GoResult, SkillPlayer } from '@/components/guitar/roads/SkillPlayer';
 import { BackLink, Page } from '@/components/guitar/ui';
 import type { AlongSong } from '@/lib/guitar/along/along';
 import {
@@ -29,9 +29,9 @@ import { tabSteps } from '@/lib/guitar/roads/tabGrade';
 
 const STATE_TEXT: Record<PartState['kind'], string> = {
   ready: 'Ready for Sunday',
-  song: 'Clean at tempo. Now inside the song',
+  song: 'Next: inside the song',
   close: 'Climbing',
-  faded: 'Was ready. Play it inside the song again',
+  faded: 'Faded: run it in the song',
   new: 'New',
 };
 
@@ -95,6 +95,7 @@ function Practice({
 
   const ex: TabExercise = useMemo(() => ({ ...partTab(part, keyName(song.key), song.capo), capo: song.capo || undefined }), [part, song]);
   const win = useMemo(() => partWindow(part, song, lengths), [part, song, lengths]);
+  const lanes = useMemo(() => laneLabels(song, lengths, win.start, part.bars), [song, lengths, win.start, part.bars]);
   const skill: Skill = useMemo(
     () => ({
       id: `part:${part.id}`,
@@ -109,43 +110,27 @@ function Practice({
     [part, ex, rungs, target],
   );
   const q = `id=${part.id}${setKey ? `&key=${encodeURIComponent(setKey)}` : ''}`;
-  const best = Math.max(0, ...tries.filter((t) => t.clean).map((t) => t.bpm));
+  const numbers = partNumbers(part.notes, song);
+  const last = tries[tries.length - 1];
+  const leadLane = win.leadIn.lanes[0];
+  const leadIn = (
+    <LeadInNote>
+      Each go plays the bar before it first{leadLane ? <>, on the {leadLane}</> : null}, so you come in the way you will on Sunday.
+    </LeadInNote>
+  );
 
   const header = (
-    <div className="flex min-h-[52px] items-center justify-between gap-2">
-      {mode === 'intro' ? (
-        <BackLink href="/parts" label="Back to song parts" />
-      ) : (
-        <button
-          type="button"
-          aria-label="Back"
-          onClick={() => setMode('intro')}
-          className="-ml-2.5 flex h-11 w-11 items-center justify-center text-gtr-ink"
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
-      )}
-      <h1 className="min-w-0 truncate font-display text-[20px] font-extrabold">{part.name}</h1>
-      <span className="flex h-[30px] flex-none items-center rounded-full bg-gtr-mint px-2.5 text-[12.5px] font-extrabold text-gtr-ink">
-        {bpm}
-      </span>
-    </div>
+    <PartHeader
+      back={mode === 'intro' ? '/parts' : () => setMode('intro')}
+      backLabel={mode === 'intro' ? 'Back to song parts' : 'Back'}
+      title={part.name}
+      right={<BpmBadge bpm={mode === 'result' && go ? go.bpm : bpm} live={mode === 'play'} />}
+    />
   );
 
   if (mode === 'play') {
     return (
-      <Page className="pb-10 pt-3">
+      <Page className="pb-10 pt-2">
         {header}
         <BandChip on={band} onChange={setBand} />
         <div className="mt-3">
@@ -174,37 +159,31 @@ function Practice({
       setMode('play');
     };
     const slower = rungs.filter((r) => r < go.bpm).pop();
+    const atTop = go.clean && go.bpm >= target;
+    const marks = go.written ? writtenMarks(go.written.results) : marksOf(go.tab ?? []);
     return (
-      <Page className="flex min-h-[100dvh] flex-col pb-8 pt-3">
+      <Page className="min-h-[100dvh] pb-3 pt-2">
         {header}
-        <div className="mt-1.5 text-center" role="status">
-          <p className="font-display text-[44px] font-black leading-none">
+        <div className="gtr-pop mt-1 text-center" role="status">
+          <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
             {go.score} of {go.of}
           </p>
-          <p className="mt-1.5 text-[14px] text-gtr-muted">
+          <p className="mt-2 text-[15px] text-gtr-muted">
             {go.written ? 'right and in time' : 'in time'}, at {go.bpm} bpm.{' '}
             {go.clean ? (go.bpm >= target ? 'Clean at Sunday’s tempo.' : 'Clean.') : `Clean needs ${go.need}.`}
           </p>
         </div>
-        <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
-          <TabView
-            ex={skill.exercise as TabExercise}
-            results={go.tab ?? []}
-            written={go.written?.results ?? null}
-            spot={go.spotRange}
-            lanes={win.leadIn.lanes}
-            label={`${part.name}: how each note went`}
-          />
-        </div>
-        {!go.written ? <NoteStrip ex={skill.exercise as TabExercise} results={go.tab ?? []} /> : null}
-        {go.writtenNote ? <p className="mt-2 text-[13px] leading-snug text-gtr-muted">{go.writtenNote}</p> : null}
+        <Card className="mt-4 px-3 pb-1.5 pt-3.5">
+          <PartTab ex={ex} lanes={lanes} numbers={numbers} marks={marks} label={`${part.name}: how each note went`} />
+        </Card>
+        {go.writtenNote ? <p className="mt-2 px-1 text-[13px] leading-snug text-gtr-muted">{go.writtenNote}</p> : null}
         {go.score * 2 < go.of ? (
-          <p className="mt-3 rounded-[22px] bg-gtr-tint px-3.5 py-3 text-[14.5px] leading-normal">
+          <Card className="mt-3 bg-gtr-tint px-4 py-3.5 text-[14.5px] leading-normal">
             <strong>The app heard very little.</strong> Come in after the lead-in bar. If you played it all, put the phone closer to the
             guitar.
-          </p>
+          </Card>
         ) : go.written?.spot || go.spot ? (
-          <div className="mt-3 rounded-[22px] bg-gtr-card p-3.5 shadow-[inset_0_0_0_2px_#E0942F]">
+          <Card className="mt-3 px-4 py-3.5 shadow-[inset_0_0_0_2px_#E0942F]">
             <p className="font-display text-[18px] font-extrabold leading-tight">{go.written?.spot?.title ?? go.spot}</p>
             <p className="mt-1 text-[14px] leading-normal text-gtr-text">
               {go.written?.spot ? `${go.written.spot.text} ` : ''}A rung slower until it’s easy, then back up.
@@ -218,11 +197,12 @@ function Practice({
                 Play it at {slower}
               </button>
             ) : null}
-          </div>
+          </Card>
         ) : null}
-        <Ladder rungs={rungs} tries={tries} current={go.bpm} onPick={again} />
-        <div className="mt-auto pt-6">
-          {go.clean && go.bpm >= target ? (
+        <RungLadder rungs={rungs} tries={tries} current={go.bpm} onPick={again} />
+        {go.clean && !atTop ? leadIn : null}
+        <div className="sticky bottom-0 -mx-6 mt-auto bg-gradient-to-t from-gtr-lining from-75% to-transparent px-6 pb-2 pt-8">
+          {atTop ? (
             <Link href={`/parts/song?${q}`} className={PRIMARY_BTN}>
               Play it inside the song
             </Link>
@@ -231,15 +211,19 @@ function Practice({
               {go.clean && next > go.bpm ? `Next rung: ${next} bpm` : 'Go again'}
             </button>
           )}
+          {atTop ? (
+            <button type="button" onClick={() => again(target)} className={QUIET_BTN}>
+              Go again at {target}
+            </button>
+          ) : (
+            <Link href={`/parts/song?${q}`} className={QUIET_BTN}>
+              Play it inside the song
+            </Link>
+          )}
           {go.written?.takeId ? (
             <Link href={`/road/take?id=${go.written.takeId}`} className={QUIET_BTN}>
               Hear your take
             </Link>
-          ) : null}
-          {go.clean && go.bpm >= target ? (
-            <button type="button" onClick={() => again(target)} className={QUIET_BTN}>
-              Go again at {target}
-            </button>
           ) : null}
         </div>
       </Page>
@@ -248,74 +232,56 @@ function Practice({
 
   // ---------------------------------------------------------------- intro
   return (
-    <Page className="pb-10 pt-3">
+    <Page className="min-h-[100dvh] pb-3 pt-2">
       {header}
       {params?.get('new') ? (
-        <p className="rounded-[18px] bg-[#DDF3EC] px-3.5 py-2.5 text-[14.5px] font-semibold" role="status">
+        <p className="gtr-pop mb-2 rounded-[18px] bg-[#DDF3EC] px-4 py-2.5 text-[15px] font-bold" role="status">
           Kept. It’s with {song.title} now.
         </p>
       ) : null}
-      <p className="mt-2 text-[15px] text-gtr-text">
-        <strong>{song.title}</strong>, {part.where}. {keyName(song.key, 'unicode')}
-        {song.capo ? `, capo ${song.capo}` : ''}, Sunday’s tempo {target}.
-      </p>
-      <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
-        <TabView ex={ex} numbers={partNumbers(part.notes, song)} lanes={win.lanes} label={part.name} />
+      <div className="text-center">
+        {last ? (
+          <>
+            <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
+              {last.score} of {last.of}
+            </p>
+            <p className="mt-2 text-[15px] text-gtr-muted">
+              Your last go, at {last.bpm} bpm{last.inSong ? ', inside the song' : ''}. {last.clean ? 'Clean.' : 'Not clean yet.'}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="font-display text-[30px] font-black leading-tight">Not played yet</p>
+            <p className="mt-1.5 text-[15px] text-gtr-muted">
+              {song.title}, {part.where}. Start at {rungs[0]}; Sunday’s tempo is {target}.
+            </p>
+          </>
+        )}
       </div>
-      <button type="button" onClick={() => demo.toggle(tabSteps(ex), bpm)} className={QUIET_BTN}>
-        {demo.playing ? 'Stop' : `Hear it at ${bpm}`}
-      </button>
-      <div className="mt-2 flex items-center gap-3 rounded-[22px] bg-gtr-card px-3.5 py-3">
-        <Pick size={30} fill={state.kind === 'ready' ? 'mint' : 'card'} mark={state.kind === 'ready' ? 'check' : undefined} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-extrabold">{STATE_TEXT[state.kind]}</span>
-          <span className="block text-[13px] text-gtr-muted">
-            {best ? `Best clean go: ${best} bpm.` : 'No clean go yet.'} Ready means clean at {target} inside the song, in the last 3 days.
-          </span>
+      <Card className="mt-4 px-3 pb-1.5 pt-3.5">
+        <PartTab ex={ex} lanes={lanes} numbers={numbers} label={part.name} />
+      </Card>
+      <div className="mt-1 flex items-center justify-between px-1">
+        <button type="button" onClick={() => demo.toggle(tabSteps(ex), bpm)} className="min-h-11 text-[14.5px] font-bold">
+          {demo.playing ? 'Stop' : `Hear it at ${bpm}`}
+        </button>
+        <span className={`flex items-center gap-1.5 text-[13.5px] font-bold ${state.kind === 'ready' ? 'text-[#1F6E5C]' : 'text-gtr-muted'}`}>
+          {state.kind === 'ready' ? <Pick size={18} fill="mint" mark="check" /> : null}
+          {STATE_TEXT[state.kind]}
         </span>
       </div>
-      <Ladder rungs={rungs} tries={tries} current={bpm} onPick={setBpm} />
-      <button type="button" onClick={() => setMode('play')} className={`${PRIMARY_BTN} mt-5`}>
-        Practice at {bpm}
-      </button>
-      <Link href={`/parts/song?${q}`} className={QUIET_BTN}>
-        Play it inside the song
-      </Link>
+      <RungLadder rungs={rungs} tries={tries} current={bpm} onPick={setBpm} />
+      {leadIn}
       <DeleteButton part={part} />
+      <div className="sticky bottom-0 -mx-6 mt-auto bg-gradient-to-t from-gtr-lining from-75% to-transparent px-6 pb-2 pt-8">
+        <button type="button" onClick={() => setMode('play')} className={PRIMARY_BTN}>
+          Practice at {bpm}
+        </button>
+        <Link href={`/parts/song?${q}`} className={QUIET_BTN}>
+          Play it inside the song
+        </Link>
+      </div>
     </Page>
-  );
-}
-
-/** The rungs up to Sunday's tempo, top first: clean ones checked, the one picked outlined. */
-function Ladder({ rungs, tries, current, onPick }: { rungs: number[]; tries: PartTry[]; current: number; onPick: (bpm: number) => void }) {
-  const next = rungs.find((r) => !tries.some((t) => t.clean && t.bpm >= r));
-  const top = rungs[rungs.length - 1]!;
-  return (
-    <div className="mt-3 rounded-[22px] bg-gtr-card px-3.5 py-3">
-      <p className="text-[13px] text-gtr-muted">Up to Sunday’s tempo. Tap a rung to play there.</p>
-      <ol className="mt-2 space-y-1.5">
-        {[...rungs].reverse().map((r) => {
-          const clean = tries.some((t) => t.clean && t.bpm >= r);
-          const on = r === current;
-          return (
-            <li key={r}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => onPick(r)}
-                className={`flex h-11 w-full items-center gap-3 rounded-[12px] px-3 text-left ${on ? 'ring-2 ring-inset ring-gtr-ink' : ''} ${clean ? 'bg-[#DDF3EC]' : 'bg-gtr-lining'}`}
-              >
-                <span className="w-10 font-display text-[17px] font-black">{r}</span>
-                <span className="flex-1 text-[13.5px] text-gtr-muted">{clean ? 'Clean' : r === next ? 'Next' : ''}</span>
-                {r === top ? (
-                  <span className="rounded-full bg-gtr-ink px-2 py-0.5 text-[12px] font-extrabold text-white">Sunday</span>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
   );
 }
 
@@ -345,7 +311,7 @@ function DeleteButton({ part }: { part: SongPart }) {
     <button
       type="button"
       onClick={() => setSure(true)}
-      className="mt-6 block w-full py-2.5 text-center text-[14px] font-bold text-gtr-mistake"
+      className="mt-4 block w-full py-2.5 text-center text-[14px] font-bold text-gtr-mistake"
     >
       Delete this part
     </button>

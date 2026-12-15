@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
 import { StopHero } from '@/components/guitar/home/StopHero';
-import { PartsCard, partsLead } from '@/components/guitar/home/PartsCard';
+import { PartsAfter, PartsCard, PartsHero, partsLead } from '@/components/guitar/home/PartsCard';
 import { SundayCard } from '@/components/guitar/home/SundayCard';
 import { ToolGrid } from '@/components/guitar/home/ToolGrid';
 import { Icon } from '@/components/guitar/icons';
@@ -129,11 +129,21 @@ export default function TodayPage() {
         {now ? `${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.` : ' '}
       </h1>
 
-      {lead ? <PartsCard sunday={sunday} lead /> : null}
-      <StopHero course={course} />
+      {lead ? (
+        <>
+          <PartsHero sunday={sunday} />
+          {course.fresh ? <StopHero course={course} /> : <PartsAfter sunday={sunday} course={course} />}
+        </>
+      ) : (
+        <StopHero course={course} />
+      )}
       {status === 'unauthenticated' && report.ready ? <SignInNudge lessons={lessonsPassed(course)} xp={report.total} /> : null}
-      <SundayCard />
-      {lead ? null : <PartsCard sunday={sunday} lead={false} />}
+      {lead ? null : (
+        <>
+          <SundayCard />
+          <PartsCard sunday={sunday} />
+        </>
+      )}
       <ToolGrid course={course} />
 
       {spot ? (
