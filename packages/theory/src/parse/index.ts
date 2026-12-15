@@ -5,19 +5,21 @@ import { looksLikeChordPro, parseChordPro } from './chordpro';
 import { parseChordsOverLyrics } from './chordsOverLyrics';
 
 export { parseChordPro, parseInlineLine, looksLikeChordPro } from './chordpro';
-export { parseChordsOverLyrics, readChordLine, mergeChordsAndLyric, looksLikeChordsOverLyrics } from './chordsOverLyrics';
+export { parseChordsOverLyrics, readChordLine, mergeChordsAndLyric, looksLikeChordsOverLyrics, syllables } from './chordsOverLyrics';
 export { sectionHeaderName, sectionHeader, type SectionHeader } from './common';
 export { solfegeToLetters } from './solfege';
 export {
   importPaste,
   nameSections,
   chordDoubts,
+  sectionKeyNotes,
   fitsKey,
   readTypedChord,
   plainWords,
   guessLanguage,
   type PastedChart,
   type ChordDoubt,
+  type SectionKeyNote,
 } from './paste';
 
 /** Parses a pasted chart, picking ChordPro or chords-over-lyrics automatically. */
