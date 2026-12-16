@@ -5,6 +5,7 @@ import { PrimaryButton, Segmented } from '@/components/guitar/ui';
 import { PICK_PATH } from '@/lib/guitar/pick';
 import type { Question } from '@/lib/guitar/spine/types';
 import { QUALITY_WORD, type WheelQuality, judgeWheel, spokenNote, wheelQualities, wheelRoots, wheelSpell } from './logic';
+import { SpotNeck } from './Neck';
 import { type BodyProps, Feedback, NextButton } from './parts';
 
 type WheelQ = Extract<Question, { kind: 'wheel' }>;
@@ -39,6 +40,7 @@ export function WheelBody({ question: q, commit, result, onNext, nextLabel }: Bo
 
   return (
     <>
+      {q.show?.length ? <SpotNeck show={q.show} hideNames={q.hideNames} className="mt-4" /> : null}
       <div role="radiogroup" aria-label="Root" className="relative mx-auto mt-[18px] flex-none" style={{ width: SIZE, height: SIZE }}>
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" className="absolute left-0 top-0 block">
           <circle cx={SIZE / 2} cy={SIZE / 2} r={118} fill="none" stroke="#DAD5E3" strokeWidth={2} />
