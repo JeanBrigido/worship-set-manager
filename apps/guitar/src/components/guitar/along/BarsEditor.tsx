@@ -41,7 +41,10 @@ export function BarsEditor({
     <div className="flex flex-col gap-3">
       {groups.map((g, gi) => (
         <section key={gi} aria-label={song.sections[g.section]} className="rounded-tile bg-gtr-card px-4 pb-4 pt-3.5">
-          <h2 className="text-[13px] font-semibold text-gtr-muted">{song.sections[g.section]}</h2>
+          <h2 className="text-[13px] font-semibold text-gtr-muted">
+            {song.sections[g.section]}
+            {(song.repeats[g.section] ?? 1) > 1 ? ` ×${song.repeats[g.section]}, the band plays it again` : null}
+          </h2>
           {g.rows.map((r, k) => {
             const words = song.lines[r.section]?.[r.line]?.map((s) => s.lyric).join('').trim();
             return (
