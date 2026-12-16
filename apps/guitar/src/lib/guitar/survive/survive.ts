@@ -19,6 +19,8 @@ export interface SetSongRef {
   songId: string | null;
   /** The set's key for it, e.g. "D". */
   key: string | null;
+  /** The set's tempo for it, when the set manager has one. */
+  bpm?: number | null;
 }
 
 export interface SetPlan {

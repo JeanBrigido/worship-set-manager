@@ -301,7 +301,8 @@ describe('stage complete', () => {
       prog('notes-e-string', 'fluent', { history: [{ at: T0, from: 'practicing', to: 'fluent', why: 'At target on 3 spaced days, made and moved' }] }),
       prog('notes-a-string', 'fluent', { history: [{ at: T0, from: 'new', to: 'fluent', why: 'Placement' }] }),
     );
-    expect(earnedFluent(stage1, d, ATOMS).map((a) => a.id)).toEqual(['notes-e-string']);
+    const theirs = STAGES.find((s) => s.id === atomById('notes-e-string')!.stage)!;
+    expect(earnedFluent(theirs, d, ATOMS).map((a) => a.id)).toEqual(['notes-e-string']);
   });
 
   it('listMore', () => {

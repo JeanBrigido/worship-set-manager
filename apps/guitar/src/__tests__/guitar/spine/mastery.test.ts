@@ -160,6 +160,13 @@ describe('mastered', () => {
     expect(on(p, theory, batch('t', 10, 10, { cold: true, ms: 4000 }), 20).next.coldPassedAt).toBeUndefined();
   });
 
+  it('a missed cold check comes back within two days and does not demote on its own', () => {
+    const p = fluent(theory, atTarget);
+    const out = on(p, theory, batch('t', 10, 3, { cold: true }), 20);
+    expect(out.next.state).toBe('fluent');
+    expect(out.next.dueAt).toBeLessThanOrEqual(T0 + 22 * DAY);
+  });
+
   it('theory and ear skills are mastered on the cold check alone', () => {
     const p = fluent(theory, atTarget);
     const out = on(p, theory, batch('t', 10, 10, { cold: true, ms: 3500 }), 20);
@@ -242,5 +249,36 @@ describe('blameWeakest', () => {
     const weak = { ...newProgress('r1', T0), state: 'practicing' as const, halfLifeDays: 1, lastPracticedAt: now - 3 * DAY };
     expect(blameWeakest(h2, att('h2', false, { at: now }), { h1: strong, r1: weak }, byId)).toBe('r1');
     expect(blameWeakest(byId('t1')!, att('t1', false), {}, byId)).toBeUndefined();
+  });
+});
+
+describe('quick check before a lesson', () => {
+  const t = atom('t', { rungs: [1, 2] });
+  it('three right skips the lesson and introduces the skill', () => {
+    const r = applySession(undefined, t, [1, 2, 3].map(() => att('t', true, { pretest: true, at: T0 })), T0, dayKey(T0));
+    expect(r.next.state).toBe('introduced');
+    expect(r.next.seen).toBe(0);
+  });
+  it('a miss leaves it new, and the check never counts as practice', () => {
+    const r = applySession(undefined, t, [att('t', true, { pretest: true }), att('t', false, { pretest: true })], T0, dayKey(T0));
+    expect(r.next.state).toBe('new');
+    expect(r.next.seen).toBe(0);
+  });
+});
+
+describe('playing a skill in a Sunday song', () => {
+  it('counts as a review for guitar skills already practicing', async () => {
+    const { creditSongPlay, emptySpine } = await import('@/lib/guitar/spine/mastery');
+    const hands = atom('h', { track: 'hands', rungs: [4], guitar: true, spec: { accuracy: 0.9, bpm: 80, transfer: 'x' } });
+    const theory = atom('t', { rungs: [1, 2] });
+    const now = T0 + 10 * DAY;
+    const d = emptySpine(T0);
+    d.atoms.h = { ...newProgress('h', T0), state: 'practicing', halfLifeDays: 4, lastPracticedAt: T0 + 2 * DAY, dueAt: T0 + 6 * DAY };
+    d.atoms.t = { ...newProgress('t', T0), state: 'practicing', halfLifeDays: 4, lastPracticedAt: T0 + 2 * DAY, dueAt: T0 + 6 * DAY };
+    const out = creditSongPlay(d, [hands, theory], ['h', 't', 'missing'], now);
+    expect(out.atoms.h!.dueAt).toBeGreaterThan(now);
+    expect(out.atoms.h!.lastPracticedAt).toBe(now);
+    expect(out.atoms.t).toEqual(d.atoms.t);
+    expect(creditSongPlay(d, [theory], ['t'], now)).toBe(d);
   });
 });

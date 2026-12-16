@@ -5,8 +5,9 @@ import { lookup } from './unlock';
 
 /**
  * A short adaptive placement. Probes go track by track, stage by stage
- * (stages 1 to 3 for theory and ear, 0 to 2 for rhythm and hands with the
- * guitar), a few questions per skill. A track stops at the first group it
+ * (stages 0 to 3 for theory and ear, so the string names and the musical
+ * alphabet can be tested out too; 0 to 2 for rhythm and hands with the guitar), a few questions per skill, starting with the skills that open each
+ * stage. A track stops at the first group it
  * fails. Then `applyPlacement` sets starting states:
  * - a skill passed clearly (every item right, within its target time) starts Fluent
  * - a skill passed (85%+, within 1.5x its target time) starts Practicing
@@ -34,16 +35,40 @@ export interface ProbeResult {
   medianMs: number;
 }
 
-const PHONE_STAGES = [1, 2, 3];
+const PHONE_STAGES = [0, 1, 2, 3];
 const GUITAR_STAGES = [0, 1, 2];
 const PHONE_PER_GROUP = 3;
 const GUITAR_PER_GROUP = 2;
 export const PASS_ACCURACY = 0.85;
 export const PASS_TIME = 1.5;
 
-/** The probe groups in order: theory, ear, rhythm, hands; stage by stage within each. */
+/**
+ * How deep an atom sits inside its own stage: 0 when no prerequisite is in the
+ * same stage, else one more than its deepest same-stage prerequisite.
+ */
+function depthInStage(atom: AtomDef, byId: (id: string) => AtomDef | undefined, seen = new Set<string>()): number {
+  let d = 0;
+  for (const id of atom.prereqs) {
+    const pre = byId(id);
+    if (!pre || pre.stage !== atom.stage || seen.has(id)) continue;
+    d = Math.max(d, 1 + depthInStage(pre, byId, new Set([...Array.from(seen), id])));
+  }
+  return d;
+}
+
+/** Proves more than recognition: a recall, board or play rung the probe can ask. */
+const PROVING: Record<'phone' | 'guitar', readonly number[]> = { phone: [2, 3], guitar: [4] };
+
+/**
+ * The probe groups in order: theory, ear, rhythm, hands; stage by stage within
+ * each. A group asks the skills that open the stage first (fewest prerequisites
+ * inside it), preferring ones with a rung that proves more than recognition,
+ * then catalog order. So Stage 1 theory asks the numbers and a chart, not the
+ * skills built on them.
+ */
 export function placementProbes(atoms: readonly AtomDef[]): ProbeGroup[] {
   const out: ProbeGroup[] = [];
+  const byId = lookup(atoms);
   const plan: [Track, number[], boolean][] = [
     ['theory', PHONE_STAGES, false],
     ['ear', PHONE_STAGES, false],
@@ -52,8 +77,13 @@ export function placementProbes(atoms: readonly AtomDef[]): ProbeGroup[] {
   ];
   for (const [track, stages, guitar] of plan) {
     for (const stage of stages) {
+      const proving = PROVING[guitar ? 'guitar' : 'phone'];
+      const rank = (a: AtomDef) => depthInStage(a, byId) * 2 + (a.rungs.some((r) => proving.includes(r)) ? 0 : 1);
       const ids = atoms
-        .filter((a) => a.track === track && a.stage === stage && a.gate !== false && !a.elective)
+        .map((a, i) => ({ a, i }))
+        .filter(({ a }) => a.track === track && a.stage === stage && a.gate !== false && !a.elective)
+        .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i)
+        .map(({ a }) => a)
         .slice(0, guitar ? GUITAR_PER_GROUP : PHONE_PER_GROUP)
         .map((a) => a.id);
       if (ids.length) out.push({ track, stage, atomIds: ids, questions: guitar ? 3 : 4 });

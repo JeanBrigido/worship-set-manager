@@ -111,3 +111,17 @@ describe('nextNewAtoms with a current stage', () => {
     expect(nextNewAtoms(data, ATOMS, 40).some((a) => a.stage >= 3)).toBe(true);
   });
 });
+
+describe('the styles stage', () => {
+  it('offers its electives once the learner reaches it', async () => {
+    const { ATOMS: REAL, STAGES: REAL_STAGES } = await import('@/lib/guitar/spine/atoms');
+    const { emptySpine, newProgress } = await import('@/lib/guitar/spine/mastery');
+    const { nextNewAtoms } = await import('@/lib/guitar/spine/unlock');
+    const last = Math.max(...REAL_STAGES.map((s) => s.id));
+    const d = emptySpine(0);
+    for (const a of REAL) if (a.stage < last) d.atoms[a.id] = { ...newProgress(a.id, 0), state: 'fluent' };
+    const next = nextNewAtoms(d, REAL, 2, { stage: last });
+    expect(next.length).toBeGreaterThan(0);
+    expect(next.every((a) => a.elective)).toBe(true);
+  });
+});

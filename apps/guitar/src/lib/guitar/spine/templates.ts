@@ -733,6 +733,118 @@ const slashFam: Family = {
   },
 };
 
+/**
+ * Chords from outside the key: the 2 and 3 made major (each pulls to the
+ * chord a 4th above: the 5 and the 6m), and the ♭7, borrowed from the minor
+ * key. Numbers are written 'b7' in params and '♭7' on screen.
+ */
+const OUTSIDE = ['2', '3', 'b7'];
+const numLabel = (n: string) => n.replace(/^b/, '♭').replace(/^#/, '♯');
+
+function outsideWhy(n: string, k: Key): string {
+  const c = cl(chordIn(n, k));
+  if (n === '2') return `In ${kl(k)} the 2 is ${cl(chordIn('2m', k))}. Made major it is ${c}, and it pulls to the 5, ${cl(chordIn('5', k))}.`;
+  if (n === '3') return `In ${kl(k)} the 3 is ${cl(chordIn('3m', k))}. Made major it is ${c}, and it pulls to the 6m, ${cl(chordIn('6m', k))}.`;
+  return `The ♭7 sits a whole step below ${nl(k.tonic)}: ${c}, borrowed from ${nl(k.tonic)} minor. It often goes to the 4, ${cl(chordIn('4', k))}, or home to ${cl(chordIn('1', k))}.`;
+}
+
+/** Where each outside number usually goes next. */
+const OUTSIDE_TARGET: Record<string, string> = { '2': '5', '3': '6m', b7: '4' };
+/** The in-key chord on the same root, or the nearest in-key mix-up. */
+const OUTSIDE_TWIN: Record<string, string> = { '2': '2m', '3': '3m', b7: '5' };
+
+const outsideFam: Family = {
+  space: (rung) => (rung === 1 ? { form: ['f', 'r', 'spot'], key: OPEN5, number: OUTSIDE } : { key: OPEN5, number: OUTSIDE }),
+  make: (ctx) => {
+    const keyStr = str(ctx.params, 'key');
+    const k = K(keyStr);
+    const n = str(ctx.params, 'number');
+    const lab = numLabel(n);
+    const chord = chordIn(n, k);
+    const why = outsideWhy(n, k);
+    const numChoice = (x: string, tag?: ConfusionTag): Choice => (tag ? wrong(numLabel(x), x, tag) : { label: numLabel(x), value: x });
+    if (ctx.rung === 5) {
+      const pool = ['2', '2m', '3', '3m', '4', 'b7'];
+      return earBase(ctx, {
+        id: `ear:outside:${keyStr}:${n}`,
+        key: keyStr,
+        prompt: 'Which chord?',
+        sub: `Key of ${kl(k)}. The 1, then a chord.`,
+        hint: 'Hum the bass from the 1, then listen: major or minor?',
+        label: `the ${lab} in ${kl(k)} by ear`,
+        play: { type: 'chord', number: n },
+        answer: numChoice(n),
+        distractors: [numChoice(OUTSIDE_TWIN[n]!, n === 'b7' ? 'other' : 'quality-swap'), ...OUTSIDE.filter((x) => x !== n).map((x) => numChoice(x, 'other'))],
+        fillers: pool.map((x) => numChoice(x)),
+        n: pool.length,
+        explain: (picked, c) => `${c?.confusion === 'quality-swap' ? 'Right bass note, but it sounded major. ' : ''}It was the ${lab}, ${cl(chord)}. ${why}`,
+      });
+    }
+    if (ctx.rung === 2) {
+      return wheelQ(ctx, {
+        id: `outside:recall:${keyStr}:${n}`,
+        prompt: `The ${lab} in ${kl(k)}?`,
+        sub: 'Pick the root, then major or minor.',
+        hint: n === 'b7' ? `A whole step below ${nl(k.tonic)}, and major.` : `Find the ${n}m in ${kl(k)}, then make it major.`,
+        label: `the ${lab} in ${kl(k)}`,
+        pc: noteToPc(chord.root),
+        quality: 'maj',
+        flats: flatsOf(k) || chord.root.accidental < 0,
+        chord: true,
+        spell: [...keySpell(k).filter((x) => noteToPc(x) !== noteToPc(chord.root)), chord.root],
+        explain: why,
+      });
+    }
+    const form = str(ctx.params, 'form');
+    if (form === 'r') {
+      return choiceQ(ctx, {
+        id: `outside:r:${keyStr}:${n}`,
+        prompt: `In ${kl(k)}, ${cl(chord)} is the`,
+        hint: 'Number its root in the key, then check: is it major where the key has a minor?',
+        label: `${cl(chord)} in ${kl(k)}`,
+        answer: numChoice(n),
+        distractors: [numChoice(OUTSIDE_TWIN[n]!, n === 'b7' ? 'other' : 'quality-swap'), ...OUTSIDE.filter((x) => x !== n).map((x) => numChoice(x, 'other'))],
+        fillers: ['2m', '3m', '5', '6m'].map((x) => numChoice(x)),
+        view: 'number',
+        explain: (picked, c) => `${c?.confusion === 'quality-swap' ? `The ${picked} is minor: ${cl(chordIn(String(c.value), k))}. ` : ''}${why}`,
+      });
+    }
+    if (form === 'spot') {
+      const inKey = (x: string): Choice => ({ ...{ label: cl(chordIn(x, k)), value: ca(chordIn(x, k)) }, confusion: x === OUTSIDE_TWIN[n] && n !== 'b7' ? 'quality-swap' : 'other' });
+      const others = shuffleTail(
+        SIX.filter((x) => x !== OUTSIDE_TWIN[n] && x !== OUTSIDE_TARGET[n]),
+        ctx.rng,
+      );
+      return choiceQ(ctx, {
+        id: `outside:spot:${keyStr}:${n}`,
+        prompt: `In ${kl(k)}, which chord is from outside the key?`,
+        hint: `The key’s own chords: ${SIX.map((x) => cl(chordIn(x, k))).join(', ')}.`,
+        label: `the chord outside ${kl(k)}`,
+        answer: { label: cl(chord), value: ca(chord) },
+        distractors: [inKey(OUTSIDE_TWIN[n]!), inKey(OUTSIDE_TARGET[n]!), ...others.map(inKey)],
+        explain: (picked, c) => {
+          const asNum = SIX.find((x) => ca(chordIn(x, k)) === c?.value);
+          return `${asNum ? `${picked} is in the key: it is the ${asNum}. ` : ''}${cl(chord)} is the ${lab}. ${why}`;
+        },
+      });
+    }
+    return choiceQ(ctx, {
+      id: `outside:f:${keyStr}:${n}`,
+      prompt: `In ${kl(k)}, the ${lab} chord is`,
+      hint: n === 'b7' ? `A whole step below ${nl(k.tonic)}, major.` : `The ${n}m of the key, made major.`,
+      label: `the ${lab} in ${kl(k)}`,
+      answer: { label: cl(chord), value: ca(chord) },
+      distractors: [
+        ...(n === 'b7' ? [] : [qualitySwapChoice(chord)]),
+        halfStepChord(chord, flatsOf(k) || n === 'b7'),
+        wrong(cl(chordIn(OUTSIDE_TARGET[n]!, k)), ca(chordIn(OUTSIDE_TARGET[n]!, k)), 'other'),
+        wrong(cl(chordIn(OUTSIDE_TWIN[n]!, k)), ca(chordIn(OUTSIDE_TWIN[n]!, k)), 'other'),
+      ],
+      explain: (picked, c) => `${c?.confusion === 'quality-swap' ? `${picked} is the ${n}m, the one already in the key. ` : mixLine(c)}${why}`,
+    });
+  },
+};
+
 // ---------------------------------------------------------------- keys and the circle
 
 const spelled = (notes: Note[]) => ({ label: notes.map(nl).join(' '), value: notes.map(na).join(' ') });
@@ -2109,6 +2221,8 @@ const SYMBOLS = [
   { id: 'hold', sym: '𝄐', meaning: 'Hold until the leader moves on' },
   { id: 'slash', sym: '/', meaning: 'One more beat of the same chord' },
   { id: 'times', sym: 'x2', meaning: 'Play the line twice' },
+  { id: 'split', sym: '| G  C |', meaning: 'Two chords in one bar, two beats each' },
+  { id: 'accent', sym: '>', meaning: 'A hit: the whole band strikes it together' },
 ];
 
 const chartSymbols: Family = {
@@ -2138,6 +2252,470 @@ const chartSymbols: Family = {
       answer: { label: s.meaning, value: s.id },
       distractors: others.map((x) => wrong(x.meaning, x.id, 'other')),
       explain: (picked, c) => `${mixLine(c)}${s.sym} means ${s.meaning.toLowerCase()}.`,
+    });
+  },
+};
+
+// ---------------------------------------------------------------- the musical alphabet
+
+/** The notes asked about: the naturals, and the black keys under both names. */
+const ALPHA_NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C#', 'Db', 'Eb', 'F#', 'Gb', 'Ab', 'Bb'];
+const ALPHA_STEP: Record<string, { semis: number; words: string }> = {
+  up: { semis: 1, words: 'one half step above' },
+  down: { semis: -1, words: 'one half step below' },
+  whole: { semis: 2, words: 'one whole step above' },
+};
+const NO_GAP = ['E-F', 'B-C'];
+const GAP_PAIRS = ['C-D', 'D-E', 'F-G', 'G-A', 'A-B'];
+
+const musicalAlphabet: Family = {
+  space: (rung) =>
+    rung === 1
+      ? { form: ['step', 'twin', 'gap'], dir: ['up', 'down', 'whole'], note: ALPHA_NOTES, twin: ['C#', 'Db', 'D#', 'Eb', 'F#', 'Gb', 'G#', 'Ab', 'A#', 'Bb'], pair: NO_GAP }
+      : { dir: ['up', 'down', 'whole'], note: ALPHA_NOTES },
+  make: (ctx) => {
+    const nc = (x: Note, tag?: ConfusionTag): Choice => (tag ? wrong(nl(x), na(x), tag) : { label: nl(x), value: na(x) });
+    const form = ctx.rung === 1 ? str(ctx.params, 'form') : 'step';
+    if (form === 'gap') {
+      const pair = str(ctx.params, 'pair');
+      const lab = (p: string) => p.replace('-', ' and ');
+      return choiceQ(ctx, {
+        id: `alpha:gap:${pair}`,
+        prompt: 'Which pair has no note between them?',
+        sub: 'One fret apart on the guitar',
+        hint: 'Think of the piano: which white keys have no black key between?',
+        label: 'the pair with no note between',
+        answer: { label: lab(pair), value: pair },
+        distractors: shuffleTail([...GAP_PAIRS], ctx.rng).map((p) => wrong(lab(p), p, 'other')),
+        explain: (picked) => `${picked ? `${picked} have a sharp or flat between them. ` : ''}B–C and E–F are next-door neighbors, a half step apart. Every other pair of letters is a whole step apart.`,
+      });
+    }
+    if (form === 'twin') {
+      const n = noteFromName(str(ctx.params, 'twin'));
+      const twin = enharmonicTwin(n)!;
+      // G♭ -> G♯: the other side of the letter (skipped where it would read C♭, F♭, E♯ or B♯).
+      const other = { letter: n.letter, accidental: -n.accidental };
+      const awkward = ['Cb', 'Fb', 'E#', 'B#'].includes(na(other));
+      const nextBlack = noteFromPc(noteToPc(n) + 2, n.accidental < 0);
+      return choiceQ(ctx, {
+        id: `alpha:twin:${na(n)}`,
+        prompt: `Another name for ${nl(n)}?`,
+        sub: 'Same fret, other spelling',
+        hint: n.accidental > 0 ? `A sharp raises a note. Which letter is one half step above ${n.letter}?` : `A flat lowers a note. Which letter is one half step below ${n.letter}?`,
+        label: `the other name for ${nl(n)}`,
+        answer: nc(twin),
+        distractors: [...(awkward ? [] : [nc(other, 'enharmonic')]), nc({ letter: twin.letter, accidental: 0 }, 'one-fret-off'), nc(nextBlack, 'other')],
+        fillers: ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((x) => nc(noteFromName(x))),
+        explain: (picked, c) =>
+          `${c?.confusion === 'enharmonic' ? `${picked} is on the other side of ${n.letter}, two half steps away. ` : mixLine(c)}${nl(n)} ${n.accidental > 0 ? `is ${n.letter} raised a half step` : `is ${n.letter} lowered a half step`}, the same fret as ${nl(twin)}.`,
+      });
+    }
+    const n = noteFromName(str(ctx.params, 'note'));
+    const step = ALPHA_STEP[str(ctx.params, 'dir')] ?? ALPHA_STEP.up!;
+    const flats = step.semis < 0 || n.accidental < 0;
+    const at = (semis: number) => noteFromPc(noteToPc(n) + semis, flats);
+    const answer = at(step.semis);
+    const gapNote = n.letter === 'E' || n.letter === 'B' || (step.semis < 0 && (n.letter === 'F' || n.letter === 'C'));
+    const walk = Array.from({ length: Math.abs(step.semis) }, (_, i) => nl(at(Math.sign(step.semis) * (i + 1)))).join(', ');
+    const why = `${step.words[0]!.toUpperCase()}${step.words.slice(1)} ${nl(n)} is ${nl(answer)}${Math.abs(step.semis) > 1 ? ` (${walk})` : ''}.${gapNote && n.accidental === 0 ? ' B–C and E–F have no note between them.' : ''}`;
+    if (ctx.rung === 2) {
+      return wheelQ(ctx, {
+        id: `alpha:recall:${str(ctx.params, 'dir')}:${na(n)}`,
+        prompt: `${step.words[0]!.toUpperCase()}${step.words.slice(1)} ${nl(n)}?`,
+        hint: 'One fret is a half step, two frets a whole step.',
+        label: `${step.words} ${nl(n)}`,
+        pc: noteToPc(answer),
+        quality: 'none',
+        flats,
+        chord: false,
+        explain: why,
+      });
+    }
+    const off = step.semis === 2 ? [1, 3] : [step.semis * 2, -step.semis];
+    return choiceQ(ctx, {
+      id: `alpha:${str(ctx.params, 'dir')}:${na(n)}`,
+      prompt: `${step.words[0]!.toUpperCase()}${step.words.slice(1)} ${nl(n)}?`,
+      hint: 'One fret is a half step, two frets a whole step. Watch B–C and E–F.',
+      label: `${step.words} ${nl(n)}`,
+      answer: nc(answer),
+      distractors: [nc(at(off[0]!), 'one-fret-off'), nc(at(off[1]!), 'other'), nc(at(step.semis + Math.sign(step.semis) * 2), 'other')].filter((c) => noteToPc(noteFromName(c.value)) !== noteToPc(answer)),
+      fillers: ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((x) => nc(noteFromName(x))),
+      explain: (picked, c) => `${c?.confusion === 'one-fret-off' ? 'One half step off. ' : ''}${why}`,
+    });
+  },
+};
+
+// ---------------------------------------------------------------- time signatures
+
+const METERS: Record<string, { beats: number; eighths: number; feel: string; counts: string[]; accent: string }> = {
+  '4/4': { beats: 4, eighths: 8, feel: 'Four even beats: the default for most worship songs', counts: ['1 2 3 4', '1 & 2 & 3 & 4 &'], accent: '1 and 3' },
+  '3/4': { beats: 3, eighths: 6, feel: 'A waltz: one strong beat, then two light ones', counts: ['1 2 3', '1 & 2 & 3 &'], accent: '1, 3 and 5' },
+  '6/8': { beats: 2, eighths: 6, feel: 'Two big swaying beats, each split in three', counts: ['1-la-li 2-la-li', '1 2 3 4 5 6, leaning on 1 and 4'], accent: '1 and 4' },
+};
+const METER_IDS = Object.keys(METERS);
+
+const timeSignatures: Family = {
+  space: () => ({ form: ['beats', 'eighths', 'count', 'feel'], meter: METER_IDS, count: [0, 1] }),
+  make: (ctx) => {
+    const id = str(ctx.params, 'meter');
+    const m = METERS[id] ?? METERS['4/4']!;
+    const form = str(ctx.params, 'form');
+    const sig = (x: string, tag?: ConfusionTag): Choice => (tag ? wrong(x, x, tag) : { label: x, value: x });
+    // 3/4 and 6/8 both hold six 8ths: the classic mix-up.
+    const twin = id === '6/8' ? '3/4' : id === '3/4' ? '6/8' : '2/4';
+    const meterChoices = [sig(twin, 'other'), ...METER_IDS.filter((x) => x !== id && x !== twin).map((x) => sig(x, 'other')), sig('2/4', 'other')];
+    const how = `${id}: ${m.feel.toLowerCase()}. Count ${m.counts[0]}.`;
+    if (form === 'beats' || form === 'eighths') {
+      const v = form === 'beats' ? m.beats : m.eighths;
+      const nv = (x: number, tag?: ConfusionTag): Choice => (tag ? wrong(String(x), String(x), tag) : { label: String(x), value: String(x) });
+      const wrongs = form === 'beats' ? [nv(id === '6/8' ? 6 : id === '3/4' ? 2 : 3, 'other'), nv(v + 1, 'one-fret-off'), nv(Math.max(1, v - 1), 'one-fret-off')] : [nv(v === 6 ? 8 : 6, 'other'), nv(v / 2, 'other'), nv(v + 2, 'other')];
+      return choiceQ(ctx, {
+        id: `meter:${form}:${id}`,
+        prompt: form === 'beats' ? `How many big beats in a bar of ${id}?` : `How many 8th notes fit in a bar of ${id}?`,
+        sub: form === 'beats' ? 'The beats you tap your foot to' : 'Count them all, light ones too',
+        hint: form === 'beats' ? '6/8 groups its 8ths in threes.' : 'The bottom number says what one count is: 4 a quarter note, 8 an 8th.',
+        label: `${form === 'beats' ? 'big beats' : '8ths'} in ${id}`,
+        answer: nv(v),
+        distractors: wrongs.filter((c) => c.value !== String(v)),
+        view: 'number',
+        explain: (picked) =>
+          `${picked === '6' && form === 'beats' && id === '6/8' ? 'Six 8ths, but felt as two big beats. ' : ''}${id === '6/8' || id === '3/4' ? '3/4 and 6/8 both hold six 8ths: 3/4 groups them in twos (three beats), 6/8 in threes (two big beats). ' : ''}${how}`,
+      });
+    }
+    if (form === 'count') {
+      const count = m.counts[num(ctx.params, 'count') % m.counts.length]!;
+      return choiceQ(ctx, {
+        id: `meter:count:${id}:${num(ctx.params, 'count')}`,
+        prompt: `Which time signature counts “${count}”?`,
+        sub: 'One bar',
+        hint: 'Count the big beats first, then how each one splits.',
+        label: `the count ${count}`,
+        answer: sig(id),
+        distractors: meterChoices,
+        explain: (picked) => `${picked ? `${picked} counts ${METERS[picked]?.counts[0] ?? '1 2'}. ` : ''}${how}`,
+      });
+    }
+    if (form === 'accent') {
+      const ac = (x: string, tag?: ConfusionTag): Choice => (tag ? wrong(`The ${x}`, x, tag) : { label: `The ${x}`, value: x });
+      const target = id === '4/4' ? '6/8' : id;
+      const mm = METERS[target]!;
+      ctx.params = { ...ctx.params, meter: target };
+      return choiceQ(ctx, {
+        id: `meter:accent:${target}`,
+        prompt: `Counting 8ths in ${target} (1 to ${mm.eighths}), which ones lean?`,
+        sub: 'The strong 8ths',
+        hint: target === '6/8' ? 'Two big beats, three 8ths each.' : 'Three beats, two 8ths each.',
+        label: `the accents in ${target}`,
+        answer: ac(mm.accent),
+        distractors: [ac(target === '6/8' ? '1, 3 and 5' : '1 and 4', 'other'), ac('1 only', 'other'), ac('2 and 4', 'other')],
+        explain: (picked) => `${picked ? `${picked} is not it. ` : ''}In ${target} the 8ths ${target === '6/8' ? 'group in threes: 1 2 3, 4 5 6, so 1 and 4 lean' : 'group in twos: 1 2, 3 4, 5 6, so 1, 3 and 5 lean'}.`,
+      });
+    }
+    return choiceQ(ctx, {
+      id: `meter:feel:${id}`,
+      prompt: `${m.feel}. Which time signature?`,
+      hint: 'Tap the big beats: four, three, or two that sway.',
+      label: `the feel of ${id}`,
+      answer: sig(id),
+      distractors: meterChoices,
+      explain: (picked) => `${picked ? `${picked} feels like this: ${METERS[picked]?.feel.toLowerCase() ?? 'two even beats'}. ` : ''}${how}`,
+    });
+  },
+};
+
+// ---------------------------------------------------------------- charts and leading
+
+/**
+ * A chart's road map: the line as printed, and the order the band plays it.
+ * Each form builds both from the same section names, so the answer is right
+ * by construction; the wrong orders are the usual misreadings.
+ */
+interface RoadMap {
+  chart: string;
+  order: string[];
+  /** Misreadings: an order and why it's wrong. */
+  misreads: { order: string[]; why: string }[];
+  rule: string;
+}
+
+const CHART_NAMES: Record<string, string[][]> = {
+  endings: [
+    ['Verse', 'Pre-chorus', 'Turnaround', 'Chorus'],
+    ['Intro', 'Verse', 'Link', 'Chorus'],
+    ['Verse', 'Chorus', 'Turnaround', 'Bridge'],
+  ],
+  times: [
+    ['Verse', 'Chorus', 'Bridge'],
+    ['Bridge', 'Build', 'Chorus'],
+    ['Chorus', 'Turnaround', 'Ending'],
+  ],
+  'ds-coda': [
+    ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'],
+    ['Intro', 'Verse', 'Chorus', 'Interlude', 'Tag'],
+    ['Intro', 'Verse', 'Chorus', 'Instrumental', 'Outro'],
+  ],
+  'dc-fine': [
+    ['Verse', 'Chorus', 'Bridge'],
+    ['Chorus', 'Verse', 'Bridge'],
+    ['Intro', 'Chorus', 'Interlude'],
+  ],
+  'dc-coda': [
+    ['Verse', 'Chorus', 'Bridge', 'Tag'],
+    ['Verse', 'Chorus', 'Interlude', 'Ending'],
+    ['Intro', 'Chorus', 'Bridge', 'Outro'],
+  ],
+};
+
+function roadMap(form: string, names: string[], times: number): RoadMap {
+  const [a, b, c, d, e] = names as [string, string, string, string, string];
+  if (form === 'endings') {
+    return {
+      chart: `‖: ${a} | ${b} | 1. ${c} :‖ 2. ${d}`,
+      order: [a, b, c, a, b, d],
+      misreads: [
+        { order: [a, b, c, d], why: 'That skips the repeat sign.' },
+        { order: [a, b, c, a, b, c, d], why: 'That plays the 1st ending again: the second time through, skip it and go to the 2nd ending.' },
+        { order: [a, b, d, a, b, c], why: 'That swaps the endings: the 1st ending comes the first time.' },
+      ],
+      rule: 'The 1st ending is for the first time through. The second time, skip it and play the 2nd ending.',
+    };
+  }
+  if (form === 'times') {
+    const loop = (n: number) => Array.from({ length: n }, () => [a, b]).flat();
+    return {
+      chart: `‖: ${a} | ${b} :‖ ×${times} | ${c}`,
+      order: [...loop(times), c],
+      misreads: [
+        { order: [...loop(times + 1), c], why: `That plays it ${times + 1} times: ×${times} means ${times} times in all.` },
+        ...(times > 2 ? [{ order: [...loop(times - 1), c], why: `That plays it ${times - 1} times: ×${times} means ${times} times in all, the first one included.` }] : []),
+        { order: [...Array.from({ length: times }, () => a), ...Array.from({ length: times }, () => b), c], why: 'That repeats each section on its own. The repeat covers the whole line.' },
+        { order: [a, b, c], why: 'That skips the repeat sign.' },
+      ],
+      rule: `×${times} on a repeat means ${times} times in all, the first time included.`,
+    };
+  }
+  if (form === 'ds-coda') {
+    return {
+      chart: `${a} | 𝄋 ${b} | ${c} (To Coda) | ${d} | D.S. al Coda | 𝄌 ${e}`,
+      order: [a, b, c, d, b, c, e],
+      misreads: [
+        { order: [a, b, c, d, a, b, c, e], why: `That goes back to the top. D.S. goes back to the sign 𝄋, at ${b}; D.C. would be the top.` },
+        { order: [a, b, c, d, b, c, d, e], why: `That misses the jump: on the way back, "To Coda" after ${c} sends you straight to the coda.` },
+        { order: [a, b, c, e], why: 'That takes "To Coda" the first time. The jump only counts after the D.S.' },
+      ],
+      rule: 'D.S. al Coda: back to the sign 𝄋, play to "To Coda", then jump to the coda 𝄌.',
+    };
+  }
+  if (form === 'dc-fine') {
+    return {
+      chart: `${a} | ${b} (Fine) | ${c} | D.C. al Fine`,
+      order: [a, b, c, a, b],
+      misreads: [
+        { order: [a, b, c, a, b, c], why: 'That runs past Fine. On the way back, the song ends at Fine.' },
+        { order: [a, b], why: 'That stops at Fine the first time. Fine only counts after the D.C.' },
+        { order: [a, b, c, b], why: 'That goes back to the second section. D.C. means the very top.' },
+      ],
+      rule: 'D.C. al Fine: back to the very top, and end at Fine.',
+    };
+  }
+  // D.C. al Coda: the transfer form, never drilled.
+  return {
+    chart: `${a} | ${b} (To Coda) | ${c} | D.C. al Coda | 𝄌 ${d}`,
+    order: [a, b, c, a, b, d],
+    misreads: [
+      { order: [a, b, c, a, b, c, d], why: `That misses the jump: on the way back, "To Coda" after ${b} sends you to the coda.` },
+      { order: [a, b, d], why: 'That takes "To Coda" the first time. The jump only counts after the D.C.' },
+      { order: [a, b, c, d], why: 'That skips the D.C.: go back to the top first.' },
+    ],
+    rule: 'D.C. al Coda: back to the very top, play to "To Coda", then jump to the coda 𝄌.',
+  };
+}
+
+const chartRepeats: Family = {
+  space: () => ({ form: ['endings', 'times', 'ds-coda', 'dc-fine'], set: [0, 1, 2], times: [2, 3] }),
+  make: (ctx) => {
+    const form = str(ctx.params, 'form');
+    const sets = CHART_NAMES[form] ?? CHART_NAMES.endings!;
+    const set = num(ctx.params, 'set') % sets.length;
+    const times = num(ctx.params, 'times');
+    const m = roadMap(form, sets[set]!, times);
+    const show = (o: string[]) => o.join(', ');
+    return choiceQ(ctx, {
+      id: `chart:road:${form}:${set}${form === 'times' ? `:${times}` : ''}`,
+      prompt: 'Which order does the band play?',
+      sub: m.chart,
+      hint: 'Trace it with a finger, and take each jump only when the chart says.',
+      label: `the order of ${m.chart}`,
+      answer: { label: show(m.order), value: m.order.join('>') },
+      distractors: m.misreads.map((x) => wrong(show(x.order), x.order.join('>'), 'other')),
+      n: 4,
+      explain: (picked, c) => {
+        const why = c ? (m.misreads.find((x) => x.order.join('>') === c.value)?.why ?? '') : '';
+        return `${why ? `${why} ` : ''}${m.rule} So: ${show(m.order)}.`;
+      },
+    });
+  },
+};
+
+/** Hand cues most worship bands use. Bands differ, so the copy always hedges. */
+const SIGNALS = [
+  { id: 'one', cue: 'One finger held up', meaning: 'The 1 chord is next', number: '1' },
+  { id: 'four', cue: 'Four fingers held up', meaning: 'The 4 chord is next', number: '4' },
+  { id: 'five', cue: 'Five fingers held up', meaning: 'The 5 chord is next', number: '5' },
+  { id: 'six', cue: 'A whole hand, then one more finger', meaning: 'The 6m chord is next', number: '6m' },
+  { id: 'down', cue: 'A flat hand, palm down, pushing down', meaning: 'Bring it down: play softer', near: 'up' },
+  { id: 'up', cue: 'A flat hand, palm up, lifting', meaning: 'Build: play bigger', near: 'down' },
+  { id: 'fist', cue: 'A closed fist', meaning: 'Stop together', near: 'down' },
+  { id: 'circle', cue: 'A finger circling in the air', meaning: 'Go round again', near: 'top' },
+  { id: 'top', cue: 'A hand patting the top of the head', meaning: 'Back to the top of the song', near: 'circle' },
+  { id: 'chorus', cue: 'A hand curved into a C', meaning: 'Go to the chorus', near: 'top' },
+  { id: 'eyes', cue: 'Two fingers pointing at the leader’s eyes', meaning: 'Watch me: a change is coming', near: 'you' },
+  { id: 'you', cue: 'Pointing straight at you', meaning: 'Your turn: play the fill or the melody', near: 'eyes' },
+] as const;
+
+type Signal = (typeof SIGNALS)[number];
+
+const handSignals: Family = {
+  space: () => ({ form: ['meaning'], signal: SIGNALS.map((x) => x.id) }),
+  make: (ctx) => {
+    const s = SIGNALS.find((x) => x.id === str(ctx.params, 'signal')) ?? SIGNALS[0];
+    const cueForm = str(ctx.params, 'form') === 'cue';
+    const pick = (x: Signal) => (cueForm ? x.cue : x.meaning);
+    const distractors: Choice[] = [];
+    if ('number' in s) {
+      for (const m of numberMixups(s.number)) {
+        const other = SIGNALS.find((x) => 'number' in x && x.number === m.number);
+        if (other) distractors.push(wrong(pick(other), other.id, m.confusion));
+      }
+    } else {
+      const near = SIGNALS.find((x) => x.id === s.near);
+      if (near) distractors.push(wrong(pick(near), near.id, 'other'));
+    }
+    const rest = shuffleTail(
+      SIGNALS.filter((x) => x.id !== s.id),
+      ctx.rng,
+    ).map((x) => wrong(pick(x), x.id, 'other'));
+    const explain = (picked: string | null, c: Choice | null) => {
+      const other = c ? SIGNALS.find((x) => x.id === c.value) : undefined;
+      const lead = other ? `${other.cue} usually means: ${other.meaning.toLowerCase()}. ` : '';
+      return `${lead}${s.cue} usually means: ${s.meaning.toLowerCase()}. Bands differ, so check the cues with your leader.`;
+    };
+    if (cueForm) {
+      return choiceQ(ctx, {
+        id: `signal:cue:${s.id}`,
+        prompt: `To say “${s.meaning.toLowerCase()}”, most leaders show`,
+        sub: 'Cues differ from band to band. This is the common one.',
+        hint: 'Fingers are numbers, a flat hand is volume, a fist stops, a circle repeats.',
+        label: `the cue for ${s.meaning.toLowerCase()}`,
+        answer: { label: s.cue, value: s.id },
+        distractors: [...distractors, ...rest],
+        explain,
+      });
+    }
+    return choiceQ(ctx, {
+      id: `signal:meaning:${s.id}`,
+      prompt: `The leader’s cue: ${s.cue[0]!.toLowerCase()}${s.cue.slice(1)}.`,
+      sub: 'What do most bands take it to mean?',
+      hint: 'Fingers are numbers, a flat hand is volume, a fist stops, a circle repeats.',
+      label: `the cue ${s.cue[0]!.toLowerCase()}${s.cue.slice(1)}`,
+      answer: { label: s.meaning, value: s.id },
+      distractors: [...distractors, ...rest],
+      explain,
+    });
+  },
+};
+
+const VAMPS = ['1-4', '4-1', '6m-4', '4-5', '6m-5'];
+
+const VAMP_SCENES: { id: string; prompt: string; sub?: string; answer: string; wrongs: string[]; why: string }[] = [
+  {
+    id: 'until-cue',
+    prompt: 'The chart says “Vamp until cue” over two bars.',
+    answer: 'Loop those two bars and watch the leader',
+    wrongs: ['Play them once, then move on', 'Stop and wait for the leader', 'Go back to the top'],
+    why: 'A vamp loops until the leader cues the way out, so your eyes stay on the leader.',
+  },
+  {
+    id: 'tag-it',
+    prompt: 'At the end of the last chorus the leader says “tag it”.',
+    answer: 'Play the last line of the chorus again',
+    wrongs: ['Play the whole chorus again', 'Go to the bridge', 'End on the next beat 1'],
+    why: 'A tag is the last line again, to end the song or let it land.',
+  },
+  {
+    id: 'sing-out',
+    prompt: 'You are vamping, and the leader starts singing the chorus.',
+    answer: 'Follow into the chorus right away',
+    wrongs: ['Finish four more times round first', 'Stop and let the voice go alone', 'Go back to verse 1'],
+    why: 'Singing the next part is a cue too. The vamp ends when the leader moves.',
+  },
+  {
+    id: 'how-ends',
+    prompt: 'How do you know a vamp is over?',
+    sub: 'What tells you?',
+    answer: 'A cue: a word, a hand signal or a drum fill',
+    wrongs: ['After exactly four times round', 'When the page of the chart ends', 'When the keys player stops'],
+    why: 'A vamp has no set length. It ends on a cue, so watch and listen for one.',
+  },
+  {
+    id: 'last-chord',
+    prompt: 'A tag ends the song. How does the last chord end?',
+    sub: 'What does the band do?',
+    answer: 'Held or cut off together, on the leader’s cue',
+    wrongs: ['Each player stops when they like', 'Straight into the next song', 'A fade over four bars, on its own'],
+    why: 'The band ends together. The leader shows whether the chord rings or cuts.',
+  },
+  {
+    id: 'build',
+    prompt: 'The vamp goes round many times. What does the second guitar do?',
+    answer: 'Build slowly: add a little each time round',
+    wrongs: ['Play full from the first time', 'Drop out until the chorus', 'Change the chords to keep it moving'],
+    why: 'A long vamp is a build. Start small and add, so there is somewhere to go.',
+  },
+];
+
+const vampsTags: Family = {
+  space: () => ({ form: ['vamp', 'what'], key: OPEN5, vamp: VAMPS, scene: VAMP_SCENES.map((x) => x.id) }),
+  make: (ctx) => {
+    if (str(ctx.params, 'form') === 'what') {
+      const sc = VAMP_SCENES.find((x) => x.id === str(ctx.params, 'scene')) ?? VAMP_SCENES[0]!;
+      return choiceQ(ctx, {
+        id: `vamp:what:${sc.id}`,
+        prompt: sc.prompt,
+        sub: sc.sub ?? 'What do you play?',
+        hint: 'A vamp loops until a cue. A tag is the last line again.',
+        label: sc.prompt.toLowerCase(),
+        answer: { label: sc.answer, value: sc.id },
+        distractors: sc.wrongs.map((w, i) => wrong(w, `${sc.id}:${i}`, 'other')),
+        explain: () => sc.why,
+      });
+    }
+    const keyStr = str(ctx.params, 'key');
+    const k = K(keyStr);
+    const nums = str(ctx.params, 'vamp').split('-');
+    const loopOf = (ns: string[]) => `${ns.map((n) => cl(chordIn(n, k))).join(', ')}, round and round`;
+    const valOf = (ns: string[]) => ns.map((n) => ca(chordIn(n, k))).join(',');
+    const distractors: Choice[] = [];
+    for (let i = nums.length - 1; i >= 0; i--) {
+      const m = numberMixups(nums[i]!).find((x) => !nums.includes(x.number));
+      if (!m) continue;
+      const swapped = nums.map((n, j) => (j === i ? m.number : n));
+      distractors.push(wrong(loopOf(swapped), valOf(swapped), m.confusion));
+    }
+    distractors.push(wrong(`${nums.map((n) => cl(chordIn(n, k))).join(', ')} once, then the next part`, `once:${valOf(nums)}`, 'other'));
+    return choiceQ(ctx, {
+      id: `vamp:${keyStr}:${nums.join('-')}`,
+      prompt: `Vamp ${nums.join(' – ')} in ${kl(k)} until the cue.`,
+      sub: 'What do you play?',
+      hint: `Turn the numbers into chords in ${kl(k)}, then keep looping.`,
+      label: `a ${nums.join('-')} vamp in ${kl(k)}`,
+      answer: { label: loopOf(nums), value: valOf(nums) },
+      distractors,
+      explain: (picked, c) => {
+        const chords = nums.map((n) => `the ${n} is ${cl(chordIn(n, k))}`).join(', ');
+        if (c?.value.startsWith('once:')) return `A vamp keeps looping until the leader cues the way out. In ${kl(k)}, ${chords}.`;
+        return `${mixLine(c)}In ${kl(k)}, ${chords}. Loop them until the cue.`;
+      },
     });
   },
 };
@@ -2404,7 +2982,7 @@ const OPEN_ROOT_MIDI: Record<string, number> = { E: 40, A: 45, D: 50, G: 43, C: 
 const openRootMidi = (k: Key) => OPEN_ROOT_MIDI[nl(k.tonic)] ?? Number.NaN;
 
 const registerFam: Family = {
-  space: () => ({ key: OPEN5, way: ['capo', 'triads'] }),
+  space: () => ({ key: OPEN5, way: ['capo', 'top'] }),
   make: (ctx) => {
     const keyStr = str(ctx.params, 'key');
     const k = K(keyStr);
@@ -2426,8 +3004,99 @@ const registerFam: Family = {
         explain: `Capo ${o.capo} with ${kl(o.shapeKey)} shapes sounds in ${kl(k)}, an octave above open ${kl(k)} chords, so it stays out of the main guitar's way.`,
       });
     }
-    ctx.params = { ...ctx.params, way: 'triads' };
-    return changesQ(ctx, keyStr, numbers, 70, 'Triads on strings 1-2-3 above fret 7.', `register:triads:${keyStr}`);
+    // No capo lifts this key's shapes an octave: play only the top strings of each shape.
+    ctx.params = { ...ctx.params, way: 'top' };
+    const chords = numbers.map((n) => chordIn(n, k));
+    return playQ(ctx, {
+      id: `register:top:${keyStr}`,
+      prompt: `${numbers.join(' ')} in ${kl(k)}, top strings only`,
+      sub: `${chords.map(cl).join(', ')} at 70 BPM`,
+      hint: 'Strum only the G, B and high E strings. The main guitar has the low end.',
+      label: `${kl(k)} on the top strings`,
+      expect: { type: 'changes', chords: chords.map(ca), bpm: 70, bars: 8 },
+      help: 'Light strums on the top three strings of each shape.',
+      explain: `No capo lifts ${kl(k)} shapes a full octave, so play the top three strings of each chord: ${listText(chords.map(cl))}. That keeps you above the main guitar.`,
+    });
+  },
+};
+
+/** The string each open chord shape's root sits on, for arpeggios (0 = low E). */
+const ARP_ROOT: Record<string, number> = { G: 0, C: 1, D: 2, A: 1, E: 0, Em: 0, Am: 1, Dm: 2 };
+const ARP_STRING = ['the low E string', 'the A string', 'the D string', 'the G string', 'the B string', 'the high E string'];
+/** One bar of 8ths: 'R' is the root (on its own string), then strings 3, 4, 5 (G, B, high E). */
+const ARP_PATTERNS: Record<string, string[]> = {
+  'up-down': ['R', 'G', 'B', 'E', 'B', 'G', 'B', 'E'],
+  'up-twice': ['R', 'G', 'B', 'E', 'R', 'G', 'B', 'E'],
+};
+const ARP_NAME: Record<string, string> = { R: 'The root', G: 'The G string', B: 'The B string', E: 'The high E string' };
+
+const arpeggiateFam: Family = {
+  space: (rung) => (rung === 1 ? { form: ['root', 'slot'], chord: Object.keys(ARP_ROOT), pattern: Object.keys(ARP_PATTERNS), slot: range(2, 8) } : { key: OPEN5, prog: ['1-5-6m-4', '1-4-5-1', '6m-4-1-5'], bpm: [60, 66, 72] }),
+  make: (ctx) => {
+    if (ctx.rung === 4) {
+      const keyStr = str(ctx.params, 'key');
+      const k = K(keyStr);
+      const numbers = str(ctx.params, 'prog').split('-');
+      const bpm = num(ctx.params, 'bpm');
+      const chords = numbers.map((n) => chordIn(n, k));
+      return playQ(ctx, {
+        id: `arp:play:${keyStr}:${numbers.join('-')}:${bpm}`,
+        prompt: `Arpeggiate ${numbers.join(' ')} in ${kl(k)}`,
+        sub: `${chords.map(cl).join(', ')} at ${bpm} BPM, one note per 8th`,
+        hint: 'Root on 1, then the G, B and high E strings and back. Hold the whole chord down.',
+        label: `${numbers.join('-')} picked in ${kl(k)}`,
+        expect: { type: 'changes', chords: chords.map(ca), bpm, bars: 8 },
+        help: 'The mic checks the chord notes and that each change lands on 1. It can’t hear which strings you pick, so play along with the demo first.',
+        explain: `${numbers.join(' ')} in ${kl(k)} is ${listText(chords.map(cl))}. Pick each one root first, then up the top strings, eight even notes a bar.`,
+      });
+    }
+    if (str(ctx.params, 'form') === 'slot') {
+      const pid = str(ctx.params, 'pattern');
+      const pat = ARP_PATTERNS[pid] ?? ARP_PATTERNS['up-down']!;
+      const i = (num(ctx.params, 'slot') - 1) % pat.length;
+      const at = countLabel(i * 2);
+      const sc = (x: string, tag?: ConfusionTag): Choice => (tag ? wrong(ARP_NAME[x]!, x, tag) : { label: ARP_NAME[x]!, value: x });
+      const distractors: Choice[] = [];
+      for (const d of [1, -1, 2]) {
+        const j = i + d;
+        if (j >= 0 && j < pat.length) distractors.push(sc(pat[j]!, Math.abs(d) === 1 ? 'one-fret-off' : 'other'));
+      }
+      const spoken = pat.map((x) => (x === 'R' ? 'root' : x));
+      return choiceQ(ctx, {
+        id: `arp:slot:${pid}:${i + 1}`,
+        prompt: `Picking ${spoken.join(', ')} in 8ths: which string is on ${at}?`,
+        sub: 'Count 1 & 2 & 3 & 4 &, one note each',
+        hint: 'Say 1 & 2 & under the notes, one syllable a note.',
+        label: `the note on ${at}`,
+        answer: sc(pat[i]!),
+        distractors,
+        fillers: Object.keys(ARP_NAME).map((x) => sc(x)),
+        strip: pat.slice(0, i + 1).map((x, j) => ({ name: x === 'R' ? 'root' : x, num: countLabel(j * 2) })),
+        stripHit: i,
+        explain: (picked, c) =>
+          `${offBy(c, '8th')}Count it: ${pat
+            .slice(0, i + 1)
+            .map((x, j) => `${countLabel(j * 2)} ${x === 'R' ? 'root' : x}`)
+            .join(', ')}.`,
+      });
+    }
+    const name = str(ctx.params, 'chord');
+    const s = ARP_ROOT[name] ?? 0;
+    const chord = parseChord(name)!;
+    const stringChoice = (x: number, tag?: ConfusionTag): Choice => {
+      const label = `${ARP_STRING[x]![0]!.toUpperCase()}${ARP_STRING[x]!.slice(1)}`;
+      return tag ? wrong(label, String(x), tag) : { label, value: String(x) };
+    };
+    return choiceQ(ctx, {
+      id: `arp:root:${name}`,
+      prompt: `Arpeggiating an open ${cl(chord)}: which string starts it?`,
+      sub: 'The root goes on beat 1',
+      hint: `Find ${nl(chord.root)}, the lowest ${nl(chord.root)} in the shape.`,
+      label: `the root string of open ${cl(chord)}`,
+      answer: stringChoice(s),
+      distractors: [0, 1, 2, 3].filter((x) => x !== s).map((x) => stringChoice(x, 'wrong-string')),
+      explain: (picked) => `${picked ? `${picked} is not the root of the open shape. ` : ''}Open ${cl(chord)} has its root, ${nl(chord.root)}, on ${ARP_STRING[s]}. Start there, then pick up the top strings.`,
+    });
   },
 };
 
@@ -2771,6 +3440,111 @@ function earLoop(loops: string[][], slash = false): Family {
   };
 }
 
+/** Rung 5: one chord of a loop, named by number while the loop plays. */
+const hearInSong: Family = {
+  space: () => ({ key: OPEN5, loop: uniqLoops(LOOPS_4).map(loopKey), pos: [1, 2, 3, 4] }),
+  make: (ctx) => {
+    const keyStr = str(ctx.params, 'key');
+    const k = K(keyStr);
+    const numbers = str(ctx.params, 'loop').split('-');
+    const pos = Math.min(numbers.length, Math.max(1, num(ctx.params, 'pos')));
+    const n = numbers[pos - 1]!;
+    const chord = chordIn(n, k);
+    return earBase(ctx, {
+      id: `ear:insong:${keyStr}:${loopKey(numbers)}:${pos}`,
+      key: keyStr,
+      prompt: `Which number is chord ${pos}?`,
+      sub: `Key of ${kl(k)}. A four-chord loop, played twice.`,
+      hint: 'Find the 1 first: it sounds like home. The 6m is the only minor one.',
+      label: `chord ${pos} of ${numbers.join(' ')} in ${kl(k)}`,
+      play: { type: 'loop', numbers },
+      answer: { label: n, value: n },
+      distractors: numberChoiceMixups(n).filter((c) => FOUR.includes(c.value)),
+      fillers: FOUR.map((x) => ({ label: x, value: x })),
+      n: 4,
+      explain: (picked, c) =>
+        `${mixLine(c)}Chord ${pos} was the ${n}, ${cl(chord)}${n === '6m' ? ', the only minor one' : n === '1' ? ', home' : ''}. The loop was ${numbers.join(' ')}: ${numbers.map((x) => cl(chordIn(x, k))).join(', ')}.`,
+    });
+  },
+};
+
+/** Common key changes in worship songs: up a half step, a whole step, a minor 3rd. */
+const KEY_MOVES: Record<string, { semis: number; label: string; num: string }> = {
+  half: { semis: 1, label: 'Up a half step', num: 'b2' },
+  whole: { semis: 2, label: 'Up a whole step', num: '2' },
+  m3: { semis: 3, label: 'Up a minor 3rd', num: 'b3' },
+  none: { semis: 0, label: 'No key change', num: '1' },
+};
+const MOVE_ORDER = ['none', 'half', 'whole', 'm3'];
+/** Half steps above the old 1, as a major-chord number in the old key. */
+const SEMI_NUMBER = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+
+const keyChange: Family = {
+  space: (rung) => (rung === 1 ? { form: ['key', 'chords'], key: OPEN5, move: ['half', 'whole', 'm3'] } : { form: ['step', 'num'], key: OPEN5, move: MOVE_ORDER }),
+  make: (ctx) => {
+    const keyStr = str(ctx.params, 'key');
+    const k = K(keyStr);
+    const moveId = str(ctx.params, 'move');
+    const mv = KEY_MOVES[moveId] ?? KEY_MOVES.whole!;
+    const nk = transposeKey(k, mv.semis);
+    const three = (key: Key) => ['4', '5', '1'].map((n) => cl(chordIn(n, key)));
+    const landing = mv.semis ? `${mv.label}: from ${kl(k)} to ${kl(nk)}. The new 4, 5, 1 are ${three(nk).join(', ')}.` : `It stayed in ${kl(k)}: 4, 5, 1 twice, ${three(k).join(', ')}.`;
+    const near = (id: string): ConfusionTag => (Math.abs(MOVE_ORDER.indexOf(id) - MOVE_ORDER.indexOf(moveId)) === 1 ? 'one-fret-off' : 'other');
+    if (ctx.rung === 5) {
+      const numbers = ['4', '5', '1', ...[5, 7, 0].map((x) => SEMI_NUMBER[(x + mv.semis) % 12]!)];
+      const byNum = str(ctx.params, 'form') === 'num';
+      const choice = (id: string, tag?: ConfusionTag): Choice => {
+        const m = KEY_MOVES[id]!;
+        const label = byNum ? (id === 'none' ? '1, no change' : numLabel(m.num)) : m.label;
+        return tag ? wrong(label, id, tag) : { label, value: id };
+      };
+      return earBase(ctx, {
+        id: `ear:keychange:${byNum ? 'num' : 'step'}:${keyStr}:${moveId}`,
+        key: keyStr,
+        prompt: byNum ? 'Where does the new 1 land?' : 'Where did the key go?',
+        sub: byNum ? `Key of ${kl(k)}. 4, 5, 1, then 4, 5, 1 again. Name the new 1 as a number of the old key.` : `Key of ${kl(k)}. 4, 5, 1, then 4, 5, 1 again, maybe higher.`,
+        hint: 'Hum the first 1, then the second. Count the frets between them.',
+        label: `${mv.label.toLowerCase()} from ${kl(k)}`,
+        play: { type: 'loop', numbers },
+        answer: choice(moveId),
+        distractors: MOVE_ORDER.filter((x) => x !== moveId).map((x) => choice(x, near(x))),
+        n: 4,
+        explain: (picked, c) => `${c?.confusion === 'one-fret-off' ? 'One half step off. ' : ''}${landing}${byNum && mv.semis ? ` ${nl(nk.tonic)} is the ${numLabel(mv.num)} of ${kl(k)}.` : ''}`,
+      });
+    }
+    const keyChoice = (key: Key, tag?: ConfusionTag): Choice => (tag ? wrong(kl(key), keyName(key), tag) : { label: kl(key), value: keyName(key) });
+    if (str(ctx.params, 'form') === 'chords') {
+      const chordsChoice = (key: Key, tag?: ConfusionTag): Choice => {
+        const label = three(key).join(', ');
+        const value = ['4', '5', '1'].map((n) => ca(chordIn(n, key))).join(',');
+        return tag ? wrong(label, value, tag) : { label, value };
+      };
+      return choiceQ(ctx, {
+        id: `keychange:chords:${keyStr}:${moveId}`,
+        prompt: `A song in ${kl(k)} goes ${mv.label.toLowerCase()} for the last chorus. The new 4, 5 and 1?`,
+        hint: `Find the new key first: ${mv.semis} fret${mv.semis > 1 ? 's' : ''} above ${nl(k.tonic)}.`,
+        label: `4, 5, 1 ${mv.label.toLowerCase()} from ${kl(k)}`,
+        answer: chordsChoice(nk),
+        distractors: [chordsChoice(transposeKey(k, mv.semis + 1), 'one-fret-off'), chordsChoice(transposeKey(k, mv.semis - 1), 'one-fret-off'), chordsChoice(k, 'other')],
+        explain: (picked, c) => `${mixLine(c)}${landing}`,
+      });
+    }
+    return choiceQ(ctx, {
+      id: `keychange:key:${keyStr}:${moveId}`,
+      prompt: `A song in ${kl(k)} goes ${mv.label.toLowerCase()} for the last chorus. The new key?`,
+      hint: `Count up ${mv.semis} fret${mv.semis > 1 ? 's' : ''} from ${nl(k.tonic)}.`,
+      label: `${mv.label.toLowerCase()} from ${kl(k)}`,
+      answer: keyChoice(nk),
+      distractors: [
+        keyChoice(transposeKey(k, mv.semis + 1), 'one-fret-off'),
+        keyChoice(transposeKey(k, mv.semis - 1), 'one-fret-off'),
+        keyChoice(transposeKey(k, -mv.semis), 'other'),
+      ],
+      explain: (picked, c) => `${c?.value === keyName(transposeKey(k, -mv.semis)) ? 'That went down. ' : mixLine(c)}${landing}`,
+    });
+  },
+};
+
 const songChartEar: Family = {
   space: () => ({ key: OPEN5, verse: LOOPS_4.map(loopKey), chorus: LOOPS_4.map(loopKey) }),
   make: (ctx) => {
@@ -2849,65 +3623,85 @@ const MINOR_KEYS = ['Em', 'Am', 'Bm', 'F#m', 'Dm', 'Gm', 'C#m'];
 const FAMILIES: Record<string, Family> = {
   // Stage 0
   'string-names': stringNames,
+  'musical-alphabet': musicalAlphabet,
   pulse: rhythmFam({ patterns: ['quarters'], bpms: [60, 70, 80] }),
   'open-changes': changesFam({ keys: ['G', 'C', 'D'], progs: PROG_SETS.open!, bpms: [50, 60, 70], help: 'Open chords.' }),
   'barre-chords': changesFam({ keys: ['F', 'Bb', 'B'], progs: PROG_SETS.open!, bpms: [50, 60, 66], help: 'Barre chords: E shape and A shape.' }),
-  // Stage 1
+  // Stage 1: play Sunday’s set
+  'chart-symbols': chartSymbols,
+  'chart-repeats': chartRepeats,
+  'hand-signals': handSignals,
+  'vamps-tags': vampsTags,
+  'numbers-g-d': numbersFam(['G', 'D'], ['4', '5', '6m']),
+  'numbers-a-e-c': numbersFam(['A', 'E', 'C'], ['4', '5', '6m']),
+  'capo-math': capoFam,
+  'chords-outside': outsideFam,
+  'time-signatures': timeSignatures,
+  'click-2-4': rhythmFam({ patterns: ['quarters', 'eighths'], bpms: [70, 80], extra: { click: ['2-4'] }, help: (p) => (p.click === '1' ? 'The click plays on beat 1 only.' : 'The click plays on 2 and 4 only, like a snare.') }),
+  pushes: rhythmFam({ patterns: ['push-4and', 'stop-3', 'stop-2and'], bpms: [64, 70, 76], help: (p) => (String(p.pattern).startsWith('stop') ? 'Lay the strumming hand on the strings right after the last hit: silence until the next bar.' : 'Change on the & of 4 and let it ring over beat 1.') }),
+  dynamics: {
+    space: (rung) => (rung === 7 ? { key: OPEN5 } : { level: ['soft', 'medium', 'full'], bpm: [68, 76] }),
+    make: (ctx) => {
+      if (ctx.rung === 7) return songQ(ctx, str(ctx.params, 'key'), ['1', '4', '6m', '5'], 76, 'soft verse, medium pre-chorus, full chorus, then pull back');
+      const level = str(ctx.params, 'level');
+      const pattern = level === 'soft' ? 'hold' : level === 'medium' ? 'quarters' : 'eighths';
+      const how = level === 'soft' ? 'one strum a bar, let it ring' : level === 'medium' ? 'quarter notes, a medium touch' : '8ths across all the strings, dig in';
+      return rhythmFam({ patterns: [pattern], bpms: [num(ctx.params, 'bpm')], help: () => `${level[0]!.toUpperCase()}${level.slice(1)}: ${how}.` }).make({ ...ctx, params: { ...ctx.params, pattern } });
+    },
+  },
+  register: registerFam,
+  'arpeggiate-chord': arpeggiateFam,
+  'pads-holds': rhythmFam({ patterns: ['hold'], bpms: [60, 68, 76], help: () => 'One strum a bar. Let it ring and land the next chord on 1, or swell it in with the volume knob.' }),
+  'hear-in-song': hearInSong,
+  'key-change-ear': keyChange,
+  // Stage 2: any key, and by ear
   'notes-e-string': fretNotes([0]),
   'notes-a-string': fretNotes([1]),
   'major-scale-shape': scaleOnString,
-  'numbers-g-d': numbersFam(['G', 'D'], ['4', '5', '6m']),
-  'numbers-a-e-c': numbersFam(['A', 'E', 'C'], ['4', '5', '6m']),
-  'hear-home': earHome,
-  'degrees-135': earDegree([1, 3, 5]),
-  'eighths-70': rhythmFam({ patterns: ['eighths', 'ddu-udu'], bpms: [60, 65, 70] }),
-  'sixteenth-strum': rhythmFam({ patterns: ['sixteenth-a', 'sixteenth-b', 'sixteenth-c'], bpms: [60, 66, 72] }),
-  pushes: rhythmFam({ patterns: ['push-4and', 'push-4a'], bpms: [64, 70, 76] }),
-  'changes-5-keys': changesFam({ keys: OPEN5, progs: PROG_SETS.four!, bpms: [50, 60, 70], help: 'Open or barre chords, a bar each.' }),
-  'sus-add9': susFam,
-  // Stage 2
   'all-12-keys': spellFam,
   'circle-of-fifths': circleFam,
   'numbers-all-keys': numbersFam(OTHER7, ['4', '5', '6m']),
   'two-three-minor': numbersFam([...OPEN5, 'F', 'Bb'], ['2m', '3m']),
   'slash-chords': slashFam,
-  'capo-math': capoFam,
   'transpose-set': transposeFam,
   'octave-shapes': octaveFam,
+  'hear-home': earHome,
+  'degrees-135': earDegree([1, 3, 5]),
   'all-7-degrees': earDegree(range(1, 7)),
   'bass-motion': earChord(['4', '5', '6m'], ['4', '5', '6m'], 'From the 1, where did the bass go?'),
   'chord-numbers-ear': earChord(FOUR, FOUR),
+  'eighths-70': rhythmFam({ patterns: ['eighths', 'ddu-udu'], bpms: [60, 65, 70] }),
+  'sixteenth-strum': rhythmFam({ patterns: ['sixteenth-a', 'sixteenth-b', 'sixteenth-c'], bpms: [60, 66, 72] }),
   'form-bars': formBars,
-  'chart-symbols': chartSymbols,
   'songs-in-three': rhythmFam({ patterns: ['three-strum', 'three-bass'], bpms: [72, 84, 90] }),
+  'changes-5-keys': changesFam({ keys: OPEN5, progs: PROG_SETS.four!, bpms: [50, 60, 70], help: 'Open or barre chords, a bar each.' }),
+  'sus-add9': susFam,
   'notes-all-strings': fretNotes([0, 1, 2, 3, 4, 5]),
   'barre-any-root': barreRoot,
   'capo-or-barre': capoOrBarre,
   'changes-any-key': changesFam({ keys: OTHER7, progs: PROG_SETS.four!, bpms: [50, 60, 70], help: 'Barre chords from the grid.' }),
-  // Stage 3
+  // Stage 3: triads and fills
   'triad-build': triadBuild,
   'triad-inversions': triadShapes({ set: '1-2-3', qualities: ['maj', 'min'], roots: TRIAD_ROOTS, forms: ['top'], rungs3and4: false }),
   'interval-shapes': intervalFam,
   'triad-thirds': triadShapes({ set: '1-2-3', qualities: ['maj', 'min'], roots: TRIAD_ROOTS, forms: ['third'], rungs3and4: false }),
+  'caged-map': cagedFam,
+  'nearest-triad': nearestTriad,
   'major-minor': earQuality(['', 'm', 'sus4']),
   'hear-2m-3m': earChord(['2m', '3m', '6m'], ['2m', '3m', '4', '5', '6m']),
+  'four-chord-loops': earLoop(LOOPS_4),
+  'hear-walk-down': earLoop(LOOPS_SLASH, true),
   'picked-eighths': rhythmFam({ patterns: ['eighths'], bpms: [70, 80, 90] }),
-  'click-2-4': rhythmFam({ patterns: ['eighths', 'ddu-udu'], bpms: [70, 80], extra: { click: ['2-4'] }, help: (p) => (p.click === '1' ? 'The click plays on beat 1 only.' : 'The click plays on 2 and 4 only.') }),
+  'sixteenth-syncopation': rhythmFam({ patterns: ['sync-332', 'sync-a', 'sync-b'], bpms: [60, 66, 72] }),
+  'muted-chuck': rhythmFam({ patterns: ['chuck-24'], bpms: [70, 76, 80] }),
   'triads-top-major': triadShapes({ set: '1-2-3', qualities: ['maj'], roots: TRIAD_ROOTS, forms: ['name', 'top', 'third'], rungs3and4: true }),
   'triads-top-minor': triadShapes({ set: '1-2-3', qualities: ['min'], roots: TRIAD_ROOTS, forms: ['name', 'top', 'third'], rungs3and4: true }),
   'triad-map-top': triadMap,
-  // Stage 4
-  'caged-map': cagedFam,
-  'nearest-triad': nearestTriad,
-  'four-chord-loops': earLoop(LOOPS_4),
-  'hear-walk-down': earLoop(LOOPS_SLASH, true),
-  'sixteenth-syncopation': rhythmFam({ patterns: ['sync-332', 'sync-a', 'sync-b'], bpms: [60, 66, 72] }),
-  'muted-chuck': rhythmFam({ patterns: ['chuck-24'], bpms: [70, 76, 80] }),
   'triads-set-234': triadShapes({ set: '2-3-4', qualities: ['maj', 'min'], roots: TRIAD_ROOTS, forms: ['name', 'top', 'third'], rungs3and4: true }),
   'triads-set-345': triadShapes({ set: '3-4-5', qualities: ['maj', 'min'], roots: TRIAD_ROOTS, forms: ['name', 'top', 'third'], rungs3and4: true }),
   'voice-led-1564': changesFam({ keys: OPEN5, progs: ['1-5-6m-4'], bpms: [60, 66, 70], help: 'Nearest triads: the top note steps or stays.', song: 70 }),
   'sus-add9-fills': susFills,
-  // Stage 5
+  // Stage 4: lines and melodies
   'pent-from-triads': pentFromTriads,
   'thirds-sixths': thirdsSixths,
   'melody-short': earMelody(3),
@@ -2920,33 +3714,22 @@ const FAMILIES: Record<string, Family> = {
   'double-stops-6ths': doubleStopFam('sixths'),
   arpeggios: arpeggioFam,
   'fills-on-triads': fillsFam,
-  // Stage 6
+  // Stage 5: chord tones and simple lead
   'seventh-chords': seventhFam,
   'aim-thirds': aimThirds,
   'chord-tone-numbers': chordToneNumbers,
+  'arrangement-roles': rolesFam,
+  'minor-key-numbers': numbersFam(MINOR_KEYS, ['1', '4', '5', '6m', '2m']),
   'chord-quality': earQuality(['', 'm', '7', 'maj7', 'sus4', 'dim']),
   'progressions-ear': earLoop(LOOPS_ALL),
+  'song-chart-ear': songChartEar,
   'phrases-2-4': phrases,
+  'play-to-loops': rhythmFam({ patterns: ['ddu-udu', 'sixteenth-b'], bpms: [68, 76, 84], help: () => 'Over a drum loop: lock to the hi-hat.' }),
+  'mute-4-bars': rhythmFam({ patterns: ['eighths', 'ddu-udu'], bpms: [68, 76], extra: { rest: ['4'] }, help: (p) => `Play 4 bars, mute ${p.rest} bars, come back in on beat 1.` }),
   'chord-tones-changes': chordTonesChanges,
   'land-thirds': lineOverChanges('thirds'),
   'simple-solo': lineOverChanges('solo'),
-  // Stage 7
-  'arrangement-roles': rolesFam,
-  'minor-key-numbers': numbersFam(MINOR_KEYS, ['1', '4', '5', '6m', '2m']),
-  'song-chart-ear': songChartEar,
-  'play-to-loops': rhythmFam({ patterns: ['ddu-udu', 'sixteenth-b'], bpms: [68, 76, 84], help: () => 'Over a drum loop: lock to the hi-hat.' }),
-  dynamics: {
-    space: (rung) => (rung === 7 ? { key: OPEN5 } : { level: ['soft', 'medium', 'full'], bpm: [68, 76] }),
-    make: (ctx) => {
-      if (ctx.rung === 7) return songQ(ctx, str(ctx.params, 'key'), ['1', '4', '6m', '5'], 76, 'soft verse, medium pre-chorus, full chorus, then pull back');
-      const level = str(ctx.params, 'level');
-      const pattern = level === 'soft' ? 'hold' : level === 'medium' ? 'eighths' : 'sixteenth-b';
-      return rhythmFam({ patterns: [pattern], bpms: [num(ctx.params, 'bpm')], help: () => `${level[0]!.toUpperCase()}${level.slice(1)}: ${level === 'soft' ? 'one strum a bar, let it ring' : level === 'medium' ? 'steady 8ths, medium touch' : '16ths, dig in'}.` }).make({ ...ctx, params: { ...ctx.params, pattern } });
-    },
-  },
-  'mute-4-bars': rhythmFam({ patterns: ['eighths', 'ddu-udu'], bpms: [68, 76], extra: { rest: ['4'] }, help: (p) => `Play 4 bars, mute ${p.rest} bars, come back in on beat 1.` }),
-  register: registerFam,
-  'pads-holds': rhythmFam({ patterns: ['hold'], bpms: [60, 68, 76], help: () => 'One strum a bar. Let it ring and land the next chord on 1.' }),
+  // Stage 6: styles (electives)
   'requinto-tremolo': roadFam(['trem-one', 'trem-melody'], 'Em'),
   'requinto-thirds-sixths': requintoThirdsSixths,
   'requinto-trio-intro': roadFam(['trio-intro'], 'Em'),

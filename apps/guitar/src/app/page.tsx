@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PartsAfter, PartsCard, PartsHero, partsLead } from '@/components/guitar/home/PartsCard';
 import { SessionParts, StageTile, StreakTile } from '@/components/guitar/home/SpineToday';
 import { SundayCard } from '@/components/guitar/home/SundayCard';
+import { SundaySetCard } from '@/components/guitar/home/SundaySetCard';
 import { ToolGrid } from '@/components/guitar/home/ToolGrid';
 import { Icon } from '@/components/guitar/icons';
 import { sessionHref, useGuitarToday } from '@/components/guitar/spine/map/guitarDay';
@@ -25,6 +26,10 @@ import { planSession } from '@/lib/guitar/spine/session';
 import { readSessionMinutes } from '@/components/guitar/spine/session/runner';
 import { loadSpine, saveSpine } from '@/lib/guitar/spine/store';
 import { needsPlacement, phoneLine, stageTile } from '@/lib/guitar/spine/view';
+import { guitarMinutes, planSunday } from '@/lib/guitar/sunday/plan';
+import { pretty } from '@/lib/guitar/sunday/sunday';
+import { useSunday } from '@/lib/guitar/sunday/useSunday';
+import type { SessionPart } from '@/lib/guitar/spine/types';
 
 const NUDGE_KEY = 'gtr-signin-nudge-v1';
 const NUDGE_WAIT = 7 * 86_400_000;
@@ -107,9 +112,34 @@ function StartHere() {
   );
 }
 
+/** "No guitar today?" and Start session; the tools when nothing is planned. */
+function StartButtons({ parts, guitar, phone, onGuitar, href }: { parts: number; guitar: boolean | null; phone: string | null; onGuitar: (g: boolean) => void; href: string }) {
+  if (!parts) {
+    return (
+      <PrimaryLink href="/tools" className="no-underline hover:text-white">
+        Open the tools
+      </PrimaryLink>
+    );
+  }
+  return (
+    <>
+      <button type="button" onClick={() => onGuitar(!guitar)} className="mb-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] text-gtr-muted">
+        <Icon name="phone" size={14} stroke={2.4} />
+        {guitar ? `No guitar today? ${phone ?? 'Plan a phone session.'}` : 'Guitar in hand after all? Plan the full session.'}
+      </button>
+      <PrimaryLink href={href} className="no-underline hover:text-white">
+        Start session
+      </PrimaryLink>
+    </>
+  );
+}
+
+/** Warm-up, loop and run parts play the guitar even though they carry no skills: the phone line counts them as a song. */
+
 /**
- * Today: where you are on the Path, your streak, today's session from the
- * spine's planner, and the way in. Sunday's parts, the tools and sign-in follow.
+ * Today. With a set coming from the set manager it opens on Sunday's set and a
+ * session built from its songs; otherwise it shows where you are on the Path,
+ * your streak and the spine's session. The tools and sign-in follow.
  */
 export default function TodayPage() {
   const { data: session, status } = useSession();
@@ -123,6 +153,9 @@ export default function TodayPage() {
   const acc = useAccolades(report);
   const sunday = useSundayParts();
   const lead = partsLead(sunday);
+  const { set: sundaySet, status: sundayStatus } = useSunday();
+  // Until the set is known, hold the space rather than show the Path's Today and swap.
+  const waiting = sundayStatus === 'loading' && !sundaySet;
 
   useEffect(() => {
     setNow(new Date());
@@ -138,11 +171,12 @@ export default function TodayPage() {
     if (!spine || !now || guitar === null) return null;
     const at = now.getTime();
     const input = { data: spine, atoms: ATOMS, stages: STAGES, now: at, minutes: readSessionMinutes() };
-    const plan = planSession({ ...input, guitar });
+    const make = (g: boolean) => (sundaySet ? planSunday({ ...input, guitar: g, set: sundaySet }) : planSession({ ...input, guitar: g }));
+    const plan = make(guitar);
     // The phone line reads the full plan: which of its parts would still run without the guitar.
-    const full = guitar ? plan : planSession({ ...input, guitar: true });
+    const full = guitar ? plan : make(true);
     return { tile: stageTile(spine, at, ATOMS, STAGES), plan, phone: phoneLine(full.parts, atomById) };
-  }, [spine, now, guitar]);
+  }, [spine, now, guitar, sundaySet]);
   const skills = spine ? Object.values(spine.atoms).filter((p) => p.state !== 'new').length : 0;
   const startHref = sessionHref(guitar);
 
@@ -171,9 +205,44 @@ export default function TodayPage() {
         </span>
       </div>
 
-      {lead ? <PartsHero sunday={sunday} /> : null}
+      {sundaySet ? (
+        <div className="flex min-h-[calc(100dvh-172px-env(safe-area-inset-bottom))] flex-col">
+          <SundaySetCard set={sundaySet} />
+          {!ready || !view ? (
+            <div className="min-h-[320px]" aria-hidden="true" />
+          ) : fresh ? (
+            <StartHere />
+          ) : (
+            <>
+              {view.plan.parts.length ? (
+                <>
+                  <SessionParts
+                    className="mt-3.5"
+                    parts={view.plan.parts}
+                    sub={
+                      view.plan.guitar
+                        ? `From Sunday’s songs. ${guitarMinutes(view.plan)} minutes on the guitar.`
+                        : `No guitar today. Questions in this week’s keys: ${sundaySet.keys.map(pretty).join(', ')}.`
+                    }
+                  />
+                  {view.plan.dropped ? <p className="mt-2 px-1 text-[13px] leading-[1.4] text-gtr-muted">{view.plan.dropped}</p> : null}
+                </>
+              ) : (
+                <Tip lead="Nothing due today." className="mt-4">
+                  Every skill is resting. Free practice is in the tools.
+                </Tip>
+              )}
+              <div className="mt-auto pb-1 pt-4">
+                <StartButtons parts={view.plan.parts.length} guitar={guitar} phone={view.phone} onGuitar={setGuitar} href={startHref} />
+              </div>
+            </>
+          )}
+        </div>
+      ) : lead && !waiting ? (
+        <PartsHero sunday={sunday} />
+      ) : null}
 
-      {!ready || !view ? (
+      {sundaySet ? null : !ready || !view || waiting ? (
         <div className="mt-2 min-h-[420px]" aria-hidden="true" />
       ) : fresh ? (
         <StartHere />
@@ -196,31 +265,13 @@ export default function TodayPage() {
             </Tip>
           )}
           <div className="pb-1 pt-4">
-            {view.plan.parts.length ? (
-              <button
-                type="button"
-                onClick={() => setGuitar(!guitar)}
-                className="mb-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] text-gtr-muted"
-              >
-                <Icon name="phone" size={14} stroke={2.4} />
-                {guitar ? `No guitar today? ${view.phone ?? 'Plan a phone session.'}` : 'Guitar in hand after all? Plan the full session.'}
-              </button>
-            ) : null}
-            {view.plan.parts.length ? (
-              <PrimaryLink href={startHref} className="no-underline hover:text-white">
-                Start session
-              </PrimaryLink>
-            ) : (
-              <PrimaryLink href="/tools" className="no-underline hover:text-white">
-                Open the tools
-              </PrimaryLink>
-            )}
+            <StartButtons parts={view.plan.parts.length} guitar={guitar} phone={view.phone} onGuitar={setGuitar} href={startHref} />
           </div>
         </>
       )}
 
       {status === 'unauthenticated' && report.ready ? <SignInNudge skills={skills} xp={report.total} /> : null}
-      {lead ? (
+      {sundaySet ? null : lead ? (
         fresh || !view ? null : <PartsAfter sunday={sunday} session={{ href: startHref, sub: `Stage ${view.tile.stage.id}: ${view.tile.stage.title}` }} />
       ) : (
         <>

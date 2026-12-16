@@ -1,3 +1,4 @@
+import { noteToPc, numberingTonic, parseKey } from '@wsm/theory';
 import { generate, paramSpace, pickOne, type ParamSpace, type Rng } from './templates';
 import { type AtomDef, type AtomProgress, PRODUCTION_RUNGS, type Question, type QuestionParams, type Rung } from './types';
 
@@ -132,6 +133,30 @@ export interface PickArgs {
   guitar: boolean;
   /** This session's results for the atom, newest last, for the challenge point. */
   recentResults?: boolean[];
+  /** Keys to ask in (this week's set keys), when the atom's questions have a key. */
+  keys?: readonly string[];
+}
+
+/** The pitch class a key is numbered from (Em and G match), or null when it doesn't parse. */
+function keyPc(key: string | number): number | null {
+  const k = typeof key === 'string' ? parseKey(key) : null;
+  return k ? noteToPc(numberingTonic(k)) : null;
+}
+
+/**
+ * The space with its 'key' dimension cut to the given keys, matched by sound
+ * (B♭ and A♯ are the same key; Em counts as G). Unchanged when the space has
+ * no key, no keys are given, or none of them is in it.
+ */
+export function restrictKeys(space: ParamSpace, keys: readonly string[] | undefined): ParamSpace {
+  const values = space.key;
+  if (!values || !keys?.length) return space;
+  const want = new Set(keys.map(keyPc).filter((pc): pc is number => pc !== null));
+  const kept = values.filter((v) => {
+    const pc = keyPc(v);
+    return pc !== null && want.has(pc);
+  });
+  return kept.length ? { ...space, key: kept } : space;
 }
 
 /**
@@ -154,7 +179,7 @@ export function pickQuestion(args: PickArgs): Question {
   };
 
   const tryRung = (rung: Rung, tries: number): Question | null => {
-    const space = paramSpace(atom.id, rung, transfer);
+    const space = restrictKeys(paramSpace(atom.id, rung, transfer), args.keys);
     for (let i = 0; i < tries; i++) {
       const q = attempt(rung, weightedParams(space, misses, rng));
       if (q) return q;
@@ -175,7 +200,7 @@ export function pickQuestion(args: PickArgs): Question {
     const q = tryRung(r, 4);
     if (q) return q;
   }
-  return last ?? generate(atom, first, { rng, transfer });
+  return last ?? generate(atom, first, { rng, transfer, params: weightedParams(restrictKeys(paramSpace(atom.id, first, transfer), args.keys), misses, rng) });
 }
 
 /**

@@ -39,3 +39,32 @@ export function SkillList({ rows, label }: { rows: ReadonlyArray<{ id: string; t
     </ul>
   );
 }
+
+/** The small "Sunday" tag on skills this week's songs use. */
+export function SundayTag() {
+  return <span className="flex-none rounded-full border border-gtr-rule bg-gtr-pearloid px-[9px] py-0.5 text-[13px] font-semibold text-gtr-ink">Sunday</span>;
+}
+
+/**
+ * A skill on the Path: its state pick, title, the Sunday tag when this
+ * week's songs use it, and a chevron to its page. A due review keeps the
+ * 6 px amber left edge.
+ */
+export function PathRow({ id, title, state, due = false, sunday = false, last = false }: { id: string; title: string; state: EffectiveState; due?: boolean; sunday?: boolean; last?: boolean }) {
+  return (
+    <li className={last ? '' : 'border-b border-gtr-rule'}>
+      <Link
+        href={skillHref(id)}
+        aria-label={`${title}: ${STATE_NAMES[state]}${due ? ', review due' : ''}${sunday ? ', in Sunday’s songs' : ''}`}
+        className={`gtr-press flex min-h-11 items-center gap-3 py-1 pr-4 text-gtr-ink no-underline hover:text-gtr-ink ${due ? 'border-l-[6px] border-gtr-amber pl-2.5' : 'pl-4'}`}
+      >
+        <StatePick state={state} size={24} />
+        <span className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.3] text-gtr-ink">{title}</span>
+        {sunday ? <SundayTag /> : null}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-gtr-muted">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
+    </li>
+  );
+}

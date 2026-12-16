@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Pick } from '@/components/guitar/Pick';
 import { STATE_NAMES, StatePick } from '@/components/guitar/spine/StatePick';
 import { LEVEL_PICKS } from '@/lib/guitar/pick';
@@ -59,18 +60,19 @@ export function StreakTile({ streak, done, goal, loaded }: { streak: number; don
   );
 }
 
-/** Today's session: total minutes, then each part as a numbered pick with its minutes. */
-export function SessionParts({ parts }: { parts: readonly SessionPart[] }) {
+/** Today's session: total minutes, an optional line under the title, then each part as a numbered pick with its minutes. */
+export function SessionParts({ parts, sub, className = 'mt-4' }: { parts: readonly SessionPart[]; sub?: ReactNode; className?: string }) {
   const total = parts.reduce((s, p) => s + p.minutes, 0);
   return (
-    <section aria-labelledby="session-h" className="mt-4">
+    <section aria-labelledby="session-h" className={className}>
       <div className="flex items-baseline justify-between">
         <h1 id="session-h" className="font-display text-[30px] font-extrabold leading-[1.05]">
           Today’s session
         </h1>
         <span className="text-[15px] text-gtr-muted">{total} min</span>
       </div>
-      <ol className={`mt-2.5 py-0.5 ${TILE}`}>
+      {sub ? <p className="mt-0.5 text-[13px] text-gtr-muted">{sub}</p> : null}
+      <ol className={`${sub ? 'mt-2' : 'mt-2.5'} py-0.5 ${TILE}`}>
         {parts.map((p, i) => (
           <li key={`${p.kind}-${i}`} className="flex items-center gap-3 border-b border-gtr-rule px-4 py-2.5 last:border-b-0">
             <StatePick state="introduced" size={30} number={String(i + 1)} />

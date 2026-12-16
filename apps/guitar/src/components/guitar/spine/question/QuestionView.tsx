@@ -33,8 +33,11 @@ export function QuestionView({
   onNext,
   nextLabel,
   hint = false,
+  frame,
 }: {
   question: Question;
+  /** The quick check: the prompt in a card (with an optional label above it), no ladder line. */
+  frame?: { label?: string };
   /** Guided items: show the question's hint up front (the wheel, ear and song show theirs anyway). */
   hint?: boolean;
   /** Called once per question when the learner commits (or the mic grades). */
@@ -47,9 +50,21 @@ export function QuestionView({
 }) {
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className="mt-4 font-display text-[30px] font-extrabold leading-[1.12]">{sentenceCase(question.prompt)}</h1>
-      {question.sub && question.kind !== 'ear' ? <p className="mt-1 text-[15px] text-gtr-text tabular-nums">{question.sub}</p> : null}
-      <RungLine rung={question.rung} />
+      {frame ? (
+        <section aria-label="Question" className="mt-3 rounded-tile bg-gtr-card p-4">
+          {frame.label ? <div className="text-[13px] font-semibold text-gtr-muted">{frame.label}</div> : null}
+          <h2 className={`${frame.label ? 'mt-1' : ''} font-display text-[24px] font-extrabold leading-[1.2]`}>
+            {sentenceCase(question.prompt)}
+            {question.sub && question.kind !== 'ear' ? ` ${question.sub}` : ''}
+          </h2>
+        </section>
+      ) : (
+        <>
+          <h1 className="mt-4 font-display text-[30px] font-extrabold leading-[1.12]">{sentenceCase(question.prompt)}</h1>
+          {question.sub && question.kind !== 'ear' ? <p className="mt-1 text-[15px] text-gtr-text tabular-nums">{question.sub}</p> : null}
+          <RungLine rung={question.rung} />
+        </>
+      )}
       {hint && question.hint && (question.kind === 'choice' || question.kind === 'board' || question.kind === 'play') ? (
         <Callout lead="Hint." className="mt-4">
           {question.hint}

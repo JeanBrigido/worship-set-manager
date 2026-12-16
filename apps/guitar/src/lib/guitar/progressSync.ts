@@ -12,6 +12,7 @@
  */
 
 import { keepTries } from './roads/mastery';
+import { mergeSundayStores } from './sunday/record';
 import type { AtomProgress, SpineData } from './spine/types';
 
 type Json = unknown;
@@ -208,10 +209,12 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
   'wsm-guitar-reminder': {},
   'wsm-guitar-intros-seen': { merge: mergeUnion },
   'gtr-spine-v1': { merge: mergeSpine },
+  // Sunday's loop passes and song runs: both phones' passes and runs, the higher best per section.
+  'gtr-sunday-v1': { merge: mergeSundayStores },
 };
 
 /** Events the stores listen to, so open screens pick up what sync brought in. */
-const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills', 'gtr-parts', 'gtr-spine-changed'];
+const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills', 'gtr-parts', 'gtr-spine-changed', 'gtr-sunday'];
 
 export interface RemoteItem {
   key: string;

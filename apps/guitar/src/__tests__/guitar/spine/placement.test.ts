@@ -19,16 +19,19 @@ const CAT = [
 const res = (atomId: string, correct: number, total = 4, medianMs = 2000): ProbeResult => ({ atomId, correct, total, medianMs });
 
 describe('placementProbes', () => {
-  it('one group per track and stage, phone stages 1-3, guitar stages 0-2', () => {
+  it('one group per track and stage, phone stages 0-3, guitar stages 0-2', () => {
     const groups = placementProbes(CAT);
-    expect(groups.map((g) => `${g.track}${g.stage}`)).toEqual(['theory1', 'theory2', 'theory3', 'ear1', 'ear2', 'rhythm0', 'hands0', 'hands1']);
-    expect(groups[0]).toMatchObject({ atomIds: ['t1a', 't1b'], questions: 4 });
+    expect(groups.map((g) => `${g.track}${g.stage}`)).toEqual(['theory0', 'theory1', 'theory2', 'theory3', 'ear1', 'ear2', 'rhythm0', 'hands0', 'hands1']);
+    expect(groups[0]).toMatchObject({ atomIds: ['t0'], questions: 4 });
+    expect(groups[1]).toMatchObject({ atomIds: ['t1a', 't1b'], questions: 4 });
     expect(groups.find((g) => g.track === 'hands')!.questions).toBe(3);
   });
 
   it('stops a track at the first group failed', () => {
     const probes = placementProbes(CAT);
     const results: ProbeResult[] = [];
+    expect(nextProbeGroup(probes, results, CAT)!.stage).toBe(0);
+    results.push(res('t0', 4));
     expect(nextProbeGroup(probes, results, CAT)!.stage).toBe(1);
     results.push(res('t1a', 4), res('t1b', 4));
     expect(nextProbeGroup(probes, results, CAT)).toMatchObject({ track: 'theory', stage: 2 });
@@ -72,5 +75,17 @@ describe('applyPlacement', () => {
     start.atoms.t1a = { ...newProgress('t1a', T0), state: 'mastered' };
     const d = applyPlacement(start, [res('t1a', 4, 4, 3500)], T0, CAT);
     expect(d.atoms.t1a!.state).toBe('mastered');
+  });
+});
+
+describe('placementProbes order', () => {
+  it('asks the skills that open a stage before the ones built on them', () => {
+    const cat = [
+      atom('built', { stage: 1, prereqs: ['root'] }),
+      atom('recog', { stage: 1, rungs: [1] }),
+      atom('root', { stage: 1, rungs: [1, 2] }),
+      atom('deep', { stage: 1, prereqs: ['built'] }),
+    ];
+    expect(placementProbes(cat)[0]!.atomIds).toEqual(['root', 'recog', 'built']);
   });
 });

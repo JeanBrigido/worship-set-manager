@@ -28,6 +28,10 @@ export const atLeast = (s: StoredState | undefined, min: StoredState) => STATE_R
 export const DEFAULT_GUIDED = 5;
 export const DEFAULT_MIN_ITEMS = 20;
 export const DEFAULT_MIN_ITEMS_GUITAR = 4;
+/** Quick-check questions before a lesson; all right skips it. */
+export const PRETEST_ITEMS = 3;
+/** Days until a missed cold check is checked again. */
+export const RECHECK_DAYS = 2;
 export const FLUENT_DAYS = 3;
 export const SPACING_GAP_DAYS = 2;
 /** Days at target, practised without a gap, that also show the skill holds. */
@@ -145,13 +149,17 @@ export function applySession(
   };
 
   const mine = attempts.filter((a) => a.atomId === atom.id);
-  const guided = mine.filter((a) => a.guided);
-  const real = mine.filter((a) => !a.guided);
+  const guided = mine.filter((a) => a.guided && !a.pretest);
+  const pretest = mine.filter((a) => a.pretest);
+  const real = mine.filter((a) => !a.guided && !a.pretest);
   const spec = atom.spec;
 
-  // Introduced: the teach step and its guided items.
+  // Introduced: the quick check all right (the lesson is skipped), or the teach step and its guided items.
   const guidedNeed = atom.teach.guided ?? DEFAULT_GUIDED;
-  if (p.state === 'new' && guided.filter((a) => a.correct).length >= guidedNeed) {
+  if (p.state === 'new' && pretest.length >= PRETEST_ITEMS && pretest.every((a) => a.correct)) {
+    p.introducedAt = now;
+    move('introduced', `Knew it already: ${pretest.length} of ${pretest.length} on the quick check`);
+  } else if (p.state === 'new' && guided.filter((a) => a.correct).length >= guidedNeed) {
     p.introducedAt = now;
     move('introduced', `Teach step done, ${guidedNeed} guided right`);
   }
@@ -233,10 +241,15 @@ export function applySession(
 
   // Schedule.
   if (g) p = reschedule(p, g, now, { motor: atom.guitar });
-  else if (guided.length) {
+  else if (guided.length || pretest.length) {
     p.lastPracticedAt = now;
     p.halfLifeDays = NEW_HALF_LIFE;
     p.dueAt = dueFrom(NEW_HALF_LIFE, now);
+  }
+  // A missed cold check isn't a demotion: the skill comes back for a re-check within two days.
+  // Only a second miss in a row (failStreak) drops it to practicing.
+  if (!demoted && cold.length && atLeast(before.state, 'fluent') && p.coldPassedAt !== now) {
+    p.dueAt = Math.min(p.dueAt, now + RECHECK_DAYS * DAY_MS);
   }
   p.updatedAt = now;
 
@@ -295,4 +308,23 @@ export function compactSpine(data: SpineData, maxDays = 120, maxQuestions = 60):
       .slice(-maxDays),
   );
   return { ...data, atoms, days, recentQuestions: data.recentQuestions.slice(-maxQuestions) };
+}
+
+/**
+ * Playing a skill inside a Sunday song counts as practising it: a clean loop
+ * or run of a set song reschedules the guitar skills that song uses as a
+ * good review (practised early, it counts for less, as any early review).
+ * Only skills already practicing or better move; nothing is promoted.
+ */
+export function creditSongPlay(data: SpineData, atoms: readonly AtomDef[], atomIds: readonly string[], now: number): SpineData {
+  let changed = false;
+  const next = { ...data.atoms };
+  for (const id of Array.from(new Set(atomIds))) {
+    const atom = atoms.find((a) => a.id === id);
+    const p = next[id];
+    if (!atom || !atom.guitar || !p || !atLeast(p.state, 'practicing')) continue;
+    next[id] = { ...reschedule(p, 'good', now, { motor: true }), updatedAt: now };
+    changed = true;
+  }
+  return changed ? { ...data, atoms: next, updatedAt: now } : data;
 }

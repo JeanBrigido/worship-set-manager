@@ -169,3 +169,17 @@ describe('finishSession', () => {
     expect(next.atoms.h1!.dueAt).toBe(NOW + 5 * DAY);
   });
 });
+
+describe('review share', () => {
+  it('reviews and cold checks never take more than 40% of a session', () => {
+    const ids = ['t1', 't2', 'e1', 'e2', 't3', 'e3', 'r1', 'h1', 'h2'];
+    for (const minutes of [20, 30, 40] as const) {
+      for (const guitar of [true, false]) {
+        const all = ids.map((id) => prog(id, 'mastered', { dueAt: NOW - DAY, lastPracticedAt: NOW - 20 * DAY }));
+        const plan = planSession({ data: data(...all), atoms: ATOMS, stages: STAGES, now: NOW, minutes, guitar });
+        const share = plan.parts.filter((p) => p.kind === 'review' || p.kind === 'cold').reduce((n, p) => n + p.minutes, 0);
+        expect(share, `${minutes} min, guitar ${guitar}`).toBeLessThanOrEqual(minutes * 0.4);
+      }
+    }
+  });
+});

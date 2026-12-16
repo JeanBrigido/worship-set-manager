@@ -45,6 +45,8 @@ const GUITAR_PAGES = [
   '/parts/new',
   '/parts/part',
   '/parts/song',
+  '/sunday/song',
+  '/sunday/loop',
   '/start',
   '/fretboard',
   '/log',

@@ -1,15 +1,17 @@
-import { keyName, parseKey } from '@wsm/theory';
-import { DEFAULT_GUIDED, FLUENT_DAYS, atLeast, blameWeakest, minItems } from '@/lib/guitar/spine/mastery';
+import { formatNote, keyName, keyUsesFlats, noteFromPc, noteToPc, numberingTonic, parseKey, shapeKeyFor, suggestCapo, capoBetween, capoOptions } from '@wsm/theory';
+import { DEFAULT_GUIDED, FLUENT_DAYS, PRETEST_ITEMS, atLeast, blameWeakest, minItems } from '@/lib/guitar/spine/mastery';
 import { type PickMode, availableRungs, canPick, mixedQueue, pickQuestion } from '@/lib/guitar/spine/picker';
 import { DAY_MS, dayKey, daysBetween } from '@/lib/guitar/spine/schedule';
 import { GUITAR_ITEM_S, PHONE_ITEM_S, REVIEW_ITEMS, COLD_ITEMS, SONG_ITEM_S, TEACH_S, planSession } from '@/lib/guitar/spine/session';
 import { generate, type Rng } from '@/lib/guitar/spine/templates';
 import { RUNG_NAMES } from '@/lib/guitar/spine/types';
+import type { SongState } from '@/lib/guitar/sunday/types';
 import type {
   AtomDef,
   Attempt,
   ConfusionTag,
   PartKind,
+  PartSong,
   Question,
   Rung,
   SessionPlan,
@@ -19,7 +21,7 @@ import type {
   StageDef,
   Track,
 } from '@/lib/guitar/spine/types';
-import { type EffectiveState, effectiveState, lookup } from '@/lib/guitar/spine/unlock';
+import { type EffectiveState, effectiveState, electiveStage, lookup } from '@/lib/guitar/spine/unlock';
 
 /**
  * The session runner's pure parts: the plan turned into a queue of slots, the
@@ -41,10 +43,15 @@ export interface AnswerLike {
 export interface Slot {
   /** Index into plan.parts. */
   part: number;
-  kind: 'teach' | 'item';
+  /** 'play': a warm-up, loop or song run part, one screen for the whole part. */
+  kind: 'teach' | 'item' | 'play';
   atomId: string;
   mode: PickMode;
   guided?: boolean;
+  /** One of the quick-check questions before a lesson. */
+  pretest?: boolean;
+  /** Keys the question should use (this week's set keys), when the atom has a key. */
+  keys?: string[];
   cold?: boolean;
   /** A song item: attempts go to each of these atoms, marked inSong. */
   song?: { atoms: string[] };
@@ -62,6 +69,9 @@ export const PART_NAMES: Record<PartKind, string> = {
   mixed: 'Mixed practice',
   song: 'Song step',
   cold: 'Cold check',
+  warmup: 'Warm-up',
+  loop: 'Loop the hard part',
+  run: 'Run the song',
 };
 
 /** Items of the new atom in the mixed part that stay blocked before it mixes. */
@@ -176,8 +186,16 @@ export function buildSlots({ plan, atoms, data, stage, rng }: BuildInput): Slot[
   const out: Slot[] = [];
 
   plan.parts.forEach((part, i) => {
-    const item = (atomId: string, mode: PickMode, more: Partial<Slot> = {}): Slot => ({ part: i, kind: 'item', atomId, mode, ...more });
+    const keys = part.keys?.length ? { keys: [...part.keys] } : {};
+    const item = (atomId: string, mode: PickMode, more: Partial<Slot> = {}): Slot => ({ part: i, kind: 'item', atomId, mode, ...keys, ...more });
     switch (part.kind) {
+      case 'warmup':
+      case 'loop':
+      case 'run': {
+        // Played on the guitar: without it, the part waits for next time.
+        if (guitar && part.song) out.push({ part: i, kind: 'play', atomId: part.atoms[0] ?? '', mode: 'review' });
+        break;
+      }
       case 'review':
       case 'cold': {
         for (const id of part.atoms) {
@@ -194,6 +212,10 @@ export function buildSlots({ plan, atoms, data, stage, rng }: BuildInput): Slot[
           const a = ok(id);
           if (!a) continue;
           const guided = a.teach.guided ?? DEFAULT_GUIDED;
+          // The quick check: real questions at a production rung; the first in the set song's key.
+          if (part.pretest)
+            for (let k = 0; k < PRETEST_ITEMS; k++)
+              out.push(item(id, 'review', { pretest: true, ...(k === 0 && part.song ? { keys: [part.song.key] } : {}) }));
           out.push({ part: i, kind: 'teach', atomId: id, mode: 'guided' });
           for (let k = 0; k < guided; k++) out.push(item(id, 'guided', { guided: true }));
           const blocked = Math.max(0, (part.perAtom?.[id] ?? guided) - guided);
@@ -252,8 +274,98 @@ export function questionFor(
     mode: slot.mode,
     guitar: ctx.guitar,
     recentResults: ctx.results[atom.id],
+    ...(slot.keys?.length ? { keys: slot.keys } : {}),
   });
 }
+
+// ---------------------------------------------------------------- the quick check
+
+/** The teach slot of the slot's part and atom, or -1. */
+export function teachIndex(slots: readonly Slot[], index: number): number {
+  const s = slots[index];
+  if (!s) return -1;
+  return slots.findIndex((x) => x.kind === 'teach' && x.part === s.part && x.atomId === s.atomId);
+}
+
+/**
+ * Where the session goes after a quick-check answer. A miss starts the lesson
+ * (the teach step); all of them right skips the teach step and the guided
+ * items, straight to the part's practice; otherwise the next check question.
+ * `results` is this check's answers so far, this one included.
+ */
+export function afterPretest(slots: readonly Slot[], index: number, results: readonly boolean[]): number {
+  const s = slots[index]!;
+  if (!results[results.length - 1]) {
+    const t = teachIndex(slots, index);
+    return t >= 0 ? t : index + 1;
+  }
+  const mine = (x: Slot) => x.part === s.part && x.atomId === s.atomId;
+  const nextPretest = slots.findIndex((x, i) => i > index && mine(x) && x.pretest);
+  if (nextPretest >= 0) return nextPretest;
+  // All right: past the teach step and guided items of this atom.
+  let k = index + 1;
+  while (k < slots.length && mine(slots[k]!) && (slots[k]!.kind === 'teach' || slots[k]!.guided || slots[k]!.pretest)) k++;
+  return k;
+}
+
+/** "Question 2 of 3": the slot's place in its quick check. */
+export function pretestPlace(slots: readonly Slot[], index: number): { at: number; of: number } {
+  const s = slots[index]!;
+  const list = slots.filter((x) => x.pretest && x.part === s.part && x.atomId === s.atomId);
+  return { at: list.indexOf(s) + 1, of: list.length };
+}
+
+// ---------------------------------------------------------------- teach from a set song
+
+const uni = (key: string) => {
+  const k = parseKey(key);
+  return k ? keyName(k, 'unicode') : key;
+};
+
+export interface CapoAnchor {
+  /** "Cuán grande es Él is in B♭. With G shapes:" */
+  line: string;
+  /** From the shape key up to the set key, one per fret: G (shape), A♭ (fret 1)... */
+  tiles: { name: string; sub: string }[];
+  capo: number;
+}
+
+/**
+ * The capo count for a set song: from the shapes the player uses up to the
+ * set key, a half step per fret. The shapes come from the part's capo when
+ * it has one above 0, else the main guitar's shapes, else the easiest capo.
+ */
+export function capoAnchor(song: PartSong, mainShapeKey?: string | null): CapoAnchor | null {
+  const key = parseKey(song.key);
+  if (!key) return null;
+  let shape = song.capo && song.capo > 0 ? shapeKeyFor(key, song.capo) : mainShapeKey ? parseKey(mainShapeKey) : null;
+  if (!shape || capoBetween(shape, key) === 0) {
+    const best = suggestCapo(key);
+    shape = best.capo > 0 ? best.shapeKey : (capoOptions(key).find((o) => o.capo > 0)?.shapeKey ?? null);
+  }
+  if (!shape) return null;
+  const capo = capoBetween(shape, key);
+  if (capo === 0) return null;
+  const flats = keyUsesFlats(key);
+  const from = noteToPc(numberingTonic(shape));
+  const shapeName = keyName(shape, 'unicode');
+  const tiles = [{ name: shapeName, sub: 'shape' }];
+  for (let f = 1; f <= capo; f++) {
+    const name = f === capo ? formatNote(numberingTonic(key), 'unicode') : formatNote(noteFromPc(from + f, flats), 'unicode');
+    tiles.push({ name, sub: `fret ${f}` });
+  }
+  return { line: `${song.title} is in ${uni(song.key)}. With ${shapeName} shapes:`, tiles, capo };
+}
+
+/** The same key by sound: 'Bb' and 'A#', 'Em' and 'Em'. */
+export function sameKey(a: string, b: string): boolean {
+  const x = parseKey(a);
+  const y = parseKey(b);
+  return !!x && !!y && x.mode === y.mode && noteToPc(x.tonic) === noteToPc(y.tonic);
+}
+
+/** "D, G, B♭, C" */
+export const keysLine = (keys: readonly string[]) => keys.map(uni).join(', ');
 
 // ---------------------------------------------------------------- attempts
 
@@ -267,6 +379,7 @@ export function attemptsFor(slot: Slot, q: Question, r: AnswerLike, at: number):
   if (q.transfer) base.transfer = true;
   if (slot.cold) base.cold = true;
   if (slot.guided) base.guided = true;
+  else if (slot.pretest) base.pretest = true;
   if (slot.song) {
     base.inSong = true;
     return slot.song.atoms.map((atomId) => ({ ...base, atomId }));
@@ -310,7 +423,7 @@ export function planMiss(
   const byId = lookup(ctx.atoms);
   const atom = byId(q.atomId);
   const done: MissPlan = { next: [], extra: [], continueLabel: 'Next question' };
-  if (!atom || slot.extra || slot.song || slot.kind !== 'item') return done;
+  if (!atom || slot.extra || slot.song || slot.kind !== 'item' || slot.pretest) return done;
   if (slot.guided) {
     return {
       next: [{ label: 'Next: another guided question, hints on' }],
@@ -371,6 +484,7 @@ export function minutesLeft(slots: readonly Slot[], index: number, atoms: readon
   let s = 0;
   for (const slot of slots.slice(index)) {
     if (slot.kind === 'teach') s += TEACH_S;
+    else if (slot.kind === 'play') continue;
     else if (slot.song) s += SONG_ITEM_S;
     else s += byId(slot.atomId)?.guitar && slot.mode !== 'guided' ? GUITAR_ITEM_S : PHONE_ITEM_S;
   }
@@ -399,7 +513,13 @@ export function whenBack(dueAt: number, now: number): string {
 }
 
 /** What moved: one row per atom, state changes first, then days at target, then reviews passed. */
-export function debriefRows(result: SessionResult, after: SpineData, atoms: readonly AtomDef[], now: number): DebriefRow[] {
+export function debriefRows(
+  result: SessionResult,
+  after: SpineData,
+  atoms: readonly AtomDef[],
+  now: number,
+  opts: { skipped?: ReadonlySet<string> } = {},
+): DebriefRow[] {
   const byId = lookup(atoms);
   const rows: DebriefRow[] = [];
   const has = (id: string) => rows.some((r) => r.atomId === id);
@@ -414,7 +534,8 @@ export function debriefRows(result: SessionResult, after: SpineData, atoms: read
 
   for (const m of result.moved) {
     const d = hit.get(m.atomId);
-    if (m.to === 'introduced') row(m.atomId, 'Now Introduced. Practice starts next time.');
+    if (opts.skipped?.has(m.atomId)) row(m.atomId, 'Passed the quick check, skipped the lesson');
+    else if (m.to === 'introduced') row(m.atomId, 'Now Introduced. Practice starts next time.');
     else if (m.to === 'practicing' && atLeast(m.from, 'fluent')) row(m.atomId, `Back to Practicing: ${m.why.charAt(0).toLowerCase()}${m.why.slice(1)}.`);
     else if (m.to === 'practicing') row(m.atomId, d !== undefined ? `Now Practicing. ${dayLine(d)}` : 'Now Practicing.', d);
     else if (m.to === 'fluent') row(m.atomId, 'Now Fluent: at target on 3 spaced days.');
@@ -481,7 +602,16 @@ export function tomorrowPreview(input: {
   const shown = pieces.slice(0, 2);
   const head = shown.map((p) => p.text).join(', then ');
   const fadingReview = review?.atoms.find((id) => input.fading?.includes(id));
-  const restNames: Record<PartKind, string> = { review: 'reviews', new: 'a new skill', mixed: 'mixed practice', song: 'the song step', cold: 'a cold check' };
+  const restNames: Record<PartKind, string> = {
+    review: 'reviews',
+    new: 'a new skill',
+    mixed: 'mixed practice',
+    song: 'the song step',
+    cold: 'a cold check',
+    warmup: 'a warm-up',
+    loop: 'a loop',
+    run: 'a song run',
+  };
   const rest = plan.parts.filter((p) => !shown.some((s) => s.kind === p.kind)).map((p) => restNames[p.kind]);
   return {
     title: head ? head.charAt(0).toUpperCase() + head.slice(1) : 'Free practice',
@@ -497,7 +627,7 @@ export function stageOpeners(data: SpineData, atoms: readonly AtomDef[], stageId
   const byId = lookup(atoms);
   const out: { atom: AtomDef; state: EffectiveState }[] = [];
   for (const t of ['theory', 'ear', 'rhythm', 'hands'] as Track[]) {
-    const list = atoms.filter((a) => a.stage === stageId && a.track === t && !a.elective);
+    const list = atoms.filter((a) => a.stage === stageId && a.track === t && (!a.elective || electiveStage(stageId, atoms)));
     const a = list.find((x) => effectiveState(x.id, data, byId) === 'new') ?? list[0];
     if (a) out.push({ atom: a, state: effectiveState(a.id, data, byId) });
   }
@@ -529,4 +659,91 @@ export function stageDays(stage: StageDef, data: SpineData, atoms: readonly Atom
     .filter((t): t is number => typeof t === 'number' && t > 0);
   if (!starts.length) return 1;
   return Math.max(1, daysBetween(dayKey(Math.min(...starts)), dayKey(now)) + 1);
+}
+
+// ---------------------------------------------------------------- Sunday wrap-up
+
+/** What a loop part reported (fromBpm when the loop screen says where it started). */
+export interface LoopResult {
+  songId: string;
+  section?: string;
+  bestBpm: number | null;
+  clean: boolean;
+  reachedTarget: boolean;
+  fromBpm?: number | null;
+}
+
+/** What a song run reported. */
+export interface RunResult {
+  songId: string;
+  onTime: number;
+  bpm: number;
+}
+
+export interface TodaysBest {
+  /** "Cuán grande es Él chorus, clean at 72" */
+  title: string;
+  /** The tempo ladder climbed: one pick per 4 BPM step, from and to. */
+  ladder?: { from: number; to: number; steps: number };
+  /** A line under the title, when there is no ladder. */
+  note?: string;
+}
+
+/** BPM per rung of the loop's tempo ladder. */
+export const LADDER_STEP = 4;
+
+/**
+ * Today's best moment: a loop that reached Sunday's tempo, else a passed song
+ * run, else the best clean loop, else the biggest skill move.
+ */
+export function todaysBest(
+  loops: readonly LoopResult[],
+  runs: readonly RunResult[],
+  titleOf: (songId: string) => string,
+  moved: readonly DebriefRow[],
+  pass: number,
+): TodaysBest | null {
+  const clean = loops.filter((l) => l.clean && l.bestBpm);
+  const loopBest = (list: readonly LoopResult[]) =>
+    [...list].sort((a, b) => (b.bestBpm! - (b.fromBpm ?? b.bestBpm!)) - (a.bestBpm! - (a.fromBpm ?? a.bestBpm!)) || b.bestBpm! - a.bestBpm!)[0];
+  const asBest = (l: LoopResult): TodaysBest => {
+    const title = `${titleOf(l.songId)}${l.section ? ` ${l.section.toLowerCase()}` : ''}, clean at ${l.bestBpm}`;
+    if (l.fromBpm && l.fromBpm < l.bestBpm!) {
+      const steps = Math.floor((l.bestBpm! - l.fromBpm) / LADDER_STEP) + 1;
+      return { title, ladder: { from: l.fromBpm, to: l.bestBpm!, steps } };
+    }
+    return { title };
+  };
+  const target = loopBest(clean.filter((l) => l.reachedTarget));
+  if (target) return asBest(target);
+  const run = [...runs].filter((r) => r.onTime >= pass).sort((a, b) => b.onTime - a.onTime)[0];
+  if (run) return { title: `${titleOf(run.songId)}, all the way through at ${run.bpm}`, note: `${Math.round(run.onTime * 100)}% of the changes on time` };
+  const loop = loopBest(clean);
+  if (loop) return asBest(loop);
+  const m = moved[0];
+  return m ? { title: m.title, note: m.sub } : null;
+}
+
+export interface ReadyRow {
+  title: string;
+  state: SongState;
+  sub: string;
+}
+
+/** "Intro and verse to go", "Ready", "Ready as of today". */
+export function readyRows(
+  songs: readonly { title: string; songId: string | null; state: SongState; sections: readonly { name: string; state: string }[] }[],
+  before: ReadonlyMap<string, SongState>,
+): ReadyRow[] {
+  const isReady = (s: SongState | undefined) => s === 'ready' || s === 'mastered';
+  return songs.map((s) => {
+    if (s.state === 'missing') return { title: s.title, state: s.state, sub: 'Not in your songs yet' };
+    if (isReady(s.state)) {
+      const was = s.songId ? before.get(s.songId) : undefined;
+      return { title: s.title, state: s.state, sub: was && !isReady(was) ? 'Ready as of today' : 'Ready' };
+    }
+    const left = s.sections.filter((x) => x.state !== 'ready' && x.state !== 'mastered').map((x) => x.name.toLowerCase());
+    const text = left.length ? `${joinAnd(left)} to go` : 'Run it once more';
+    return { title: s.title, state: s.state, sub: text.charAt(0).toUpperCase() + text.slice(1) };
+  });
 }

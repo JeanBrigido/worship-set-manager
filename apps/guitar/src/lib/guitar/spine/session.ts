@@ -19,6 +19,9 @@ const playsGuitar = (a: AtomDef) => a.rungs.some((r) => r === 4 || r === 6 || r 
  * `finishSession` applies a finished session's attempts. Pure, so it can be tested.
  */
 
+/** Reviews plus cold checks never take more than this share of a session. */
+export const MAX_REVIEW_SHARE = 0.4;
+
 export const PHONE_ITEM_S = 20;
 export const GUITAR_ITEM_S = 60;
 /** The teach step before a new skill's guided items. */
@@ -208,7 +211,8 @@ export function planSession(input: PlanInput): SessionPlan {
   // Nothing to mix: the spare time goes to more of the due reviews.
   let reviewMinutes = reviewMin;
   if (!mixedList.length) {
-    let spare = left;
+    // Reviews and cold checks stay at or under 40% of the session; the rest is left unplanned.
+    let spare = Math.min(left, Math.max(0, minutes * 60 * MAX_REVIEW_SHARE - reviewS - coldS));
     for (const a of due) {
       const s = reviewItems(a) * itemS(a);
       if (reviews.includes(a) || s > spare) continue;
@@ -216,7 +220,7 @@ export function planSession(input: PlanInput): SessionPlan {
       spare -= s;
       reviewS += s;
     }
-    reviewMinutes = Math.min(reviewMin + Math.floor(left / 60), Math.ceil(reviewS / 60));
+    reviewMinutes = Math.min(reviewMin + Math.floor(left / 60), Math.ceil(reviewS / 60), Math.floor(minutes * MAX_REVIEW_SHARE));
   }
 
   const parts: SessionPart[] = [];
@@ -308,7 +312,7 @@ export function finishSession(input: FinishInput): { data: SpineData; result: Se
   const blamed: Record<string, number> = {};
   for (const a of attempts) {
     const atom = atomsById(a.atomId);
-    if (a.correct || a.guided || !atom?.prereqs.length) continue;
+    if (a.correct || a.guided || a.pretest || !atom?.prereqs.length) continue;
     const id = blameWeakest(atom, a, next, atomsById, now);
     if (id) blamed[id] = (blamed[id] ?? 0) + 1;
   }

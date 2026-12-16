@@ -46,6 +46,12 @@ export function effectiveState(id: string, data: SpineData, atomsById: Lookup): 
   return prereqsMet(atom, data, atomsById) ? 'new' : 'locked';
 }
 
+/** A stage whose skills are all electives. */
+export const electiveStage = (stageId: number, atoms: readonly AtomDef[]) => {
+  const here = atoms.filter((a) => a.stage === stageId);
+  return here.length > 0 && here.every((a) => a.elective);
+};
+
 /** Atoms that count toward finishing a stage. */
 export const gateAtoms = (stage: StageDef, atoms: readonly AtomDef[]) =>
   atoms.filter((a) => a.stage === stage.id && a.gate !== false && !a.elective);
@@ -103,8 +109,9 @@ export interface NextNewOptions {
 export function nextNewAtoms(data: SpineData, atoms: readonly AtomDef[], max: number, opts: NextNewOptions = {}): AtomDef[] {
   const { guitar = true, electives = false, stage: current } = opts;
   const atomsById = lookup(atoms);
+  // A stage made only of electives (the styles stage) offers them like any other stage.
   const open = atoms.filter(
-    (a) => (guitar || !a.guitar) && (electives || !a.elective) && effectiveState(a.id, data, atomsById) === 'new',
+    (a) => (guitar || !a.guitar) && (electives || !a.elective || electiveStage(a.stage, atoms)) && effectiveState(a.id, data, atomsById) === 'new',
   );
   const within = (n: number) => open.filter((a) => a.stage <= n);
   const pool = current === undefined ? open : within(current).length ? within(current) : within(current + 1);

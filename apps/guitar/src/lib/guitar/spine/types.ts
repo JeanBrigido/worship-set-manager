@@ -124,6 +124,8 @@ export interface AtomDef {
   practiceHref?: string;
   /** Elective (Stage 7 styles): never blocks anything. */
   elective?: boolean;
+  /** Display group on the Path, e.g. 'Charts and leading' (Stage 1 groups by this instead of by track). */
+  group?: string;
 }
 
 export interface SongStepDef {
@@ -268,6 +270,8 @@ export interface Attempt {
   inSong?: boolean;
   /** Guided items during the teach step don't count toward mastery. */
   guided?: boolean;
+  /** One of the quick-check questions before a lesson; like guided items, these don't count toward mastery. */
+  pretest?: boolean;
   at: number; // epoch ms
 }
 
@@ -329,7 +333,24 @@ export interface SpineData {
 
 // ------------------------------------------------------------------ sessions
 
-export type PartKind = 'review' | 'new' | 'mixed' | 'song' | 'cold';
+export type PartKind = 'review' | 'new' | 'mixed' | 'song' | 'cold' | 'warmup' | 'loop' | 'run';
+
+/** The Sunday song a part works on (warmup, loop, run; and a new skill taught from a set song). */
+export interface PartSong {
+  /** GuitarSong id in the library. */
+  songId: string;
+  title: string;
+  /** The set's key, e.g. 'B♭' written as 'Bb'. */
+  key: string;
+  /** The tempo Sunday needs. */
+  bpm: number;
+  /** Section name for a loop part, e.g. 'Chorus'. */
+  section?: string;
+  /** Chord names to play (as fingered, with capo shapes) for a warm-up. */
+  chords?: string[];
+  /** The capo the player uses for this song (their part). */
+  capo?: number;
+}
 
 export interface SessionPart {
   kind: PartKind;
@@ -343,6 +364,12 @@ export interface SessionPart {
   items: number;
   /** How those questions split across the part's atoms, when the plan says. */
   perAtom?: Record<string, number>;
+  /** Warmup, loop and run parts: the set song. A new part may carry the song it is taught from. */
+  song?: PartSong;
+  /** A new part starts with a 3-question check; all right skips the teach step and guided items. */
+  pretest?: boolean;
+  /** Keys questions should use when the atom has a key dimension (this week's set keys). */
+  keys?: string[];
 }
 
 export interface SessionPlan {

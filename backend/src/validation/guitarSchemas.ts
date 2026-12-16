@@ -139,6 +139,7 @@ export const PROGRESS_KEYS = [
   "wsm-guitar-reminder",
   "wsm-guitar-intros-seen",
   "gtr-spine-v1",
+  "gtr-sunday-v1",
 ] as const;
 
 /** One value's JSON can be at most this long (the heard log is the biggest, ~60kb). */

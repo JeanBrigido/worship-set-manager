@@ -1,17 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from '@/components/guitar/icons';
-import { PickMeter } from '@/components/guitar/Pick';
 import { useSpineReady } from '@/components/guitar/spine/session/useSpineReady';
-import { STATE_NAMES, STATE_ORDER, StatePick } from '@/components/guitar/spine/StatePick';
-import { GroupLabel, Page, PrimaryLink, Tip } from '@/components/guitar/ui';
+import { STATE_NAMES, StatePick } from '@/components/guitar/spine/StatePick';
+import { Page, PrimaryLink, Tip } from '@/components/guitar/ui';
 import { ATOMS, STAGES } from '@/lib/guitar/spine/atoms';
 import { planSession } from '@/lib/guitar/spine/session';
 import { readSessionMinutes } from '@/components/guitar/spine/session/runner';
-import { type StageBlock, TRACK_NAMES, needsPlacement, pathMap, songLine } from '@/lib/guitar/spine/view';
-import { SkillList, SkillRow } from './SkillRow';
-import { sessionHref, useGuitarToday } from './guitarDay';
+import { type StageBlock, needsPlacement, pathMap, songLine } from '@/lib/guitar/spine/view';
+import type { EffectiveState } from '@/lib/guitar/spine/unlock';
+import { useSunday } from '@/lib/guitar/sunday/useSunday';
+import { PathRow, SkillRow } from './SkillRow';
+import { useGuitarToday } from './guitarDay';
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -33,16 +35,41 @@ function StageRows({ b }: { b: StageBlock }) {
   );
 }
 
+/** A white card with a 13 Muted label (and note) on top. */
+function Card({ label, note, children, className = '' }: { label: string; note?: string; children: ReactNode; className?: string }) {
+  return (
+    <section aria-label={label} className={`mt-3 rounded-tile bg-gtr-card pb-0.5 ${className}`}>
+      <div className="flex items-baseline justify-between gap-2 px-4 pb-0.5 pt-2.5">
+        <h2 className="text-[13px] font-semibold text-gtr-muted">{label}</h2>
+        {note ? <span className="text-[13px] text-gtr-muted">{note}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const countLine = (rows: readonly { state: EffectiveState }[]) => {
+  const n = (s: EffectiveState) => rows.filter((r) => r.state === s).length;
+  return (['mastered', 'fluent', 'practicing', 'introduced', 'new', 'locked'] as const)
+    .filter((s) => n(s))
+    .map((s) => `${n(s)} ${STATE_NAMES[s].toLowerCase()}`)
+    .join(', ');
+};
+
 /**
- * The Path tab: every skill on one map. Finished stages fold up at the top,
- * the current stage is open by track with its song step, later stages fold
- * below. Each skill opens its page.
+ * The Path tab: every skill on one map. Finished stages fold up at the top;
+ * the current stage shows its goal and its skills in groups (Charts and
+ * leading, Keys and capo...), with a Sunday tag on the skills this week's
+ * songs use; later stages are listed below, opening in order. Each skill
+ * opens its page.
  */
 export function PathMapView() {
   const data = useSpineReady();
   const [guitar] = useGuitarToday();
   const [now, setNow] = useState<number | null>(null);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const sunday = useSunday();
+  const tagged = useMemo(() => new Set(sunday.set?.skills ?? []), [sunday.set]);
   useEffect(() => setNow(Date.now()), []);
 
   const map = useMemo(() => {
@@ -62,30 +89,15 @@ export function PathMapView() {
       return next;
     });
   const cur = map.current;
+  const curRows = cur.sections.flatMap((g) => g.rows);
   const song = songLine(cur.stage, data, cur.status);
   const place = needsPlacement(data);
 
   return (
     <Page className="pb-5">
-      <div className="flex min-h-12 items-center justify-between gap-3">
-        <h1 className="font-display text-[30px] font-extrabold">Path</h1>
-        <span className="text-[13px] tabular-nums text-gtr-muted">
-          {map.fluent} of {map.total} skills Fluent or better
-        </span>
+      <div className="flex min-h-12 items-center">
+        <span className="font-display text-[22px] font-extrabold">Path</span>
       </div>
-
-      <ul aria-label="Skill states" className="mt-2 flex flex-wrap gap-x-3.5 gap-y-2 rounded-tile bg-gtr-card px-3.5 py-2.5">
-        {STATE_ORDER.map((s) => (
-          <li key={s} className="flex items-center gap-1.5 text-[13px] text-gtr-text">
-            <StatePick state={s} size={18} />
-            {STATE_NAMES[s]}
-          </li>
-        ))}
-        <li className="flex items-center gap-1.5 text-[13px] text-gtr-text">
-          <span aria-hidden="true" className="h-5 w-1.5 rounded-[3px] bg-gtr-amber" />
-          Review due
-        </li>
-      </ul>
 
       {place ? (
         <Tip lead="Not placed yet." className="mt-3">
@@ -116,38 +128,42 @@ export function PathMapView() {
         );
       })}
 
-      <section aria-labelledby="path-current" className="mt-3 flex items-center gap-3 rounded-tile bg-gtr-card px-4 py-3">
-        <PickMeter value={cur.status.total ? Math.max(0.12, cur.status.fluentOrBetter / cur.status.total) : 0} size={44} fill="amber" label={`Stage ${cur.stage.id}`}>
-          {cur.stage.id}
-        </PickMeter>
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] text-gtr-muted">
-            Stage {cur.stage.id}, day {cur.day}, you are here
-          </div>
-          <h2 id="path-current" className="font-display text-[22px] font-extrabold leading-[1.15]">
-            {cur.stage.title}
-          </h2>
-          <div className="text-[13px] tabular-nums text-gtr-muted">
-            {cur.status.fluentOrBetter} of {cur.status.total} skills Fluent or better
-          </div>
+      <section aria-labelledby="path-current" className="mt-1.5 rounded-tile bg-gtr-card px-4 py-3">
+        <div className="flex justify-between gap-3 text-[13px] text-gtr-muted">
+          <span>Stage {cur.stage.id}</span>
+          <span className="tabular-nums">
+            {cur.status.fluentOrBetter} of {cur.status.total} Fluent or better
+          </span>
+        </div>
+        <h1 id="path-current" className="mt-0.5 font-display text-[28px] font-extrabold leading-[1.1]">
+          {cur.stage.title}
+        </h1>
+        {cur.stage.goal ? (
+          <p className="mt-1.5 text-[15px] leading-[1.45] text-gtr-text">
+            {cur.stage.goal}
+            {cur.sections.some((sec) => sec.rows.some((r) => tagged.has(r.id))) ? ' Skills tagged Sunday are in this week’s songs, so they come first.' : ''}
+          </p>
+        ) : null}
+        <div role="img" aria-label={countLine(curRows)} className="mt-2 flex flex-wrap gap-[3px]">
+          {curRows.map((r) => (
+            <StatePick key={r.id} state={r.state} size={18} />
+          ))}
         </div>
       </section>
 
-      {cur.groups.map((g) => (
-        <section key={g.track} aria-label={TRACK_NAMES[g.track]}>
-          <GroupLabel note={g.where} className="!mt-3.5">
-            {TRACK_NAMES[g.track]}
-          </GroupLabel>
-          <SkillList rows={g.rows} />
-        </section>
+      {cur.sections.map((g) => (
+        <Card key={g.name} label={g.name}>
+          <ul>
+            {g.rows.map((r, i) => (
+              <PathRow key={r.id} id={r.id} title={r.title} state={r.state} due={r.due} sunday={tagged.has(r.id)} last={i === g.rows.length - 1} />
+            ))}
+          </ul>
+        </Card>
       ))}
 
       {song && cur.stage.song ? (
-        <section aria-label="Song step">
-          <GroupLabel note="Ends the stage" className="!mt-4">
-            Song step
-          </GroupLabel>
-          <div className="flex items-center gap-3 rounded-tile bg-gtr-card px-4 py-3">
+        <Card label="Song step" note="Ends the stage">
+          <div className="flex items-center gap-3 px-4 pb-2.5 pt-1">
             <StatePick state={song.state} size={26} label={STATE_NAMES[song.state]} />
             <div className="min-w-0 flex-1">
               <div className={`text-[15px] font-semibold leading-[1.3] ${song.state === 'locked' ? 'text-gtr-muted' : 'text-gtr-ink'}`}>{cur.stage.song.title}</div>
@@ -155,38 +171,37 @@ export function PathMapView() {
             </div>
             <Icon name="music" size={22} className="flex-none text-gtr-muted" />
           </div>
-        </section>
+        </Card>
       ) : null}
 
       {map.later.length ? (
-        <section aria-labelledby="path-later">
-          <GroupLabel className="!mt-5">
-            <span id="path-later">Later stages</span>
-          </GroupLabel>
-          <ul className="overflow-hidden rounded-tile bg-gtr-card">
+        <Card label="Later stages" note="They open in order">
+          <ul>
             {map.later.map((b, i) => {
               const isOpen = open.has(b.stage.id);
+              const state: EffectiveState = b.status.complete ? 'mastered' : b.started ? 'introduced' : 'locked';
+              const title = `Stage ${b.stage.id}: ${b.stage.title}`;
               return (
                 <li key={b.stage.id} className={i < map.later.length - 1 ? 'border-b border-gtr-rule' : ''}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => toggle(b.stage.id)}
-                    className="flex w-full items-center gap-3 px-4 py-2 text-left"
-                  >
-                    <StatePick state={b.status.complete ? 'mastered' : b.started ? 'introduced' : 'locked'} size={30} number={b.status.complete ? undefined : String(b.stage.id)} />
-                    <span className="min-w-0 flex-1">
-                      <span className={`block text-[15px] font-semibold leading-[1.3] ${b.started ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{b.stage.title}</span>
-                      <span className="block text-[13px] leading-[1.35] text-gtr-muted">{b.sub}</span>
-                    </span>
-                    <Chevron open={isOpen} />
-                  </button>
+                  {b.started ? (
+                    // Skills here already started (placement, old progress): the stage opens to show them.
+                    <button type="button" aria-expanded={isOpen} onClick={() => toggle(b.stage.id)} className="flex min-h-11 w-full items-center gap-3 px-4 py-1 text-left text-gtr-ink">
+                      <StatePick state={state} size={22} label={STATE_NAMES[state]} />
+                      <span className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.3]">{title}</span>
+                      <Chevron open={isOpen} />
+                    </button>
+                  ) : (
+                    <div className="flex min-h-11 items-center gap-3 px-4 py-1">
+                      <StatePick state="locked" size={22} label="Locked" />
+                      <span className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.3]">{title}</span>
+                    </div>
+                  )}
                   {isOpen ? <StageRows b={b} /> : null}
                 </li>
               );
             })}
           </ul>
-        </section>
+        </Card>
       ) : null}
 
       {place ? (
@@ -194,9 +209,7 @@ export function PathMapView() {
           Find my starting point
         </PrimaryLink>
       ) : (
-        <PrimaryLink href={sessionHref(guitar)} className="my-5 flex-none no-underline hover:text-white">
-          Continue Stage {cur.stage.id}
-        </PrimaryLink>
+        <div className="h-5 flex-none" />
       )}
     </Page>
   );

@@ -35,9 +35,10 @@ describe('spine catalog', () => {
     for (const a of ATOMS) expect(() => visit(a.id, [])).not.toThrow();
   });
 
-  it('reaches every atom from the stage 0 and stage 1 roots', () => {
+  it('reaches every atom from roots in the first three stages', () => {
     const roots = ATOMS.filter((a) => a.prereqs.length === 0);
-    for (const r of roots) expect(r.stage, r.id).toBeLessThanOrEqual(1);
+    // Stage 2 keeps a root or two (hearing home) that need nothing from Stage 1.
+    for (const r of roots) expect(r.stage, r.id).toBeLessThanOrEqual(2);
     const reached = new Set(roots.map((r) => r.id));
     let grew = true;
     while (grew) {
@@ -52,31 +53,52 @@ describe('spine catalog', () => {
     expect(ATOMS.filter((a) => !reached.has(a.id)).map((a) => a.id)).toEqual([]);
   });
 
-  it('keeps the stage 1 skills as specified', () => {
-    expect(atomsInStage(1).map((a) => a.title)).toEqual([
-      'Notes on the E string',
-      'Notes on the A string',
-      'Major scale shape',
-      '1-4-5-6m in G and D',
-      '1-4-5-6m in A, E and C',
-      'Hear home, the 1',
-      'Degrees 1, 3, 5',
-      '8ths at 70 BPM',
-      '16th-feel strum',
-      'Pushes',
-      'Chord changes in 5 keys',
-      'Sus and add9 touches',
-    ]);
+  it('keeps the stage 1 skills as the approved Path shows them, in their groups', () => {
+    expect(STAGES.find((s) => s.id === 1)!.title).toBe('Play Sunday’s set');
+    const groups = new Map<string, string[]>();
+    for (const a of atomsInStage(1)) groups.set(a.group ?? '', [...(groups.get(a.group ?? '') ?? []), a.title]);
+    expect(Object.fromEntries(groups)).toEqual({
+      'Charts and leading': ['Read a chord chart', 'Repeats, endings and D.S.', 'Follow the leader’s hand signals', 'Vamps and tags'],
+      'Keys and capo': ['1, 4, 5, 6m in G and D', '1, 4, 5, 6m in A, E and C', 'Capo for any key', 'Chords outside the key: 2, 3, ♭7'],
+      'Time and feel': ['4/4, 3/4 and 6/8', 'Click on 2 and 4', 'Pushes and stops', 'Verse soft, chorus full'],
+      'Second guitar': ['Stay above the main guitar', 'Arpeggiate the chord', 'Pads and swells'],
+      'By ear': ['Hear 1, 4, 5 and 6m in a song', 'Hear where a key change lands'],
+    });
   });
 
-  it('covers all four tracks in stages 1 to 7 (stage 0 is placement)', () => {
-    for (let s = 1; s <= 7; s++) {
+  it('keeps the Sunday ids other modules use', () => {
+    const ids = ['capo-math', 'songs-in-three', 'numbers-g-d', 'numbers-a-e-c', 'numbers-all-keys', 'register', 'dynamics', 'pads-holds', 'click-2-4', 'pushes', 'chart-symbols', 'form-bars'];
+    const fresh = ['chart-repeats', 'hand-signals', 'vamps-tags', 'chords-outside', 'arpeggiate-chord', 'hear-in-song', 'key-change-ear', 'time-signatures'];
+    for (const id of [...ids, ...fresh]) expect(atomById(id), id).toBeDefined();
+    for (const id of fresh) expect(atomById(id)!.stage, id).toBe(1);
+  });
+
+  it('teaches the musical alphabet before the notes on the neck, and meters before songs in three', () => {
+    expect(atomById('musical-alphabet')!.stage).toBe(0);
+    for (const id of ['notes-e-string', 'notes-a-string']) expect(atomById(id)!.prereqs, id).toContain('musical-alphabet');
+    // The scale shape gets it through the E string.
+    expect(atomById('major-scale-shape')!.prereqs).toContain('notes-e-string');
+    expect(atomById('songs-in-three')!.prereqs).toContain('time-signatures');
+  });
+
+  it('sets no speed target on judgement calls', () => {
+    for (const id of ['hand-signals', 'vamps-tags', 'chart-repeats']) expect(atomById(id)!.spec.medianMs, id).toBeUndefined();
+  });
+
+  it('only groups stage 1 skills', () => {
+    for (const a of ATOMS) expect(!!a.group, a.id).toBe(a.stage === 1);
+  });
+
+  it('covers all four tracks in stages 1 to 5 (stage 0 is placement, stage 6 is styles)', () => {
+    for (let s = 1; s <= 5; s++) {
       const tracks = new Set(atomsInStage(s as StageId).map((a) => a.track));
       for (const t of TRACKS) expect(tracks.has(t), `stage ${s} ${t}`).toBe(true);
     }
   });
 
-  it('gives each stage 1 to 7 a song step in two keys', () => {
+  it('has stages 0 to 6, and gives each stage 1 to 6 a song step in two keys', () => {
+    expect(STAGES.map((s) => s.id)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(new Set(STAGES.map((s) => s.song?.id).filter(Boolean)).size).toBe(6);
     for (const st of STAGES.filter((s) => s.id >= 1)) {
       expect(st.song, `stage ${st.id}`).not.toBeNull();
       expect(st.song!.numbers.length).toBeGreaterThan(0);
@@ -84,9 +106,10 @@ describe('spine catalog', () => {
     }
   });
 
-  it('marks only stage 7 skills as electives, and electives never gate', () => {
+  it('marks stage 6 skills, and only those, as electives, and electives never gate', () => {
+    for (const a of ATOMS) expect(!!a.elective, a.id).toBe(a.stage === 6);
     for (const a of ATOMS.filter((x) => x.elective)) {
-      expect(a.stage).toBe(7);
+      expect(a.stage).toBe(6);
       expect(a.gate).toBe(false);
     }
   });
