@@ -1,7 +1,7 @@
 'use client';
 
-import { PlacementView } from './PlacementView';
+import { Placement } from '@/components/guitar/spine/session/Placement';
 
 export default function StartPage() {
-  return <PlacementView />;
+  return <Placement />;
 }

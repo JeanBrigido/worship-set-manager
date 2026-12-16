@@ -4,44 +4,41 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
 import { PartsAfter, PartsCard, PartsHero, partsLead } from '@/components/guitar/home/PartsCard';
+import { SessionParts, StageTile, StreakTile } from '@/components/guitar/home/SpineToday';
 import { SundayCard } from '@/components/guitar/home/SundayCard';
 import { ToolGrid } from '@/components/guitar/home/ToolGrid';
 import { Icon } from '@/components/guitar/icons';
-import { Pick, PickMeter } from '@/components/guitar/Pick';
-import { Page } from '@/components/guitar/ui';
-import { spotsFor } from '@/lib/guitar/practice/coach';
-import { useCoach } from '@/lib/guitar/practice/useCoach';
-import { useReport, xpThisWeek } from '@/lib/guitar/practice/useReport';
-import { type CourseState, chooseStart, useCourse } from '@/lib/guitar/course/progress';
-import { LEVELS } from '@/lib/guitar/course/course';
-import { ROUNDS, SESSION_MINUTES, levelStops } from '@/lib/guitar/course/stops';
-import { AWAY_DEFAULT_MINUTES } from '@/lib/guitar/practice/plan';
-import { LEVEL_PICKS, levelPick, pickName } from '@/lib/guitar/pick';
-import { streakDays } from '@/lib/guitar/practice/log';
-import { usePracticeSince } from '@/lib/guitar/practice/log';
-import { weekStart } from '@/lib/guitar/practice/tempo';
-import { addDays, daysPracticed } from '@/lib/guitar/practice/week';
-import { useWeekGoal } from '@/lib/guitar/practice/weekPrefs';
+import { sessionHref, useGuitarToday } from '@/components/guitar/spine/map/guitarDay';
+import { useSpineReady } from '@/components/guitar/spine/session/useSpineReady';
+import { Page, PrimaryLink, Tip } from '@/components/guitar/ui';
 import { BadgeCelebration } from '@/components/guitar/profile/BadgeCelebration';
 import { Avatar, useSyncStatus } from '@/components/guitar/profile/parts';
+import { streakDays, usePracticeSince } from '@/lib/guitar/practice/log';
+import { weekStart } from '@/lib/guitar/practice/tempo';
 import { useAccolades } from '@/lib/guitar/practice/useBadges';
-import { lessonsPassed } from '@/lib/guitar/practice/useReport';
+import { useReport } from '@/lib/guitar/practice/useReport';
+import { addDays, daysPracticed } from '@/lib/guitar/practice/week';
+import { useWeekGoal } from '@/lib/guitar/practice/weekPrefs';
 import { useSundayParts } from '@/lib/guitar/parts/useSundayParts';
-
+import { ATOMS, STAGES, atomById } from '@/lib/guitar/spine/atoms';
+import { planSession } from '@/lib/guitar/spine/session';
+import { readSessionMinutes } from '@/components/guitar/spine/session/runner';
+import { loadSpine, saveSpine } from '@/lib/guitar/spine/store';
+import { needsPlacement, phoneLine, stageTile } from '@/lib/guitar/spine/view';
 
 const NUDGE_KEY = 'gtr-signin-nudge-v1';
 const NUDGE_WAIT = 7 * 86_400_000;
 const SIGN_IN = `/signin?callbackUrl=${encodeURIComponent('/progress?welcome=1')}`;
 
 /** Signed out with progress to lose: what's only on this phone, until "Not now" (for a week). */
-function SignInNudge({ lessons, xp }: { lessons: number; xp: number }) {
+function SignInNudge({ skills, xp }: { skills: number; xp: number }) {
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
     const until = Number(localStorage.getItem(NUDGE_KEY) ?? 0);
     setHidden(Date.now() < until);
   }, []);
-  if (hidden || (lessons === 0 && xp === 0)) return null;
-  const what = [lessons ? `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}` : '', xp ? `${xp.toLocaleString()} XP` : ''].filter(Boolean).join(' and ');
+  if (hidden || (skills === 0 && xp === 0)) return null;
+  const what = [skills ? `${skills} ${skills === 1 ? 'skill' : 'skills'}` : '', xp ? `${xp.toLocaleString()} XP` : ''].filter(Boolean).join(' and ');
   const notNow = () => {
     try {
       localStorage.setItem(NUDGE_KEY, String(Date.now() + NUDGE_WAIT));
@@ -56,7 +53,7 @@ function SignInNudge({ lessons, xp }: { lessons: number; xp: number }) {
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-extrabold">Only on this phone</span>
         <span className="block text-[13px] leading-snug text-gtr-muted">
-          {what}. Sign in to keep {lessons + xp > 1 ? 'them' : 'it'}.
+          {what}. Sign in to keep {skills + xp > 1 ? 'them' : 'it'}.
         </span>
         <button type="button" onClick={notNow} className="mt-0.5 text-[13px] font-bold text-gtr-ink">
           Not now
@@ -74,8 +71,6 @@ function SignInNudge({ lessons, xp }: { lessons: number; xp: number }) {
 
 const SINCE = new Date(0);
 
-const TILE = 'rounded-tile bg-gtr-card';
-
 /** The tuner, one tap from Today: a pick with a needle. */
 function TunerButton() {
   return (
@@ -88,164 +83,42 @@ function TunerButton() {
   );
 }
 
-/** Where you are: this level's pick filling as its stops clear. */
-function LevelTile({ course }: { course: CourseState }) {
-  const lesson = course.next;
-  if (!lesson) {
-    return (
-      <Link href="/learn" className={`gtr-press mt-2 flex items-center gap-4 px-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink ${TILE}`}>
-        <Pick size={76} fill={levelPick(LEVELS.length)} mark="check" label="Every level cleared" />
-        <span>
-          <span className="block text-[13px] text-gtr-muted">Every level cleared</span>
-          <span className="block font-display text-[30px] font-extrabold leading-[1.1]">Six picks earned</span>
-          <span className="mt-1.5 block text-[15px] text-gtr-text">Sessions now work on whatever slips.</span>
-        </span>
-      </Link>
-    );
-  }
-  const level = LEVELS[lesson.level - 1]!;
-  const stops = levelStops(level.n, course.done);
-  const cleared = stops.filter((x) => x.state === 'cleared').length;
-  const kind = levelPick(level.n);
-  return (
-    <Link href="/learn" className={`gtr-press mt-2 flex items-center gap-4 px-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink ${TILE}`}>
-      <PickMeter value={cleared / stops.length} size={76} fill={kind} label={`Level ${level.n}: ${cleared} of ${stops.length} stops cleared`}>
-        {level.n}
-      </PickMeter>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] text-gtr-muted">
-          Level {level.n}, filling {pickName(kind).replace(/^the /, '')}
-        </span>
-        <span className="block whitespace-nowrap font-display text-[30px] font-extrabold leading-[1.1] tabular-nums">
-          {cleared} <span className="text-[18px] font-semibold text-gtr-muted">of {stops.length} stops</span>
-        </span>
-        <span className="mt-1.5 block text-[15px] leading-snug text-gtr-text">
-          {stops.length - cleared === 1 ? 'One stop to the pick.' : `${stops.length - cleared} stops to the pick.`}
-        </span>
-      </span>
-    </Link>
-  );
-}
-
-/** Days in a row, and this week's practice days as picks. */
-function StreakTile({
-  streak,
-  done,
-  goal,
-  loaded,
-  xp,
-  changes,
-}: {
-  streak: number;
-  done: number;
-  goal: number;
-  loaded: boolean;
-  /** XP since Monday, once the report has loaded. */
-  xp: number | null;
-  /** Changes in time over the last 30 days, or null before enough were heard. */
-  changes: number | null;
-}) {
-  return (
-    <Link href="/progress" className={`gtr-press mt-2.5 block px-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink ${TILE}`}>
-      <span className="flex items-center justify-between gap-2.5">
-        <span>
-          <span className="block font-display text-[22px] font-extrabold leading-[1.1]">
-            {!loaded ? ' ' : streak > 1 ? `${streak} days in a row` : streak === 1 ? '1 day so far' : 'Start a streak today'}
-          </span>
-          <span className="mt-0.5 block text-[13px] text-gtr-muted">
-            This week: {done} of {goal} practice days
-          </span>
-        </span>
-        <span className="flex flex-none gap-1" role="img" aria-label={`This week: ${done} of ${goal} practice days`}>
-          {Array.from({ length: goal }, (_, i) => (
-            <Pick key={i} size={23} fill={i < done ? LEVEL_PICKS[i % LEVEL_PICKS.length] : 'card'} dashed={i >= done} />
-          ))}
-        </span>
-      </span>
-      <span className="mt-2 flex items-center gap-4 whitespace-nowrap border-t border-gtr-rule pt-2">
-        <span>
-          <span className="font-display text-[18px] font-extrabold tabular-nums">{xp === null ? '–' : xp.toLocaleString()}</span>{' '}
-          <span className="text-[13px] text-gtr-muted">XP this week</span>
-        </span>
-        <span>
-          <span className="font-display text-[18px] font-extrabold tabular-nums">{changes === null ? '–' : `${changes}%`}</span>{' '}
-          <span className="text-[13px] text-gtr-muted">changes in time</span>
-        </span>
-        <Icon name="chevron" size={18} className="ml-auto flex-none text-gtr-faint" />
-      </span>
-    </Link>
-  );
-}
-
-/** Tonight's session as four numbered picks, then the way in. */
-function SessionPlan({ course, fix }: { course: CourseState; fix: string | null }) {
-  if (!course.ready) return <div className="mt-3.5 min-h-[260px]" aria-hidden="true" />;
-  if (course.fresh) {
-    return (
-      <section aria-labelledby="start-h" className="mt-3.5">
-        <h1 id="start-h" className="font-display text-[30px] font-extrabold leading-[1.05]">
-          Where are you starting from?
-        </h1>
-        <p className={`mt-2.5 px-4 py-3 text-[15px] leading-normal text-gtr-text ${TILE}`}>
-          Six levels, one stop at a time. Already playing on Sundays? A few short checks find your level, so you don’t start over.
-        </p>
-        <Link href="/start" className="gtr-press mt-3 flex h-16 items-center justify-center rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white no-underline hover:text-white">
-          Find my level
-        </Link>
-        <button type="button" onClick={() => chooseStart('level1')} className="mt-1 flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-gtr-ink">
-          Start at Level 1
-        </button>
-      </section>
-    );
-  }
-  const lesson = course.next;
-  const subs: Record<string, string> = {
-    warm: 'A slow minute to loosen up',
-    learn: lesson ? lesson.title : 'Your weakest skill',
-    use: lesson ? 'The stop’s check, heard by the app' : 'A tempo climb',
-    fix: fix ?? 'Your weak spot, slower',
+/** Never placed: placement first, or start at the beginning. */
+function StartHere() {
+  const begin = () => {
+    const now = Date.now();
+    saveSpine({ ...loadSpine(), placedAt: now, updatedAt: now });
   };
   return (
-    <section aria-labelledby="session-h" className="mt-3.5">
-      <div className="flex items-baseline justify-between">
-        <h1 id="session-h" className="font-display text-[30px] font-extrabold leading-[1.05]">
-          Today’s session
-        </h1>
-        <span className="text-[15px] text-gtr-muted">{SESSION_MINUTES} min</span>
-      </div>
-      <ol className={`mt-2.5 py-1 ${TILE}`}>
-        {ROUNDS.map((r, i) => (
-          <li key={r.id} className="flex items-center gap-3 border-b border-gtr-rule px-4 py-1.5 last:border-b-0">
-            <span className="relative flex-none">
-              <Pick size={30} fill={i === 0 ? 'mint' : 'card'} />
-              <span aria-hidden="true" className="absolute inset-x-0 top-0 flex h-[26px] items-center justify-center font-display text-[15px] font-extrabold">
-                {i + 1}
-              </span>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold leading-[1.3]">{r.title}</span>
-              <span className="block text-[13px] leading-[1.35] text-gtr-muted">{subs[r.id]}</span>
-            </span>
-            <span className="whitespace-nowrap text-[13px] text-gtr-muted">{r.minutes} min</span>
-          </li>
-        ))}
-      </ol>
+    <section aria-labelledby="start-h" className="mt-3.5">
+      <h1 id="start-h" className="font-display text-[30px] font-extrabold leading-[1.05]">
+        Where are you starting from?
+      </h1>
+      <p className="mt-2.5 rounded-tile bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text">
+        Eight stages, a few skills at a time. Already playing on Sundays? About 8 minutes of short checks find your starting point, so you don’t learn what you already play.
+      </p>
+      <PrimaryLink href="/start" className="mt-3 no-underline hover:text-white">
+        Find my starting point
+      </PrimaryLink>
+      <button type="button" onClick={begin} className="mt-1 flex min-h-11 w-full items-center justify-center text-[15px] font-semibold text-gtr-ink">
+        Start from the beginning
+      </button>
     </section>
   );
 }
 
 /**
- * Today: where you are, your streak, tonight's session and what the coach
- * noticed, then the way in. Sunday's parts, the tools and sign-in follow.
+ * Today: where you are on the Path, your streak, today's session from the
+ * spine's planner, and the way in. Sunday's parts, the tools and sign-in follow.
  */
 export default function TodayPage() {
   const { data: session, status } = useSession();
   const [now, setNow] = useState<Date | null>(null);
   const sync = useSyncStatus();
   const { data: practice, loaded } = usePracticeSince(SINCE);
-  const course = useCourse();
+  const spine = useSpineReady();
+  const [guitar, setGuitar] = useGuitarToday();
   const [goal] = useWeekGoal();
-  const coach = useCoach();
   const report = useReport();
   const acc = useAccolades(report);
   const sunday = useSundayParts();
@@ -258,7 +131,20 @@ export default function TodayPage() {
   const list = useMemo(() => practice ?? [], [practice]);
   const done = now ? daysPracticed(list, weekStart(now), addDays(weekStart(now), 7)) : 0;
   const streak = now ? streakDays(list, now) : 0;
-  const spot = spotsFor(coach.spots, false, 1)[0];
+
+  const ready = !!spine && !!now && guitar !== null;
+  const fresh = !!spine && needsPlacement(spine);
+  const view = useMemo(() => {
+    if (!spine || !now || guitar === null) return null;
+    const at = now.getTime();
+    const input = { data: spine, atoms: ATOMS, stages: STAGES, now: at, minutes: readSessionMinutes() };
+    const plan = planSession({ ...input, guitar });
+    // The phone line reads the full plan: which of its parts would still run without the guitar.
+    const full = guitar ? plan : planSession({ ...input, guitar: true });
+    return { tile: stageTile(spine, at, ATOMS, STAGES), plan, phone: phoneLine(full.parts, atomById) };
+  }, [spine, now, guitar]);
+  const skills = spine ? Object.values(spine.atoms).filter((p) => p.state !== 'new').length : 0;
+  const startHref = sessionHref(guitar);
 
   return (
     <Page className="!pt-3 pb-6">
@@ -287,65 +173,62 @@ export default function TodayPage() {
 
       {lead ? <PartsHero sunday={sunday} /> : null}
 
-      {course.ready && !course.fresh ? (
+      {!ready || !view ? (
+        <div className="mt-2 min-h-[420px]" aria-hidden="true" />
+      ) : fresh ? (
+        <StartHere />
+      ) : (
         <>
-          <LevelTile course={course} />
-          <StreakTile
-            streak={streak}
-            done={done}
-            goal={goal}
-            loaded={loaded}
-            xp={report.ready ? xpThisWeek(report) : null}
-            changes={report.ready ? (report.skills.find((x) => x.id === 'changes')?.pct ?? null) : null}
-          />
+          <StageTile tile={view.tile} />
+          <StreakTile streak={streak} done={done} goal={goal} loaded={loaded} />
+          {view.plan.parts.length ? (
+            <>
+              <SessionParts parts={view.plan.parts} />
+              {view.plan.dropped ? <p className="mt-2 px-1 text-[13px] leading-[1.4] text-gtr-muted">{view.plan.dropped}</p> : null}
+              <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px] text-gtr-muted">
+                <Icon name="check" size={14} stroke={2.4} />
+                Saved for offline
+              </p>
+            </>
+          ) : (
+            <Tip lead="Nothing due today." className="mt-4">
+              Every skill is resting. Free practice is in the tools.
+            </Tip>
+          )}
+          <div className="pb-1 pt-4">
+            {view.plan.parts.length ? (
+              <button
+                type="button"
+                onClick={() => setGuitar(!guitar)}
+                className="mb-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] text-gtr-muted"
+              >
+                <Icon name="phone" size={14} stroke={2.4} />
+                {guitar ? `No guitar today? ${view.phone ?? 'Plan a phone session.'}` : 'Guitar in hand after all? Plan the full session.'}
+              </button>
+            ) : null}
+            {view.plan.parts.length ? (
+              <PrimaryLink href={startHref} className="no-underline hover:text-white">
+                Start session
+              </PrimaryLink>
+            ) : (
+              <PrimaryLink href="/tools" className="no-underline hover:text-white">
+                Open the tools
+              </PrimaryLink>
+            )}
+          </div>
         </>
-      ) : null}
+      )}
 
-      <SessionPlan course={course} fix={spot?.title ?? null} />
-
-      {spot && course.ready && !course.fresh ? (
-        <Link
-          href={`/fix?id=${encodeURIComponent(spot.id)}`}
-          className={`gtr-press mt-2.5 block border-l-[6px] border-gtr-amber px-3.5 py-2.5 text-[15px] leading-[1.4] text-gtr-text no-underline hover:text-gtr-text ${TILE}`}
-        >
-          <b className="font-semibold text-gtr-ink">Coach:</b> {spot.why} It’s in today’s Fix round.
-        </Link>
-      ) : null}
-
-      {course.ready && !course.fresh ? (
-        <div className="pb-1 pt-4">
-          <p className="mb-1.5 flex items-center justify-center gap-1.5 text-[13px] text-gtr-muted">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 13l4 4L19 7" />
-            </svg>
-            Saved for offline
-          </p>
-          <Link
-            href="/session?away=0"
-            className="gtr-press flex h-16 items-center justify-center rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white no-underline hover:text-white"
-          >
-            Start session
-          </Link>
-          <Link
-            href={`/session?away=1&min=${AWAY_DEFAULT_MINUTES}`}
-            className="mt-1 flex min-h-11 items-center justify-center gap-1.5 text-[14px] font-semibold text-gtr-text"
-          >
-            <Icon name="phone" size={16} />
-            No guitar? A {AWAY_DEFAULT_MINUTES}-minute phone session
-          </Link>
-        </div>
-      ) : null}
-
-      {status === 'unauthenticated' && report.ready ? <SignInNudge lessons={lessonsPassed(course)} xp={report.total} /> : null}
+      {status === 'unauthenticated' && report.ready ? <SignInNudge skills={skills} xp={report.total} /> : null}
       {lead ? (
-        course.fresh ? null : <PartsAfter sunday={sunday} course={course} />
+        fresh || !view ? null : <PartsAfter sunday={sunday} session={{ href: startHref, sub: `Stage ${view.tile.stage.id}: ${view.tile.stage.title}` }} />
       ) : (
         <>
           <SundayCard />
           <PartsCard sunday={sunday} />
         </>
       )}
-      <ToolGrid course={course} />
+      <ToolGrid />
       <BadgeCelebration acc={acc} />
     </Page>
   );

@@ -12,6 +12,7 @@
  */
 
 import { keepTries } from './roads/mastery';
+import type { AtomProgress, SpineData } from './spine/types';
 
 type Json = unknown;
 
@@ -150,6 +151,46 @@ export function mergeBars(local: Json, remote: Json): Json {
   return { ...obj(remote), ...obj(local) };
 }
 
+/** Recent question ids kept by the spine's no-repeat window. */
+export const SPINE_QUESTIONS_KEEP = 60;
+
+/**
+ * The learning spine from both phones: per skill, the copy edited last; songs
+ * passed with the keys of both; the day log with the longer practice per day;
+ * the recent questions of both. Placement and migration count once either did them.
+ */
+export function mergeSpine(local: Json, remote: Json): Json {
+  const ok = (v: Json): v is SpineData => isObj(v) && v.v === 1 && isObj(v.atoms);
+  if (!ok(local)) return ok(remote) ? remote : local;
+  if (!ok(remote)) return local;
+  const atoms: Record<string, AtomProgress> = { ...remote.atoms };
+  for (const [id, p] of Object.entries(local.atoms)) if (!atoms[id] || num(p.updatedAt) >= num(atoms[id]!.updatedAt)) atoms[id] = p;
+
+  const songs: SpineData['songs'] = { ...obj(remote.songs) } as SpineData['songs'];
+  for (const [id, s] of Object.entries(obj(local.songs) as SpineData['songs'])) {
+    const r = songs[id];
+    songs[id] = r ? { keys: mergeUnion(s.keys, r.keys) as string[], at: Math.max(num(s.at), num(r.at)) } : s;
+  }
+  const days: Record<string, number> = { ...(obj(remote.days) as Record<string, number>) };
+  for (const [d, m] of Object.entries(obj(local.days))) days[d] = Math.max(num(m), num(days[d]));
+
+  const recentQuestions = (mergeUnion(remote.recentQuestions, local.recentQuestions) as string[]).slice(-SPINE_QUESTIONS_KEEP);
+  const first = (a?: number, b?: number) => (a && b ? Math.min(a, b) : a || b || undefined);
+  const out: SpineData = {
+    v: 1,
+    atoms,
+    recentQuestions,
+    songs,
+    days,
+    updatedAt: Math.max(num(local.updatedAt), num(remote.updatedAt)),
+  };
+  const placedAt = first(local.placedAt, remote.placedAt);
+  const migratedAt = first(local.migratedAt, remote.migratedAt);
+  if (placedAt) out.placedAt = placedAt;
+  if (migratedAt) out.migratedAt = migratedAt;
+  return out;
+}
+
 export const PROGRESS_KEYS: Record<string, KeySpec> = {
   'wsm-guitar-course-done': { merge: mergeUnion },
   'wsm-guitar-course-skipped': {},
@@ -166,10 +207,11 @@ export const PROGRESS_KEYS: Record<string, KeySpec> = {
   'wsm-guitar-week-goal': {},
   'wsm-guitar-reminder': {},
   'wsm-guitar-intros-seen': { merge: mergeUnion },
+  'gtr-spine-v1': { merge: mergeSpine },
 };
 
 /** Events the stores listen to, so open screens pick up what sync brought in. */
-const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills', 'gtr-parts'];
+const STORE_EVENTS = ['wsm-guitar-course', 'gtr-heard', 'gtr-along', 'gtr-sets', 'wsm-guitar-week-prefs', 'gtr-tries', 'gtr-skills', 'gtr-parts', 'gtr-spine-changed'];
 
 export interface RemoteItem {
   key: string;

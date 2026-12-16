@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/guitar/icons';
-import type { CourseState } from '@/lib/guitar/course/progress';
+import { TOOLS } from '@/lib/guitar/course/course';
 
 interface ToolTile {
   href: string;
@@ -9,21 +9,22 @@ interface ToolTile {
   sub: string;
 }
 
-/** Six tiles for the tools used most. Ear training waits for its lesson; the tempo ladder stands in until then. */
-export function ToolGrid({ course }: { course: CourseState }) {
-  const earOpen = course.openTools.some((t) => t.id === 'ear');
-  const tiles: ToolTile[] = [
-    { href: '/along', icon: 'play', title: 'Play', sub: 'Grooves and songs, scored' },
-    { href: '/looper', icon: 'loop', title: 'Looper', sub: 'Any progression, any key' },
-    { href: '/songs', icon: 'music', title: 'Songs', sub: 'Charts in numbers' },
-    earOpen
-      ? { href: '/ear', icon: 'ear', title: 'Ear', sub: 'Find the 1, name the numbers' }
-      : { href: '/tempo', icon: 'ladder', title: 'Tempo', sub: 'Climb a change' },
-    { href: '/tuner', icon: 'tuner', title: 'Tuner', sub: 'By mic or by ear' },
-  ];
-  const shown = new Set(['along', 'looper', 'tuner', earOpen ? 'ear' : 'tempo']);
-  const more = course.openTools.filter((t) => !shown.has(t.id)).length;
-  tiles.push({ href: '/tools', icon: 'grid', title: 'All tools', sub: course.ready ? `${more} more` : ' ' });
+const TILES: readonly ToolTile[] = [
+  { href: '/along', icon: 'play', title: 'Play', sub: 'Grooves and songs, scored' },
+  { href: '/looper', icon: 'loop', title: 'Looper', sub: 'Any progression, any key' },
+  { href: '/songs', icon: 'music', title: 'Songs', sub: 'Charts in numbers' },
+  { href: '/ear', icon: 'ear', title: 'Ear', sub: 'Find the 1, name the numbers' },
+  { href: '/tuner', icon: 'tuner', title: 'Tuner', sub: 'By mic or by ear' },
+];
+
+/** Tools pages beyond the course list: Song parts and Free play. */
+const EXTRA_TOOLS = 2;
+
+/** Six tiles for the tools used most; every tool is open. */
+export function ToolGrid() {
+  const shown = new Set(TILES.map((t) => t.href));
+  const more = TOOLS.filter((t) => !shown.has(t.href)).length + EXTRA_TOOLS;
+  const tiles = [...TILES, { href: '/tools', icon: 'grid' as const, title: 'All tools', sub: `${more} more` }];
 
   return (
     <nav aria-label="Tools" className="mt-3 grid grid-cols-3 gap-2">
