@@ -193,6 +193,8 @@ interface QuestionBase {
   label: string;
   /** Spots drawn on the neck as part of the prompt: a shape to read, a root to start from. */
   show?: FretSpot[];
+  /** Leave the string letters off the neck: they'd give the answer away (naming a string). */
+  hideNames?: boolean;
 }
 
 export type Question =

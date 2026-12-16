@@ -190,6 +190,7 @@ interface ChoiceSpec {
   view?: 'text' | 'number' | 'fret';
   frets?: { strings: number[]; from: number; to: number; highlight?: number[] };
   show?: FretSpot[];
+  hideNames?: boolean;
   strip?: { name: string; num: string }[];
   stripHit?: number;
   /** Gets the label of the wrong pick (or null when right). */
@@ -209,6 +210,7 @@ function choiceQ(ctx: Ctx, s: ChoiceSpec): Question {
     view: s.view ?? 'text',
     frets: s.frets,
     show: s.show,
+    ...(s.hideNames ? { hideNames: true } : {}),
     strip: s.strip,
     stripHit: s.stripHit,
     explain: (picked) => {
@@ -257,7 +259,7 @@ const keySpell = (k: Key): Note[] => scaleNotes(k, k.mode === 'minor' ? 'natural
 
 function wheelQ(
   ctx: Ctx,
-  s: { id: string; prompt: string; sub?: string; hint?: string; label: string; pc: number; quality: 'maj' | 'min' | 'dim' | 'none'; flats: boolean; chord: boolean; explain: string; strip?: { name: string; num: string }[]; stripHit?: number; show?: FretSpot[]; spell?: Note[] },
+  s: { id: string; prompt: string; sub?: string; hint?: string; label: string; pc: number; quality: 'maj' | 'min' | 'dim' | 'none'; flats: boolean; chord: boolean; explain: string; strip?: { name: string; num: string }[]; stripHit?: number; show?: FretSpot[]; hideNames?: boolean; spell?: Note[] },
 ): WheelQuestion {
   return {
     ...head(ctx, s.id, s.label),
@@ -270,6 +272,7 @@ function wheelQ(
     quality: s.chord,
     ...(s.spell ? { spell: s.spell } : {}),
     show: s.show,
+    ...(s.hideNames ? { hideNames: true } : {}),
     strip: s.strip,
     stripHit: s.stripHit,
     explain: (picked) => (picked === null ? s.explain : `You picked ${picked}. ${s.explain}`),
@@ -487,6 +490,7 @@ const stringNames: Family = {
       return wheelQ(ctx, {
         id: `string:recall:${s}`,
         prompt: 'Name this open string',
+        sub: 'The thickest string is at the bottom. Name the marked one, played open.',
         hint: 'Low to high: E, A, D, G, B, E.',
         label: `the ${stringName(s)}`,
         pc: fretPc(s, 0),
@@ -494,6 +498,7 @@ const stringNames: Family = {
         flats: false,
         chord: false,
         show: [spot(s, 0)],
+        hideNames: true,
         explain: `Low to high: E, A, D, G, B, E. This is the ${stringName(s)}.`,
       });
     }
@@ -512,6 +517,7 @@ const stringNames: Family = {
       distractors,
       fillers: range(0, 5).map((x) => choice(x)),
       show: high ? undefined : [spot(s, 0)],
+      ...(high ? {} : { sub: 'The marked string on the neck. The thickest is at the bottom.', hideNames: true }),
       explain: () => `${high ? `Strings are numbered from the high E: 1 high E, 2 B, 3 G, 4 D, 5 A, 6 low E.` : 'Low to high: E, A, D, G, B, E.'} This is the ${stringName(s)}.`,
     });
   },

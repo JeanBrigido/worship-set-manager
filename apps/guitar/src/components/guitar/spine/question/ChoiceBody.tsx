@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { PrimaryButton } from '@/components/guitar/ui';
 import type { Question } from '@/lib/guitar/spine/types';
 import { ALL_STRINGS, choiceLayout, dotLetters, judgeChoice, neckLayout, spotOf, spotText } from './logic';
-import { NECK_COLORS, Neck, NeckPick, ShowDots } from './Neck';
+import { NECK_COLORS, Neck, NeckPick, ShowDots, SpotNeck } from './Neck';
 import { type BodyProps, ChoiceRow, Feedback, NextButton, PickButton } from './parts';
 
 type ChoiceQ = Extract<Question, { kind: 'choice' }>;
@@ -32,7 +32,7 @@ export function ChoiceBody({ question: q, commit, result, onNext, nextLabel }: B
         <FretChoices q={q} sel={sel} onSel={setSel} done={done} />
       ) : (
         <>
-          {q.frets && q.show?.length ? <ShowNeck q={q} /> : null}
+          {q.show?.length ? <SpotNeck show={q.show} frets={q.frets} hideNames={q.hideNames} /> : null}
           <TextChoices q={q} sel={sel} onSel={setSel} done={done} correct={result?.correct ?? null} />
         </>
       )}
@@ -108,19 +108,6 @@ function FretChoices({ q, sel, onSel, done }: { q: ChoiceQ; sel: string | null; 
         </g>
       </Neck>
       <span className="sr-only">{q.choices.map((c) => `Dot ${letters.get(c.value)}: ${spotText(spotOf(c.value))}`).join('. ')}</span>
-    </section>
-  );
-}
-
-/** A shape to read (the triad, the note) drawn above text choices. */
-function ShowNeck({ q }: { q: ChoiceQ }) {
-  const f = q.frets!;
-  const L = useMemo(() => neckLayout({ strings: ALL_STRINGS, from: f.from, to: f.to, highlight: f.highlight }), [f.from, f.to, f.highlight]);
-  return (
-    <section className="mt-5 rounded-tile bg-gtr-card px-3 pb-3 pt-4">
-      <Neck layout={L} marked={f.strings} label={`Neck: ${q.show!.map((s) => spotText(s)).join(', ')}`}>
-        <ShowDots layout={L} spots={q.show!} />
-      </Neck>
     </section>
   );
 }
