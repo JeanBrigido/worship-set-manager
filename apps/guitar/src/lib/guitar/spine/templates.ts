@@ -219,31 +219,46 @@ function choiceQ(ctx: Ctx, s: ChoiceSpec): Question {
   };
 }
 
-/** "You picked the 5 for the 4" style lead-in, from the confusion tag. */
-function mixLine(c: Choice | null): string {
+/**
+ * "You picked the 5 for the 4" style lead-in, from the confusion tag. `over`
+ * replaces a tag's line where the stock one doesn't fit (a note or a fret
+ * rather than a chord name).
+ */
+function mixLine(c: Choice | null, over: Partial<Record<ConfusionTag, string>> = {}): string {
   if (!c?.confusion) return '';
   const lines: Partial<Record<ConfusionTag, string>> = {
     'four-five': 'The 4 and the 5 sit side by side and are both major: easy to swap. ',
     'neighbour-number': 'That one is a neighbour. ',
     'relative-swap': 'That is the relative chord: it shares two notes. ',
     'one-fret-off': 'One fret off. ',
-    'b-string-seam': 'That forgets the B string shift: shapes crossing onto the B move a fret. ',
+    'b-string-seam': 'That forgets the B string shift: a shape that crosses from the G to the B string moves a fret. ',
     enharmonic: 'Same sound, wrong spelling for this key. ',
     'quality-swap': 'Right root, wrong quality. ',
     'wrong-inversion': 'Right chord, different note on top. ',
     'wrong-string': 'Wrong string. ',
     octave: 'Same note name, wrong octave. ',
   };
-  return lines[c.confusion] ?? '';
+  return over[c.confusion] ?? lines[c.confusion] ?? '';
 }
 
 /** Like mixLine, but names the unit for an off-by-one: a slot, a bar, a half step. */
 const offBy = (c: Choice | null, unit: string) => (c?.confusion === 'one-fret-off' ? `One ${unit} off. ` : mixLine(c));
 
+/**
+ * A wheel question that can say how its roots are spelled: `spell` holds the
+ * notes of the key (or chord) it asks about, so the wheel reads E♯ in F♯
+ * major, F♭ in D♭ minor, D♯ in E. Every other root reads as sharps in sharp
+ * contexts, flats in flat ones.
+ */
+export type WheelQuestion = Extract<Question, { kind: 'wheel' }> & { spell?: readonly Note[] };
+
+/** The notes a key's wheel should read: its scale (natural minor for minor keys). */
+const keySpell = (k: Key): Note[] => scaleNotes(k, k.mode === 'minor' ? 'naturalMinor' : 'major').map((x) => x.note);
+
 function wheelQ(
   ctx: Ctx,
-  s: { id: string; prompt: string; sub?: string; hint?: string; label: string; pc: number; quality: 'maj' | 'min' | 'dim' | 'none'; flats: boolean; chord: boolean; explain: string; strip?: { name: string; num: string }[]; stripHit?: number; show?: FretSpot[] },
-): Question {
+  s: { id: string; prompt: string; sub?: string; hint?: string; label: string; pc: number; quality: 'maj' | 'min' | 'dim' | 'none'; flats: boolean; chord: boolean; explain: string; strip?: { name: string; num: string }[]; stripHit?: number; show?: FretSpot[]; spell?: Note[] },
+): WheelQuestion {
   return {
     ...head(ctx, s.id, s.label),
     kind: 'wheel',
@@ -253,6 +268,7 @@ function wheelQ(
     answer: { pc: mod12(s.pc), quality: s.chord ? s.quality : 'none' },
     flats: s.flats,
     quality: s.chord,
+    ...(s.spell ? { spell: s.spell } : {}),
     show: s.show,
     strip: s.strip,
     stripHit: s.stripHit,
@@ -409,7 +425,7 @@ function fretNotes(strings: number[]): Family {
           show: [spot(s, f)],
           strip: walk.strip,
           stripHit: walk.strip.length - 1,
-          explain: `${walk.text} Fret ${f} is ${pcLabel(pc)}.`,
+          explain: walk.strip.length > 1 ? `${walk.text} Fret ${f} is ${pcLabel(pc)}.` : walk.text,
         });
       }
       if (str(p, 'form') === 'find') {
@@ -425,7 +441,7 @@ function fretNotes(strings: number[]): Family {
           frets: { strings: [s], from: Math.max(0, f - 3), to: f + 3 },
           strip: walk.strip,
           stripHit: walk.strip.length - 1,
-          explain: (picked, c) => (picked ? `${mixLine(c)}${walk.text} ${pcLabel(pc)} is at fret ${f}.` : `${walk.text}`),
+          explain: (picked, c) => (picked ? `${mixLine(c)}${walk.text}${walk.strip.length > 1 ? ` ${pcLabel(pc)} is at fret ${f}.` : ''}` : `${walk.text}`),
         });
       }
       const noteChoice = (x: number, tag?: ConfusionTag): Choice => (tag ? wrong(pcLabel(x), NOTE_NAMES[mod12(x)]!, tag) : { label: pcLabel(x), value: NOTE_NAMES[mod12(x)]! });
@@ -599,6 +615,7 @@ function numbersFam(keys: string[], numbers: string[]): Family {
           quality: wheelQuality(chord),
           flats: flatsOf(k),
           chord: true,
+          spell: keySpell(k),
           strip,
           stripHit: idx,
           explain: `${why} The ${n} is ${cl(chord)}.${sig}`,
@@ -674,6 +691,7 @@ const slashFam: Family = {
         quality: 'none',
         flats: flatsOf(k),
         chord: false,
+        spell: keySpell(k),
         strip,
         stripHit: bassDeg - 1,
         explain: why,
@@ -741,6 +759,7 @@ const spellFam: Family = {
         quality: 'none',
         flats,
         chord: false,
+        spell: notes,
         strip,
         stripHit: d - 1,
         explain: `${name}: ${notes.map(nl).join(', ')}. It has ${sig}.`,
@@ -802,6 +821,7 @@ const circleFam: Family = {
         quality: 'none',
         flats: sig.kind === 'b',
         chord: false,
+        spell: keySpell(k),
         explain: `${kl(k)} major has ${sigText}.`,
       });
     }
@@ -815,7 +835,7 @@ const circleFam: Family = {
       return choiceQ(ctx, {
         id: `circle:${cw ? 'cw' : 'ccw'}:${keyStr}`,
         prompt: `One step ${cw ? 'clockwise' : 'counter-clockwise'} from ${kl(k)}?`,
-        sub: cw ? 'Clockwise adds a sharp' : 'Counter-clockwise adds a flat',
+        sub: cw ? (sig.kind === 'b' ? 'Clockwise takes away a flat' : 'Clockwise adds a sharp') : sig.kind === '#' ? 'Counter-clockwise takes away a sharp' : 'Counter-clockwise adds a flat',
         hint: cw ? 'Clockwise goes up a 5th: count five letters up.' : 'Counter-clockwise goes up a 4th: count four letters up.',
         label: `${cw ? 'clockwise' : 'counter-clockwise'} from ${kl(k)}`,
         answer: kc(target),
@@ -970,6 +990,7 @@ const transposeFam: Family = {
         quality: wheelQuality(after),
         flats: flatsOf(kt),
         chord: true,
+        spell: keySpell(kt),
         strip: keyStrip(kt),
         stripHit: parseNumber(n)!.degree - 1,
         explain: why,
@@ -1034,11 +1055,17 @@ const intervalFam: Family = {
     const target = intervalSpot(root, iv.semis, to)!;
     const seam = to === 4;
     const rule = `From the ${stringName(root.string)} to the ${stringName(to)}, the strings are ${seam ? 'a major 3rd (4 frets) apart, the B string seam' : 'a 4th (5 frets) apart'}. A ${iv.name} is ${iv.semis} frets, so move ${target.fret - root.fret >= 0 ? `${target.fret - root.fret} up` : `${root.fret - target.fret} back`}.`;
-    // Black-key roots read as flats (B♭, E♭...); the interval keeps its letter distance.
-    const rootNote = noteFromPc(rootPc, true);
+    // Black-key roots read as flats (B♭, E♭...), or as sharps when flats would
+    // need a double flat (F♯ to A, not G♭ to B𝄫); the interval keeps its letter distance.
     const steps = { '3': 2, b3: 2, '4': 3, '5': 4 }[str(ctx.params, 'interval')]!;
-    const rootName = nl(rootNote);
-    const targetName = nl(spellWithLetter(letterOffset(rootNote.letter, steps), targetPc));
+    const spellFrom = (flats: boolean) => {
+      const r = noteFromPc(rootPc, flats);
+      return { root: r, target: spellWithLetter(letterOffset(r.letter, steps), targetPc) };
+    };
+    const flatSpelling = spellFrom(true);
+    const spelled = flatSpelling.target.accidental < -1 ? spellFrom(false) : flatSpelling;
+    const rootName = nl(spelled.root);
+    const targetName = nl(spelled.target);
     if (ctx.rung === 3) {
       const strings = [to, to + 1].filter((s) => s <= 5);
       const lo = Math.max(0, root.fret - 3);
@@ -1063,7 +1090,7 @@ const intervalFam: Family = {
       if (!s || s.fret < 0 || fretPc(s.string, s.fret) === targetPc) return;
       distractors.push({ ...spotChoice(s), confusion: tag });
     };
-    add(seamMiss(root, iv.semis, to), 'b-string-seam');
+    add(seamMiss(root, iv.semis, to), seam ? 'b-string-seam' : 'one-fret-off');
     add(intervalSpot(root, iv.swap, to), iv.tag);
     add(spot(to, target.fret + (iv.swap > iv.semis ? -1 : 1)), 'one-fret-off');
     if (to + 1 <= 5) add(spot(to + 1, target.fret), 'wrong-string');
@@ -1078,7 +1105,7 @@ const intervalFam: Family = {
       view: 'fret',
       frets: { strings: [root.string, to, Math.min(5, to + 1)], from: Math.max(0, root.fret - 3), to: root.fret + 4 },
       show: [root],
-      explain: (picked, c) => `${mixLine(c)}${rule} The ${iv.name} is ${targetName} at ${spotLabel(target)}.`,
+      explain: (picked, c) => `${mixLine(c, { 'quality-swap': `That is a ${iv.swap === 3 ? 'minor' : 'major'} 3rd, not a ${iv.name}. ` })}${rule} The ${iv.name} is ${targetName} at ${spotLabel(target)}.`,
     });
   },
 };
@@ -1087,7 +1114,8 @@ const intervalFam: Family = {
 
 function triadChord(root: string, quality: string): Chord {
   const pc = noteToPc(noteFromName(root));
-  const name = quality === 'maj' ? ALL12[pc]! : MINOR_ROOTS[pc]!;
+  // Diminished triads are spelled as the 7° of a major key (D♯dim, not E♭dim with a B𝄫).
+  const name = quality === 'maj' ? ALL12[pc]! : quality === 'dim' ? NOTE_NAMES[pc]! : MINOR_ROOTS[pc]!;
   return parseChord(name + (quality === 'min' ? 'm' : quality === 'dim' ? 'dim' : ''))!;
 }
 
@@ -1130,6 +1158,7 @@ const triadBuild: Family = {
         quality: 'none',
         flats: tones.some((t) => t.includes('♭')),
         chord: false,
+        spell: chordPitchClasses(chord).map((pc, j) => spellWithLetter(letterOffset(chord.root.letter, j * 2), pc)),
         explain: why,
       });
     }
@@ -1564,6 +1593,7 @@ const thirdsSixths: Family = {
         quality: 'none',
         flats: flatsOf(k),
         chord: false,
+        spell: keySpell(k),
         explain: why,
       });
     }
@@ -1617,8 +1647,8 @@ function doubleStopFam(interval: 'thirds' | 'sixths', keys: string[] = OPEN5): F
         if (f < 0 || fretPc(s, f) === highPc) return;
         distractors.push({ ...spotChoice(spot(s, f)), confusion: tag });
       };
-      add(ds.high.fret + 1, high, 'quality-swap');
-      add(ds.high.fret - 1, high, 'quality-swap');
+      add(ds.high.fret + 1, high, 'one-fret-off');
+      add(ds.high.fret - 1, high, 'one-fret-off');
       if (interval === 'thirds') add(ds.low.fret, high, 'b-string-seam');
       else add(ds.high.fret, 4, 'wrong-string');
       add(ds.high.fret + 2, high, 'other');
@@ -1751,12 +1781,13 @@ const seventhFam: Family = {
       return wheelQ(ctx, {
         id: `seventh:recall:${keyStr}:${n}`,
         prompt: `The 7th of ${cl(chord)}?`,
-        hint: `The next letter up from the 5th, kept in the key of ${kl(k)}.`,
+        hint: `A 3rd above the 5th: skip a letter, kept in the key of ${kl(k)}.`,
         label: `the 7th of ${cl(chord)}`,
         pc: noteToPc(degreeNote(k, ((deg + 5) % 7) + 1)),
         quality: 'none',
         flats: flatsOf(k),
         chord: false,
+        spell: keySpell(k),
         explain: why,
       });
     }
@@ -1795,6 +1826,7 @@ const aimThirds: Family = {
         quality: 'none',
         flats: flatsOf(k),
         chord: false,
+        spell: keySpell(k),
         explain: why,
       });
     }
@@ -1808,7 +1840,7 @@ const aimThirds: Family = {
       label: `the 3rd of the ${n} in ${kl(k)}`,
       answer: nc(third),
       distractors: [nc(altered, 'quality-swap'), ...(twin ? [nc(twin, 'enharmonic')] : []), nc(chord.root, 'other'), nc(degreeNote(k, ((deg + 3) % 7) + 1), 'other')],
-      explain: (picked, c) => `${mixLine(c)}${why}`,
+      explain: (picked, c) => `${mixLine(c, { 'quality-swap': `${picked} would make it ${chordQuality(chord) === 'major' ? 'minor' : 'major'}. ` })}${why}`,
     });
   },
 };
@@ -1909,7 +1941,7 @@ const chordTonesChanges: Family = {
       distractors,
       view: 'fret',
       frets: { strings: [2, 3, 4, 5], from: lo, to: hi },
-      explain: (picked, c) => `${mixLine(c)}${why}`,
+      explain: (picked, c) => `${mixLine(c, { 'quality-swap': `That fret would make the chord ${major ? 'minor' : 'major'}. ` })}${why}`,
     });
   },
 };
@@ -1967,6 +1999,14 @@ function gridOf(patternId: string): { grid: string; label: string } {
 
 const SUBS = ['', ' e', ' &', ' a'];
 export const countLabel = (slot: number) => `${Math.floor(slot / 4) + 1}${SUBS[slot % 4]}`;
+/** What to count out loud for a grid: as fine as its hits go, quarters, 8ths or 16ths. */
+export function countSub(grid: string): string {
+  const hits = hitsOf(grid);
+  const beats = Math.max(1, Math.round(grid.length / 4));
+  const count = hits.some((i) => i % 2 === 1) ? '1 e & a' : hits.some((i) => i % 4 === 2) ? (beats === 3 ? '1 & 2 & 3 &' : '1 & 2 &') : range(1, beats).join(' ');
+  return beats === 3 ? `Count ${count}, three beats a bar` : `Count ${count} out loud`;
+}
+
 const hitsOf = (grid: string) => grid.split('').map((c, i) => (c === 'x' || c === 'm' || c === 'b' ? i : -1)).filter((i) => i >= 0);
 
 function rhythmFam(opts: { patterns: string[]; bpms: number[]; extra?: SpaceIn; help?: (p: QuestionParams) => string }): Family {
@@ -1981,13 +2021,16 @@ function rhythmFam(opts: { patterns: string[]; bpms: number[]; extra?: SpaceIn; 
         const extras = Object.keys(opts.extra ?? {})
           .map((k) => `${ctx.params[k]}`)
           .join(':');
+        // A thinned click: '2-4' sounds on beats 2 and 4, '1' on beat 1 only.
+        const click = ctx.params.click;
+        const clickBeats = click === '2-4' ? [1, 3] : click === '1' ? [0] : undefined;
         return playQ(ctx, {
           id: `rhythm:play:${pid}:${bpm}${extras ? `:${extras}` : ''}`,
-          prompt: `${label} at ${bpm} BPM`,
-          sub: grid.length === 12 ? 'Count 1 e & a, three beats a bar' : 'Count 1 e & a out loud',
+          prompt: click === '2-4' ? `${label} at ${bpm} BPM, click on 2 and 4` : click === '1' ? `${label} at ${bpm} BPM, click on 1 only` : `${label} at ${bpm} BPM`,
+          sub: countSub(grid),
           hint: 'Keep the strumming hand moving even where it misses.',
           label: `${label} at ${bpm}`,
-          expect: { type: 'strum', pattern: grid, bpm, bars: 4 },
+          expect: { type: 'strum', pattern: grid, bpm, bars: 4, ...(clickBeats ? { clickBeats } : {}) },
           help: opts.help?.(ctx.params),
           explain: `${label}: strums on ${hits.map(countLabel).join(', ')}.`,
         });
@@ -2241,7 +2284,9 @@ const capoOrBarre: Family = {
     if (way === 'barre') return changesQ(ctx, keyStr, numbers, 66, 'Barre chords: E shape or A shape, no capo.', `capobarre:barre:${keyStr}`);
     const opt = suggestCapo(k);
     const shapeKey = opt.shapeKey;
-    const chords = numbers.map((n) => ca(chordIn(n, shapeKey)));
+    // The mic hears the capoed guitar, so it listens for the chords that sound, not the shapes.
+    const chords = numbers.map((n) => ca(chordIn(n, k)));
+    ctx.params = { ...ctx.params, capo: opt.capo };
     return playQ(ctx, {
       id: `capobarre:capo:${keyStr}:${opt.capo}`,
       prompt: `Play ${numbers.join(' ')} in ${kl(k)} with a capo`,
@@ -2294,8 +2339,8 @@ const susFam: Family = {
       hint: color === 'sus4' ? 'Count four letters from the root.' : 'Count two letters from the root.',
       label: `the colour note of ${cl(full)}`,
       answer: nc(note),
-      distractors: [nc(other, 'quality-swap'), nc(third, 'other'), nc(halfStepSlip(note, root.accidental < 0), 'one-fret-off'), nc(at(5, 9), 'other')],
-      explain: (picked, cc) => `${mixLine(cc)}${why}`,
+      distractors: [nc(other, 'other'), nc(third, 'other'), nc(halfStepSlip(note, root.accidental < 0), 'one-fret-off'), nc(at(5, 9), 'other')],
+      explain: (picked, cc) => `${cc?.value === na(other) ? `${nl(other)} is ${color === 'sus4' ? 'the 2, the sus2 note' : 'the 4, the sus4 note'}. ` : cc?.value === na(third) ? `${nl(third)} is the 3rd itself. ` : mixLine(cc)}${why}`,
     });
   },
 };
@@ -2345,10 +2390,18 @@ const susFills: Family = {
       view: 'fret',
       show: spots,
       frets: { strings: SETS[set]!, from: Math.max(0, third.fret - 3), to: third.fret + 3 },
-      explain: (picked, c) => `${mixLine(c)}${why}`,
+      explain: (picked, c) =>
+        `${mixLine(c, {
+          'quality-swap': 'That fret is the minor 3rd: it turns the chord minor, not sus. ',
+          other: color === 'sus4' ? 'That fret is the 2, the sus2 move. ' : 'That fret is the 4, the sus4 move. ',
+        })}${why}`,
     });
   },
 };
+
+/** The root (lowest string played) of each open chord shape, as MIDI. */
+const OPEN_ROOT_MIDI: Record<string, number> = { E: 40, A: 45, D: 50, G: 43, C: 48 };
+const openRootMidi = (k: Key) => OPEN_ROOT_MIDI[nl(k.tonic)] ?? Number.NaN;
 
 const registerFam: Family = {
   space: () => ({ key: OPEN5, way: ['capo', 'triads'] }),
@@ -2356,18 +2409,21 @@ const registerFam: Family = {
     const keyStr = str(ctx.params, 'key');
     const k = K(keyStr);
     const numbers = ['1', '5', '6m', '4'];
-    const high = capoOptions(k, { maxCapo: 9 }).filter((o) => o.capo >= 5);
+    // Only capo shapes whose root sounds an octave above the open chord's root count as high.
+    const high = capoOptions(k, { maxCapo: 9 }).filter((o) => o.capo >= 5 && openRootMidi(o.shapeKey) + o.capo - openRootMidi(k) >= 12);
     if (str(ctx.params, 'way') === 'capo' && high.length) {
       const o = high[0]!;
+      ctx.params = { ...ctx.params, capo: o.capo };
       return playQ(ctx, {
         id: `register:capo:${keyStr}:${o.capo}`,
         prompt: `${numbers.join(' ')} in ${kl(k)}, high`,
         sub: `Capo ${o.capo}, ${kl(o.shapeKey)} shapes`,
         hint: 'Above the main guitar, out of its way.',
         label: `${kl(k)} with capo ${o.capo}`,
-        expect: { type: 'changes', chords: numbers.map((n) => ca(chordIn(n, o.shapeKey))), bpm: 70, bars: 8 },
+        // The mic hears what sounds: the key's own chords.
+        expect: { type: 'changes', chords: numbers.map((n) => ca(chordIn(n, k))), bpm: 70, bars: 8 },
         help: `You finger ${numbers.map((n) => cl(chordIn(n, o.shapeKey))).join(', ')}; it sounds in ${kl(k)}.`,
-        explain: `Capo ${o.capo} with ${kl(o.shapeKey)} shapes sounds in ${kl(k)}, an octave-ish above open chords.`,
+        explain: `Capo ${o.capo} with ${kl(o.shapeKey)} shapes sounds in ${kl(k)}, an octave above open ${kl(k)} chords, so it stays out of the main guitar's way.`,
       });
     }
     ctx.params = { ...ctx.params, way: 'triads' };
@@ -2482,27 +2538,45 @@ function earDegree(pool: number[], keys: string[] = OPEN5): Family {
   };
 }
 
+/**
+ * Home or not, with a direction so a guess is one in four: the 1, the 2 just
+ * above it, the 7 just below it, or a degree further off (3 to 6).
+ */
+const HOME_CHOICES: Record<string, string> = { '1': 'Home, the 1', '2': 'A step above home', '7': 'A step below home', x: 'Further from home' };
+
 const earHome: Family = {
-  space: () => ({ key: OPEN5, home: ['yes', 'no'], degree: range(2, 7) }),
+  space: () => ({ key: OPEN5, near: ['home', 'above', 'below', 'far'], degree: range(3, 6) }),
   make: (ctx) => {
     const keyStr = str(ctx.params, 'key');
     const k = K(keyStr);
-    const home = str(ctx.params, 'home') === 'yes';
-    const d = home ? 1 : num(ctx.params, 'degree');
-    if (home) ctx.params = { ...ctx.params, degree: 1 };
+    const near = str(ctx.params, 'near');
+    const d = near === 'home' ? 1 : near === 'above' ? 2 : near === 'below' ? 7 : num(ctx.params, 'degree');
+    if (near !== 'far') ctx.params = { ...ctx.params, degree: d };
+    const value = d === 1 || d === 2 || d === 7 ? String(d) : 'x';
     const notes = scaleNotes(k, 'major').map((x) => nl(x.note));
+    const choice = (v: string): Choice => ({ label: HOME_CHOICES[v]!, value: v });
+    const why =
+      d === 1
+        ? `That was the 1, ${notes[0]}: home. There is nowhere to move.`
+        : d === 2
+          ? `That was the 2, ${notes[1]}, a step above home. Sing one step down and it settles on ${notes[0]}.`
+          : d === 7
+            ? `That was the 7, ${notes[6]}, a step below home. It pulls one step up to ${notes[0]}.`
+            : `That was the ${d}, ${notes[d - 1]}. Sing it down to ${notes[0]}: ${range(1, d).reverse().join(', ')}. More than one step away.`;
     return earBase(ctx, {
       id: `ear:home:${keyStr}:${d}`,
       key: keyStr,
-      prompt: 'Is this note home?',
+      prompt: 'Where did it land?',
       sub: `Key of ${kl(k)}. A cadence, then one note.`,
-      hint: 'Sing it down the scale. If there is nowhere lower to settle, it is home.',
-      label: `${home ? 'home' : DEGREE_WORD[d]} in ${kl(k)}`,
+      hint: 'Sing it to the 1. No move: home. One step down or up: next door. More: further.',
+      label: `${d === 1 ? 'home' : DEGREE_WORD[d]} in ${kl(k)}`,
       play: { type: 'degree', degree: d },
-      answer: home ? { label: 'Home, the 1', value: '1' } : { label: 'Not home', value: 'x' },
-      distractors: [home ? wrong('Not home', 'x', 'other') : wrong('Home, the 1', '1', d === 3 || d === 5 ? 'neighbour-number' : 'other')],
-      n: 2,
-      explain: (picked, c) => `${mixLine(c)}${home ? `That was the 1, ${notes[0]}: home.` : `That was ${DEGREE_WORD[d]}, ${notes[d - 1]}. Sing it down to ${notes[0]} and it settles.`}`,
+      answer: choice(value),
+      distractors: Object.keys(HOME_CHOICES)
+        .filter((v) => v !== value)
+        .map((v) => ({ ...choice(v), confusion: 'other' as ConfusionTag })),
+      n: 4,
+      explain: () => why,
     });
   },
 };
@@ -2555,6 +2629,15 @@ function earMelody(len: number): Family {
   };
 }
 
+/** Where the bass goes from the 1, counted in scale steps like the degree drills. */
+const BASS_MOTION: Record<string, string> = {
+  '2m': 'up one scale step',
+  '3m': 'up two scale steps',
+  '4': 'up three scale steps, a 4th',
+  '5': 'up four scale steps, a 5th',
+  '6m': 'down two scale steps, a minor 3rd',
+};
+
 function earChord(answers: string[], pool: string[], prompt = 'Which chord?'): Family {
   return {
     space: () => ({ key: OPEN5, number: answers }),
@@ -2565,7 +2648,7 @@ function earChord(answers: string[], pool: string[], prompt = 'Which chord?'): F
       const chord = chordIn(n, k);
       const mix = numberChoiceMixups(n).filter((c) => pool.includes(c.value));
       const bassUp = mod12(noteToPc(chord.root) - noteToPc(k.tonic));
-      const motion = n === '4' ? 'up a 4th' : n === '5' ? 'up a 5th' : n === '6m' ? 'down a minor 3rd' : n === '1' ? 'stayed home' : `up ${bassUp} half steps`;
+      const motion = n === '1' ? 'The bass stayed home' : `The bass went ${BASS_MOTION[n] ?? `up ${bassUp} half steps`}`;
       return earBase(ctx, {
         id: `ear:chord:${keyStr}:${n}:${pool.join('')}`,
         key: keyStr,
@@ -2578,7 +2661,7 @@ function earChord(answers: string[], pool: string[], prompt = 'Which chord?'): F
         distractors: mix,
         fillers: pool.map((x) => ({ label: x, value: x })),
         n: pool.length,
-        explain: (picked, c) => `${mixLine(c)}It was the ${n}, ${cl(chord)}. The bass went ${motion}${n.endsWith('m') ? ', and it sounds minor' : ''}.`,
+        explain: (picked, c) => `${mixLine(c)}It was the ${n}, ${cl(chord)}. ${motion}${n.endsWith('m') ? ', and it sounds minor' : ''}.`,
       });
     },
   };
@@ -2615,7 +2698,7 @@ function earQuality(qualities: string[]): Family {
         distractors: (QUALITY_PAIRS[q] ?? []).filter((x) => qualities.includes(x)).map((x) => qc(x, 'quality-swap')),
         fillers: qualities.map((x) => qc(x)),
         n: qualities.length,
-        explain: (picked, c) => `${mixLine(c)}It was ${QUALITY_LABEL[q]!.toLowerCase()}: ${QUALITY_SOUND[q]}.`,
+        explain: (picked) => `${picked ? `Not ${picked.toLowerCase()}. ` : ''}It was ${QUALITY_LABEL[q]!.toLowerCase()}: ${QUALITY_SOUND[q]}.`,
       });
     },
   };
@@ -2806,8 +2889,8 @@ const FAMILIES: Record<string, Family> = {
   'triad-inversions': triadShapes({ set: '1-2-3', qualities: ['maj', 'min'], roots: TRIAD_ROOTS, forms: ['top'], rungs3and4: false }),
   'interval-shapes': intervalFam,
   'triad-thirds': triadShapes({ set: '1-2-3', qualities: ['maj', 'min'], roots: TRIAD_ROOTS, forms: ['third'], rungs3and4: false }),
-  'major-minor': earQuality(['', 'm']),
-  'hear-2m-3m': earChord(['2m', '3m'], ['2m', '3m', '4', '5', '6m']),
+  'major-minor': earQuality(['', 'm', 'sus4']),
+  'hear-2m-3m': earChord(['2m', '3m', '6m'], ['2m', '3m', '4', '5', '6m']),
   'picked-eighths': rhythmFam({ patterns: ['eighths'], bpms: [70, 80, 90] }),
   'click-2-4': rhythmFam({ patterns: ['eighths', 'ddu-udu'], bpms: [70, 80], extra: { click: ['2-4'] }, help: (p) => (p.click === '1' ? 'The click plays on beat 1 only.' : 'The click plays on 2 and 4 only.') }),
   'triads-top-major': triadShapes({ set: '1-2-3', qualities: ['maj'], roots: TRIAD_ROOTS, forms: ['name', 'top', 'third'], rungs3and4: true }),

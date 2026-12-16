@@ -157,9 +157,10 @@ describe('60-day simulation', () => {
     for (const l of LEARNERS) expect(mean(runs[l.name]!.reviewShare), l.name).toBeLessThan(0.4);
   });
 
-  it('the recognition-only skill never turns fluent', () => {
-    for (const l of LEARNERS) expect(['fluent', 'mastered']).not.toContain(runs[l.name]!.data.atoms.rec?.state);
+  it('a skill with only a hearing step still reaches Fluent', () => {
+    for (const l of LEARNERS.slice(0, 2)) expect(['fluent', 'mastered'], l.name).toContain(runs[l.name]!.data.atoms.earOnly?.state);
   });
+
 
   it('the stored value stays small', () => {
     for (const l of LEARNERS) expect(JSON.stringify(runs[l.name]!.data).length).toBeLessThan(20_000);

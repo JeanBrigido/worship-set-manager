@@ -63,7 +63,7 @@ describe('stages', () => {
     st = stageStatus(stage1, d, ATOMS);
     expect(st.complete).toBe(true);
     // 'rec' is not a gate atom.
-    expect(stageStatus(STAGES[1]!, d, ATOMS).total).toBe(3);
+    expect(stageStatus(STAGES[1]!, d, ATOMS).total).toBe(4);
   });
 
   it('the current stage is the first one not complete', () => {

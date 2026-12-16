@@ -6,7 +6,8 @@ import { DAY, T0, atom, att, batch, byId } from './fixtures';
 
 const theory = atom('t', { rungs: [1, 2] });
 const hands = atom('h', { track: 'hands', rungs: [4, 7], guitar: true, spec: { accuracy: 0.9, bpm: 90, transfer: 'x' } });
-const recog = atom('r', { rungs: [1] });
+const recog = atom('r', { rungs: [1, 2] });
+const earOnly = atom('eo', { track: 'ear', rungs: [5] });
 
 /** Runs one session on day `d`. */
 function on(p: AtomProgress | undefined, a: AtomDef, attempts: Attempt[], d: number) {
@@ -115,11 +116,25 @@ describe('fluent', () => {
     expect(p.state).toBe('practicing');
   });
 
-  it('recognition alone never makes Fluent', () => {
+  it('recognition alone never makes Fluent when the skill has a production step', () => {
     let p = introduced(recog);
     for (let d = 1; d < 30; d += 2) p = on(p, recog, [att('r', true, { rung: 1, transfer: true }), ...atTarget('r', { rung: 1 })], d).next;
     expect(countedTargetDays(p).length).toBeGreaterThanOrEqual(3);
     expect(p.state).toBe('practicing');
+  });
+
+  it('a skill with only a hearing step proves itself by ear', () => {
+    let p = introduced(earOnly);
+    for (const d of [1, 4, 7]) p = on(p, earOnly, [att('eo', true, { rung: 5, transfer: true }), ...atTarget('eo', { rung: 5 })], d).next;
+    expect(p.state).toBe('fluent');
+  });
+
+  it('five days at target in a row count without a gap', () => {
+    let p = introduced(theory);
+    for (const d of [1, 2, 3, 4]) p = on(p, theory, [att('t', true, { transfer: true }), ...atTarget('t')], d).next;
+    expect(p.state).toBe('practicing');
+    p = on(p, theory, atTarget('t'), 5).next;
+    expect(p.state).toBe('fluent');
   });
 });
 

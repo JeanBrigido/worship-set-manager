@@ -1,5 +1,5 @@
 import { DAY_MS, type Grade, NEW_HALF_LIFE, dayKey, daysBetween, dueFrom, grade, recall, reschedule, sessionStats } from './schedule';
-import { type AtomDef, type AtomProgress, type Attempt, PRODUCTION_RUNGS, type SpineData, type StoredState } from './types';
+import { type AtomDef, type AtomProgress, type Attempt, type SpineData, type StoredState, proofRungs } from './types';
 
 /**
  * What a session does to one skill: its stats, its state and its schedule.
@@ -30,6 +30,8 @@ export const DEFAULT_MIN_ITEMS = 20;
 export const DEFAULT_MIN_ITEMS_GUITAR = 4;
 export const FLUENT_DAYS = 3;
 export const SPACING_GAP_DAYS = 2;
+/** Days at target, practised without a gap, that also show the skill holds. */
+export const DAILY_DAYS = 5;
 export const COLD_AFTER_MS = 14 * DAY_MS;
 export const SLOWDOWN_DEMOTE = 1.3;
 export const RECENT_MS_KEEP = 30;
@@ -76,9 +78,13 @@ export function countedTargetDays(p: Pick<AtomProgress, 'targetDays' | 'demotedA
   return [...p.targetDays].filter((d) => d > after).sort();
 }
 
-/** Enough target days, with one gap of 2 days or more between two in a row. */
+/**
+ * Enough target days, with one gap of 2 days or more between two in a row, or
+ * 5 days at target in all (someone who practises daily never leaves a gap).
+ */
 export function spacedEnough(days: readonly string[]): boolean {
   if (days.length < FLUENT_DAYS) return false;
+  if (days.length >= DAILY_DAYS) return true;
   for (let i = 1; i < days.length; i++) if (daysBetween(days[i - 1]!, days[i]!) >= SPACING_GAP_DAYS) return true;
   return false;
 }
@@ -175,7 +181,7 @@ export function applySession(
   const targetHit = atLeast(p.state, 'practicing') && real.length >= minItems(atom) && s.accuracy >= spec.accuracy && speedOk && tempoOk;
   if (targetHit) {
     if (!p.targetDays.includes(localDate)) p.targetDays = [...p.targetDays, localDate].sort().slice(-TARGET_DAYS_KEEP);
-    if (real.some((a) => a.correct && PRODUCTION_RUNGS.includes(a.rung))) p.productionPassed = true;
+    if (real.some((a) => a.correct && proofRungs(atom).includes(a.rung))) p.productionPassed = true;
   }
   if (atLeast(p.state, 'practicing')) {
     if (real.some((a) => a.correct && a.transfer)) p.transferPassedAt = now;

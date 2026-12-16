@@ -60,16 +60,20 @@ export function SessionRunner() {
   const [start, setStart] = useState<{ data: SpineData; guitar: boolean; minutes: number; focus?: string } | null>(null);
   const [, setGuitarToday] = useGuitarToday();
 
+  // A link can ask for a length (?min=10) without changing the saved setting.
+  const asked = Number(params?.get('min'));
+  const linkMinutes = Number.isFinite(asked) && asked >= 5 && asked <= 60 ? Math.round(asked) : null;
+
   useEffect(() => {
-    setMinutes(readSessionMinutes());
+    setMinutes(linkMinutes ?? readSessionMinutes());
     const g = params?.get('guitar');
     setGuitar(g === '1' ? true : g === '0' ? false : null);
-  }, [params]);
+  }, [params, linkMinutes]);
 
   // Today said whether the guitar is here: start straight away.
   useEffect(() => {
-    if (data && guitar !== null && !start && params?.get('guitar')) setStart({ data, guitar, minutes: readSessionMinutes(), focus: params?.get('focus') ?? undefined });
-  }, [data, guitar, start, params]);
+    if (data && guitar !== null && !start && params?.get('guitar')) setStart({ data, guitar, minutes: linkMinutes ?? readSessionMinutes(), focus: params?.get('focus') ?? undefined });
+  }, [data, guitar, start, params, linkMinutes]);
 
   if (!data) return <Page className="min-h-[100dvh] pb-5">{null}</Page>;
   if (start) return <Runner {...start} />;
@@ -80,7 +84,7 @@ export function SessionRunner() {
       minutes={minutes}
       onMinutes={(m) => {
         setMinutes(m);
-        writeSessionMinutes(m);
+        if (linkMinutes === null) writeSessionMinutes(m);
       }}
       onStart={(g) => {
         // The same choice Today and the Path read for the rest of the day.

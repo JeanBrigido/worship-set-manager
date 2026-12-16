@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chordPitchClasses, fretPc, noteToPc, numberToChord, parseChord, parseKey, parseNumber, formatChord } from '@wsm/theory';
 import { ATOMS, atomById } from '@/lib/guitar/spine/atoms';
-import { generate, hasTemplates, mulberry32, paramSpace } from '@/lib/guitar/spine/templates';
+import { countSub, generate, hasTemplates, mulberry32, paramSpace } from '@/lib/guitar/spine/templates';
 import type { AtomDef, Question, Rung } from '@/lib/guitar/spine/types';
 
 const STAGE1_KEYS = new Set(['G', 'D', 'A', 'E', 'C']);
@@ -148,7 +148,7 @@ describe('question templates', () => {
   });
 
   it('plays ear chord items from the atom pool', () => {
-    const pools: Record<string, string[]> = { 'bass-motion': ['4', '5', '6m'], 'chord-numbers-ear': ['1', '4', '5', '6m'], 'hear-2m-3m': ['2m', '3m'] };
+    const pools: Record<string, string[]> = { 'bass-motion': ['4', '5', '6m'], 'chord-numbers-ear': ['1', '4', '5', '6m'], 'hear-2m-3m': ['2m', '3m', '6m'] };
     for (const [id, pool] of Object.entries(pools)) {
       for (let seed = 1; seed <= 40; seed++) {
         const q = generate(atomById(id)!, 5, { rng: mulberry32(seed) });
@@ -216,5 +216,98 @@ describe('question templates', () => {
 
   it('refuses a rung the atom does not list', () => {
     expect(() => generate(atomById('hear-home')!, 1, { rng: mulberry32(1) })).toThrow();
+  });
+
+  it('mixes the 6m into hear-2m-3m, so hearing minor does not give it away', () => {
+    const answers = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const q = generate(atomById('hear-2m-3m')!, 5, { rng: mulberry32(seed) });
+      if (q.kind !== 'ear') throw new Error('expected ear');
+      expect(q.choices.map((c) => c.value)).toEqual(expect.arrayContaining(['2m', '3m', '6m']));
+      answers.add(q.answer);
+    }
+    expect(answers).toEqual(new Set(['2m', '3m', '6m']));
+  });
+
+  it('gives hear-home and major-minor at least three choices', () => {
+    for (const id of ['hear-home', 'major-minor']) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const q = generate(atomById(id)!, 5, { rng: mulberry32(seed) });
+        if (q.kind !== 'ear') throw new Error('expected ear');
+        expect(q.choices.length, id).toBeGreaterThanOrEqual(3);
+      }
+    }
+    const homes = new Set(Array.from({ length: 40 }, (_, i) => generate(atomById('hear-home')!, 5, { rng: mulberry32(i + 1) }) as Extract<Question, { kind: 'ear' }>).map((q) => q.answer));
+    expect(homes).toEqual(new Set(['1', '2', '7', 'x']));
+  });
+
+  it('grades capo play items on the chords that sound', () => {
+    const q = generate(atomById('register')!, 4, { rng: mulberry32(1), params: { key: 'G', way: 'capo' } });
+    if (q.kind !== 'play' || q.expect.type !== 'changes') throw new Error('expected changes');
+    expect(q.expect.chords).toEqual(['G', 'D', 'Em', 'C']);
+    expect(q.params.capo).toBeGreaterThanOrEqual(5);
+    expect(q.explain(null)).toContain('an octave above open G');
+    const c = generate(atomById('capo-or-barre')!, 4, { rng: mulberry32(1), params: { key: 'Bb', way: 'capo' } });
+    if (c.kind !== 'play' || c.expect.type !== 'changes') throw new Error('expected changes');
+    expect(c.expect.chords).toEqual(['Bb', 'Eb', 'F', 'Gm']);
+    // D has no capo shape an octave up: it plays high triads instead.
+    expect(generate(atomById('register')!, 4, { rng: mulberry32(1), params: { key: 'D', way: 'capo' } }).id).toBe('register:triads:D');
+  });
+
+  it('says which way the circle changes the signature', () => {
+    const q = generate(atomById('circle-of-fifths')!, 1, { rng: mulberry32(1), params: { form: 'next', key: 'D', dir: 'ccw' } });
+    expect(q.sub).toBe('Counter-clockwise takes away a sharp');
+    const f = generate(atomById('circle-of-fifths')!, 1, { rng: mulberry32(1), params: { form: 'next', key: 'F', dir: 'cw' } });
+    expect(f.sub).toBe('Clockwise takes away a flat');
+  });
+
+  it('only blames the B string when the shape crosses it', () => {
+    for (let fret = 1; fret <= 10; fret++) {
+      for (const string of [0, 1]) {
+        const q = generate(atomById('octave-shapes')!, 1, { rng: mulberry32(fret), params: { string, fret } });
+        if (q.kind !== 'choice') throw new Error('expected choice');
+        expect(q.choices.some((c) => c.confusion === 'b-string-seam')).toBe(false);
+      }
+    }
+    for (const string of [0, 1, 2, 4]) {
+      const q = generate(atomById('interval-shapes')!, 1, { rng: mulberry32(1), params: { interval: '3', string, fret: 5 } });
+      if (q.kind !== 'choice') throw new Error('expected choice');
+      expect(q.choices.some((c) => c.confusion === 'b-string-seam'), `string ${string}`).toBe(false);
+    }
+  });
+
+  it('counts out loud to the finest note the pattern plays', () => {
+    expect(countSub('x...x...x...x...')).toBe('Count 1 2 3 4 out loud');
+    expect(countSub('x.x.x.x.x.x.x.x.')).toBe('Count 1 & 2 & out loud');
+    expect(countSub('x.xxx.xxx.xxx.xx')).toBe('Count 1 e & a out loud');
+    expect(countSub('b...x...x...')).toBe('Count 1 2 3, three beats a bar');
+  });
+
+  it('says the bass stayed home without a stray verb, and counts scale steps', () => {
+    const one = generate(atomById('chord-numbers-ear')!, 5, { rng: mulberry32(1), params: { key: 'G', number: '1' } });
+    expect(one.explain(null)).toContain('The bass stayed home.');
+    const two = generate(atomById('hear-2m-3m')!, 5, { rng: mulberry32(1), params: { key: 'G', number: '2m' } });
+    expect(two.explain(null)).toContain('up one scale step');
+  });
+
+  it('does not repeat the landmark fret in the explanation', () => {
+    const q = generate(atomById('notes-e-string')!, 2, { rng: mulberry32(1), params: { string: 0, fret: 7 } });
+    expect(q.explain(null)).toBe('Fret 7 is B.');
+  });
+
+  it('hints a 7th as a 3rd above the 5th', () => {
+    const q = generate(atomById('seventh-chords')!, 2, { rng: mulberry32(1) });
+    expect(q.hint).toMatch(/skip a letter/);
+  });
+});
+
+describe('the thinned click', () => {
+  it('sounds on 2 and 4 in practice and on 1 only in the transfer check', () => {
+    const atom = atomById('click-2-4')!;
+    const q = generate(atom, 4, { rng: mulberry32(3) });
+    const t = generate(atom, 4, { rng: mulberry32(3), transfer: true });
+    expect(q.kind === 'play' && q.expect.type === 'strum' && q.expect.clickBeats).toEqual([1, 3]);
+    expect(q.prompt).toMatch(/click on 2 and 4/);
+    expect(t.kind === 'play' && t.expect.type === 'strum' && t.expect.clickBeats).toEqual([0]);
   });
 });

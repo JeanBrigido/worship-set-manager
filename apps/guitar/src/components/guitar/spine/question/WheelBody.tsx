@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PrimaryButton, Segmented } from '@/components/guitar/ui';
 import { PICK_PATH } from '@/lib/guitar/pick';
 import type { Question } from '@/lib/guitar/spine/types';
-import { QUALITY_WORD, type WheelQuality, judgeWheel, spokenNote, wheelQualities, wheelRoots } from './logic';
+import { QUALITY_WORD, type WheelQuality, judgeWheel, spokenNote, wheelQualities, wheelRoots, wheelSpell } from './logic';
 import { type BodyProps, Feedback, NextButton } from './parts';
 
 type WheelQ = Extract<Question, { kind: 'wheel' }>;
@@ -17,7 +17,7 @@ const SIZE = 300;
  * the middle, a hint on request, then Check.
  */
 export function WheelBody({ question: q, commit, result, onNext, nextLabel }: BodyProps & { question: WheelQ }) {
-  const roots = useMemo(() => wheelRoots(q.flats, SIZE), [q.flats]);
+  const roots = useMemo(() => wheelRoots(q.flats, SIZE, undefined, wheelSpell(q)), [q]);
   const [pc, setPc] = useState<number | null>(null);
   const [quality, setQuality] = useState<WheelQuality>('maj');
   const [hint, setHint] = useState(false);

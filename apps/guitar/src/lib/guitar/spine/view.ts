@@ -1,8 +1,8 @@
 import { type Key, degreeOfPc, fretPc, parseKey, pcLabel } from '@wsm/theory';
-import { COLD_AFTER_MS, FLUENT_DAYS, MIN_TIMED_FOR_MEDIAN, STATE_RANK, countedTargetDays, needsSong, spacedEnough } from './mastery';
+import { COLD_AFTER_MS, DAILY_DAYS, FLUENT_DAYS, MIN_TIMED_FOR_MEDIAN, STATE_RANK, countedTargetDays, needsSong, spacedEnough } from './mastery';
 import { accuracyOf, canPick } from './picker';
 import { dayKey, daysBetween, median } from './schedule';
-import { type AtomDef, type AtomProgress, type DemoSpec, type SessionPart, type SpineData, type StageDef, TRACKS, type Track } from './types';
+import { type AtomDef, type AtomProgress, type DemoSpec, PRODUCTION_RUNGS, type SessionPart, type SpineData, type StageDef, TRACKS, type Track } from './types';
 import { type EffectiveState, type StageStatus, currentStage, effectiveState, gateAtoms, lookup, prereqHolds, stageStatus } from './unlock';
 
 /**
@@ -119,8 +119,8 @@ export function statusLine(atom: AtomDef, data: SpineData, now: number, byId: Lo
     return p.bestBpm ? `Steady at ${p.bestBpm} BPM, aiming for ${atom.spec.bpm}` : `Aiming for ${atom.spec.bpm} BPM`;
   if (atom.spec.medianMs && ms !== null && ms > atom.spec.medianMs) return `Answers in ${seconds(ms)}, aiming for ${seconds(atom.spec.medianMs)}`;
   if (days.length < FLUENT_DAYS) return days.length ? `Day ${days.length} of ${FLUENT_DAYS} at target` : 'No day at target yet';
-  if (!spacedEnough(days)) return 'Needs a day at target after a gap';
-  if (!p.productionPassed) return 'Needs a check without choices';
+  if (!spacedEnough(days)) return `Needs a day at target after a gap, or ${DAILY_DAYS - days.length} more ${DAILY_DAYS - days.length === 1 ? 'day' : 'days'} at target`;
+  if (!p.productionPassed) return atom.rungs.some((r) => PRODUCTION_RUNGS.includes(r)) ? 'Needs a check without choices' : 'Needs a check at its top step';
   if (!p.transferPassedAt) return 'Needs the new-context check';
   return 'Ready for Fluent';
 }

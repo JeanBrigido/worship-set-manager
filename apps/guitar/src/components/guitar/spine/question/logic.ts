@@ -1,5 +1,6 @@
-import { STRING_LABELS, STRING_LETTERS, type Chord, chordQuality, formatChord, formatNote, noteFromPc, noteToPc, numberToChord, parseChord, parseKey, parseNumber } from '@wsm/theory';
+import { STRING_LABELS, STRING_LETTERS, type Chord, type Note, chordQuality, formatChord, formatNote, noteFromPc, noteToPc, numberToChord, parseChord, parseKey, parseNumber, transposeChordBySemitones } from '@wsm/theory';
 import type { StrumExercise, StrumSlot } from '@/lib/guitar/roads/roads';
+import type { WheelQuestion } from '@/lib/guitar/spine/templates';
 import type { Choice, ConfusionTag, FretSpot, Question } from '@/lib/guitar/spine/types';
 
 /**
@@ -134,21 +135,40 @@ export function dotLetters(choices: Choice[]): Map<string, string> {
 
 // ---------------------------------------------------------------- the wheel
 
-const SHARP_WHEEL = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
+const SHARP_WHEEL = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const FLAT_WHEEL = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+/** No key to follow (an open string, a fret): the mock's everyday mix. */
+const MIXED_WHEEL = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
 
-/** The root name on the wheel for a pitch class: flats in flat keys, the mock's mixed set otherwise. */
-export const wheelName = (pc: number, flats: boolean) => (flats ? FLAT_WHEEL : SHARP_WHEEL)[mod12(pc)]!;
+/**
+ * The twelve root names, by pitch class. With `spell` (the notes of the key
+ * or chord asked about) those notes read as spelled there, E♯ or C♭
+ * included, and the rest follow it: sharps when it has sharps, flats when
+ * `flats`. Without it, flats or the everyday mix.
+ */
+export function wheelNames(flats: boolean, spell: readonly Note[] = []): string[] {
+  const sharps = !flats && spell.some((n) => n.accidental > 0);
+  const names = [...(flats ? FLAT_WHEEL : sharps ? SHARP_WHEEL : MIXED_WHEEL)];
+  for (const n of spell) names[mod12(noteToPc(n))] = formatNote(n, 'unicode');
+  return names;
+}
 
-/** How a root reads aloud: "C sharp", "B flat". */
-export const spokenNote = (name: string) => name.replace('♯', ' sharp').replace('♭', ' flat');
+/** The root name on the wheel for a pitch class. */
+export const wheelName = (pc: number, flats: boolean, spell?: readonly Note[]) => wheelNames(flats, spell)[mod12(pc)]!;
+
+/** How a wheel question spells its roots, when it says. */
+export const wheelSpell = (q: Extract<Question, { kind: 'wheel' }>): readonly Note[] | undefined => (q as WheelQuestion).spell;
+
+/** How a root reads aloud: "C sharp", "B flat", "F double sharp". */
+export const spokenNote = (name: string) => name.replace('𝄪', ' double sharp').replace('𝄫', ' double flat').replace('♯', ' sharp').replace('♭', ' flat');
 
 /** Twelve roots round a circle, C at the top, chromatic clockwise. Positions are pick centers. */
-export function wheelRoots(flats: boolean, size = 300, radius = 118): { pc: number; label: string; x: number; y: number }[] {
+export function wheelRoots(flats: boolean, size = 300, radius = 118, spell?: readonly Note[]): { pc: number; label: string; x: number; y: number }[] {
   const c = size / 2;
+  const names = wheelNames(flats, spell);
   return Array.from({ length: 12 }, (_, pc) => {
     const a = ((pc * 30 - 90) * Math.PI) / 180;
-    return { pc, label: wheelName(pc, flats), x: c + radius * Math.cos(a), y: c + radius * Math.sin(a) };
+    return { pc, label: names[pc]!, x: c + radius * Math.cos(a), y: c + radius * Math.sin(a) };
   });
 }
 
@@ -156,8 +176,8 @@ export type WheelQuality = 'maj' | 'min' | 'dim' | 'none';
 export const QUALITY_WORD: Record<WheelQuality, string> = { maj: 'Major', min: 'Minor', dim: 'Diminished', none: '' };
 
 /** "A", "Am", "Bdim": the wheel answer as a chord or note name. */
-export function wheelLabel(pc: number, quality: WheelQuality, flats: boolean): string {
-  const root = wheelName(pc, flats);
+export function wheelLabel(pc: number, quality: WheelQuality, flats: boolean, spell?: readonly Note[]): string {
+  const root = wheelName(pc, flats, spell);
   return quality === 'min' ? `${root}m` : quality === 'dim' ? `${root}dim` : root;
 }
 
@@ -188,7 +208,7 @@ export function judgeWheel(q: Extract<Question, { kind: 'wheel' }>, pc: number, 
   const want = q.answer;
   const rootOk = mod12(pc) === mod12(want.pc);
   const qualityOk = !q.quality || quality === want.quality;
-  const label = wheelLabel(pc, q.quality ? quality : 'none', q.flats);
+  const label = wheelLabel(pc, q.quality ? quality : 'none', q.flats, wheelSpell(q));
   if (rootOk && qualityOk) return { correct: true, picked: label, pickedLabel: label };
   const d = Math.min(mod12(pc - want.pc), mod12(want.pc - pc));
   const confusion: ConfusionTag = rootOk ? 'quality-swap' : d === 1 ? 'one-fret-off' : 'other';
@@ -270,6 +290,15 @@ export function chordRivals(chord: Chord): Chord[] {
     .filter((n) => n !== self)
     .map((n) => parseChord(n))
     .filter((c): c is Chord => c !== null);
+}
+
+/**
+ * Chord names as the player reads them: with a capo, the shapes fingered
+ * (the sounding chords moved down by the capo, open-shape sharps), else the
+ * chords themselves.
+ */
+export function capoShapes(chords: Chord[], capo: number): string[] {
+  return chords.map((c) => formatChord(capo > 0 ? transposeChordBySemitones(c, -capo, false) : c, 'unicode'));
 }
 
 // ---------------------------------------------------------------- rhythm

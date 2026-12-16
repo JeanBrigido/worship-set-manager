@@ -16,8 +16,9 @@ export type ClickPhase = 'ready' | 'playing' | 'grading' | 'done';
  * With `backingAfter`, the loop carries on with pad, bass and drums once the
  * pass is graded, for another go just for fun.
  */
-export function useClickCheck(opts: { chords: Chord[]; bpm: number; beatsPerBar: 3 | 4; bars: number; countInBars: number; backingAfter?: boolean }) {
-  const { chords, bpm, beatsPerBar, bars, countInBars, backingAfter = false } = opts;
+export function useClickCheck(opts: { chords: Chord[]; bpm: number; beatsPerBar: 3 | 4; bars: number; countInBars: number; backingAfter?: boolean; clickBeats?: number[] }) {
+  const { chords, bpm, beatsPerBar, bars, countInBars, backingAfter = false, clickBeats } = opts;
+  const clickKey = clickBeats?.join(',') ?? '';
   const listener = useChangeListener();
   const { start: micStart, stop: micStop, reset: micReset, heard } = listener;
   const [phase, setPhase] = useState<ClickPhase>('ready');
@@ -32,8 +33,9 @@ export function useClickCheck(opts: { chords: Chord[]; bpm: number; beatsPerBar:
       mix: after ? { pad: true, bass: true, drums: true, click: false } : { pad: false, bass: false, drums: false, click: true },
       listenTick: !after,
       countIn,
+      ...(clickKey ? { clickBeats: clickKey.split(',').map(Number) } : {}),
     }),
-    [chords, bpm, beatsPerBar, after, countIn],
+    [chords, bpm, beatsPerBar, after, countIn, clickKey],
   );
   const beatTimes = useRef<Array<{ time: number; len: number }>>([]);
   const loop = useLoopPlayer(config, undefined, (count, time, len) => {

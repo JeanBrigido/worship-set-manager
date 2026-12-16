@@ -154,8 +154,8 @@ describe('stages', () => {
     expect(m.current.groups.map((g) => g.track)).toEqual(['theory', 'ear', 'rhythm', 'hands']);
     expect(m.current.groups[0]!.rows[0]).toMatchObject({ id: 't1', sub: 'New today', state: 'new' });
     expect(m.later.map((b) => b.stage.id)).toEqual([2]);
-    expect(m.later[0]!.sub).toBe('Stage 2, 4 skills, locked');
-    expect(m.total).toBe(10);
+    expect(m.later[0]!.sub).toBe('Stage 2, 5 skills, locked');
+    expect(m.total).toBe(11);
   });
 
   it('a finished stage folds into done', () => {

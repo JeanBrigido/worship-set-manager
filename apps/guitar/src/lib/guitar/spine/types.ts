@@ -60,6 +60,16 @@ export const RUNG_NAMES: Record<Rung, string> = {
 /** Rungs that produce rather than pick: at least one must pass for Fluent. */
 export const PRODUCTION_RUNGS: readonly Rung[] = [2, 3, 4, 6, 7];
 
+/**
+ * The rungs that prove an atom for Fluent: its production rungs, or, for an
+ * atom without one (ear skills named by hearing, judgement skills), its top
+ * rung. Every atom can reach Fluent.
+ */
+export function proofRungs(atom: { rungs: readonly Rung[] }): readonly Rung[] {
+  const prod = atom.rungs.filter((r) => PRODUCTION_RUNGS.includes(r));
+  return prod.length ? prod : atom.rungs.length ? [Math.max(...atom.rungs) as Rung] : [];
+}
+
 export interface MasterySpec {
   /** Accuracy needed in a session at target, 0..1 (e.g. 0.95). */
   accuracy: number;
@@ -215,7 +225,7 @@ export type Question =
         | { type: 'notes'; pcs: number[]; string?: number } // in order, e.g. a scale run
         | { type: 'chord'; name: string; pcs: number[] }
         | { type: 'changes'; chords: string[]; bpm: number; bars: number } // clean changes, graded by barGrade
-        | { type: 'strum'; pattern: string; bpm: number; bars: number }; // graded by strumGrade
+        | { type: 'strum'; pattern: string; bpm: number; bars: number; clickBeats?: number[] }; // graded by strumGrade; clickBeats: 0-based beats the click sounds on
       help?: string;
     })
   | (QuestionBase & {

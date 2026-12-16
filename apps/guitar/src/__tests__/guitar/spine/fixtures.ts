@@ -46,6 +46,7 @@ export const ATOMS: AtomDef[] = [
   atom('e3', { stage: 2, track: 'ear', title: 'Hear the 6m', rungs: [5, 2], prereqs: ['e2'] }),
   atom('h2', { stage: 2, track: 'hands', title: 'Barre changes', rungs: [4, 7], guitar: true, spec: guitarSpec(80), prereqs: ['h1', 'r1'] }),
   atom('rec', { stage: 2, title: 'Spot the key', rungs: [1], gate: false, prereqs: ['t1'] }),
+  atom('earOnly', { stage: 2, track: 'ear', title: 'Hear the quality', rungs: [5], prereqs: ['e1'] }),
 ];
 
 export const byId = (id: string) => ATOMS.find((a) => a.id === id);

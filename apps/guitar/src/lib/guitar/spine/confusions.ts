@@ -209,13 +209,16 @@ export function octaveUp(spot: FretSpot): FretSpot {
 }
 
 /**
- * Octave mix-ups: the shape without the B-string shift (or with it where it
- * doesn't belong), a fret off, and the right fret on the wrong string.
+ * Octave mix-ups: the shape without the B-string shift (tagged as the seam
+ * only when the jump crosses it; adding a shift where none belongs is a fret
+ * off), a fret off, and the right fret on the wrong string.
  */
 export function octaveMixups(root: FretSpot): Choice[] {
   const right = octaveUp(root);
-  const seamFret = crossesB(root.string, right.string) ? root.fret + 2 : root.fret + 3;
-  const out: Choice[] = [wrong(spotLabel({ string: right.string, fret: seamFret }), spotValue({ string: right.string, fret: seamFret }), 'b-string-seam')];
+  const crosses = crossesB(root.string, right.string);
+  const seamFret = crosses ? root.fret + 2 : root.fret + 3;
+  // Only a shape that crosses the G-B seam can forget the shift; elsewhere the extra fret is just a fret off.
+  const out: Choice[] = [wrong(spotLabel({ string: right.string, fret: seamFret }), spotValue({ string: right.string, fret: seamFret }), crosses ? 'b-string-seam' : 'one-fret-off')];
   for (const s of [
     { spot: { string: right.string, fret: right.fret + (seamFret > right.fret ? -1 : 1) }, tag: 'one-fret-off' as ConfusionTag },
     { spot: { string: right.string - 1, fret: right.fret }, tag: 'wrong-string' as ConfusionTag },

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { fretPc, noteToPc, numberToChord, parseKey, parseNumber } from '@wsm/theory';
+import { skillById } from '@/lib/guitar/roads/roads';
 import { ATOMS, PATTERNS, STAGES, atomById, atomsInStage, dependents } from '@/lib/guitar/spine/atoms';
 import type { StageId, Track } from '@/lib/guitar/spine/types';
 
@@ -103,5 +105,39 @@ describe('spine catalog', () => {
       expect([12, 16], p.id).toContain(p.grid.length);
       expect(p.grid, p.id).toMatch(/^[x.\-mb]+$/);
     }
+  });
+
+  it('teaches the 6m three frets below a low-E root, which is where it is', () => {
+    const trick = atomById('numbers-g-d')!.trick;
+    expect(trick).toContain('6m is three frets lower on the low E');
+    expect(atomById('changes-any-key')!.trick).toContain('6m three frets down on the low E');
+    for (const [key, fret] of [['G', 3], ['A', 5], ['C', 8], ['B', 7]] as const) {
+      const six = numberToChord(parseNumber('6m')!, parseKey(key)!);
+      expect(fretPc(0, fret - 3), key).toBe(noteToPc(six.root));
+    }
+  });
+
+  it('says what the changes check grades: one chord a bar at 60 BPM, not 60 a minute', () => {
+    for (const id of ['changes-5-keys', 'changes-any-key']) {
+      expect(atomById(id)!.teach.gotIt, id).not.toMatch(/a minute/);
+      expect(atomById(id)!.teach.gotIt, id).toMatch(/one chord a bar/);
+    }
+  });
+
+  it('links grooves by id, to a groove that exists', () => {
+    for (const a of ATOMS) {
+      const href = a.practiceHref ?? '';
+      if (!href.startsWith('/play/groove')) continue;
+      const id = new URL(href, 'http://x').searchParams.get('id');
+      expect(id, a.id).toBeTruthy();
+      expect(skillById(id!)?.exercise.kind, a.id).toBe('strum');
+    }
+  });
+
+  it('spells 3-3-2 as 3, 3 and 2 sixteenths', () => {
+    const grid = PATTERNS.find((p) => p.id === 'sync-332')!.grid;
+    const hits = grid.split('').flatMap((c, i) => (c === 'x' ? [i] : []));
+    const gaps = [...hits.slice(1), grid.length].map((h, i) => h - hits[i]!);
+    expect(gaps).toEqual([3, 3, 2, 3, 3, 2]);
   });
 });

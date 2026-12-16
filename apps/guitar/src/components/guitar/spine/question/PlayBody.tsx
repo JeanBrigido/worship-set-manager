@@ -10,7 +10,7 @@ import { judgeChord, sumChroma } from '@/lib/listen/chroma';
 import { gradeStrums, strumSpot } from '@/lib/listen/strumGrade';
 import { useChangeListener } from '@/lib/listen/useChangeListener';
 import { useNoteListener } from '@/lib/listen/useNoteListener';
-import { type BarMark, type Judged, SONG_PASS, chordRivals, gridToExercise, matchNotes, noteName, songSummary } from './logic';
+import { type BarMark, type Judged, SONG_PASS, capoShapes, chordRivals, gridToExercise, matchNotes, noteName, songSummary } from './logic';
 import { type AnswerResult, type BodyProps, HelpPill, MicPill, NextButton, micProblemText } from './parts';
 import { useClickCheck } from './useClickCheck';
 
@@ -50,7 +50,7 @@ export function PlayBody({ question: q, commit, result, onNext, nextLabel, guita
     );
   }
   if (e.type === 'chord') return <ChordCheck {...common} expect={e} ring={typeof q.params.number === 'string' ? q.params.number : '?'} onJudged={(j) => commit(j)} />;
-  if (e.type === 'changes') return <ChangesCheck {...common} expect={e} onDone={(r) => commit(r)} />;
+  if (e.type === 'changes') return <ChangesCheck {...common} expect={e} capo={typeof q.params.capo === 'number' ? q.params.capo : 0} onDone={(r) => commit(r)} />;
   return <StrumCheck {...common} expect={e} onDone={(r) => commit(r)} />;
 }
 
@@ -365,9 +365,21 @@ export function useBarMarks(check: ReturnType<typeof useClickCheck>, bars: numbe
   return results.map(barMark);
 }
 
-function ChangesCheck({ expect, onDone, result, onNext, nextLabel, skip, help, more, explain }: CheckCommon & { expect: Extract<Expect, { type: 'changes' }>; onDone: (r: Omit<AnswerResult, 'ms'> & { ms: number }) => void }) {
+function ChangesCheck({
+  expect,
+  capo,
+  onDone,
+  result,
+  onNext,
+  nextLabel,
+  skip,
+  help,
+  more,
+  explain,
+}: CheckCommon & { expect: Extract<Expect, { type: 'changes' }>; capo: number; onDone: (r: Omit<AnswerResult, 'ms'> & { ms: number }) => void }) {
   const chords = useMemo(() => expect.chords.map((c) => parseChord(c)).filter((c): c is Chord => c !== null), [expect.chords]);
-  const names = useMemo(() => chords.map((c) => formatChord(c, 'unicode')), [chords]);
+  // Graded on the chords that sound; with a capo, the player reads the shapes they finger.
+  const names = useMemo(() => capoShapes(chords, capo), [chords, capo]);
   const check = useClickCheck({ chords, bpm: expect.bpm, beatsPerBar: 4, bars: expect.bars, countInBars: 1 });
   const [summary, setSummary] = useState<ReturnType<typeof songSummary> | null>(null);
   const graded = useCallback(
@@ -389,7 +401,7 @@ function ChangesCheck({ expect, onDone, result, onNext, nextLabel, skip, help, m
   const on = check.mic.state === 'listening';
   return (
     <>
-      <MicCard on={on} level={check.mic.level} instruction={`${expect.bars} bars at ${expect.bpm} BPM`}>
+      <MicCard on={on} level={check.mic.level} instruction={`${expect.bars} bars at ${expect.bpm} BPM${capo ? `, capo ${capo} shapes` : ''}`}>
         <div className="mt-4 flex items-end gap-4" aria-live="off">
           <span className="font-display text-[68px] font-black leading-[0.9] tabular-nums">{counting ? pb! + check.countIn + 1 : names[bar % names.length]}</span>
           {!counting && names.length > 1 ? <span className="pb-2 text-[15px] text-gtr-muted">then {names[(bar + 1) % names.length]}</span> : null}
@@ -419,7 +431,7 @@ function ChangesCheck({ expect, onDone, result, onNext, nextLabel, skip, help, m
 function StrumCheck({ expect, onDone, result, onNext, nextLabel, skip, help, more, explain }: CheckCommon & { expect: Extract<Expect, { type: 'strum' }>; onDone: (r: Omit<AnswerResult, 'ms'> & { ms: number }) => void }) {
   const ex = useMemo(() => gridToExercise(expect.pattern, expect.bars), [expect.pattern, expect.bars]);
   const none = useMemo(() => [] as Chord[], []);
-  const check = useClickCheck({ chords: none, bpm: expect.bpm, beatsPerBar: ex.beatsPerBar, bars: expect.bars, countInBars: 1 });
+  const check = useClickCheck({ chords: none, bpm: expect.bpm, beatsPerBar: ex.beatsPerBar, bars: expect.bars, countInBars: 1, clickBeats: expect.clickBeats });
   const [out, setOut] = useState<{ title: string; spot: string | null; ok: boolean } | null>(null);
   const { phase, finish, heard, beatTimes, countIn, latency } = check;
   const doneRef = useRef(onDone);

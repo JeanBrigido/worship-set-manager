@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { formatChord, parseChord } from '@wsm/theory';
+import { formatChord, parseChord, parseKey, scaleNotes } from '@wsm/theory';
 import {
   boardTap,
+  capoShapes,
   choiceLayout,
   chordRivals,
   dotLetters,
@@ -21,6 +22,7 @@ import {
   stripView,
   tapConfusion,
   wheelLabel,
+  wheelNames,
   wheelRoots,
 } from '@/components/guitar/spine/question/logic';
 import type { Question } from '@/lib/guitar/spine/types';
@@ -78,6 +80,26 @@ describe('wheel', () => {
     expect(judgeWheel(q, 9, 'min')).toMatchObject({ correct: false, picked: 'Am', confusion: 'quality-swap' });
     expect(judgeWheel(q, 10, 'maj')).toMatchObject({ correct: false, confusion: 'one-fret-off' });
     expect(judgeWheel(q, 11, 'maj')).toMatchObject({ correct: false, picked: 'B', confusion: 'other' });
+  });
+  it('reads the key: sharps in sharp keys, flats in flat keys, E♯ in F♯ major', () => {
+    const scale = (k: string) => scaleNotes(parseKey(k)!, 'major').map((x) => x.note);
+    const e = wheelNames(false, scale('E'));
+    expect(e[3]).toBe('D♯');
+    expect(e[10]).toBe('A♯');
+    const fs = wheelNames(false, scale('F#'));
+    expect(fs[5]).toBe('E♯');
+    expect(fs).not.toContain('F');
+    const bb = wheelNames(true, scale('Bb'));
+    expect(bb[3]).toBe('E♭');
+    expect(bb[1]).toBe('D♭');
+    const gb = wheelNames(true, scale('Gb'));
+    expect(gb[11]).toBe('C♭');
+    expect(wheelRoots(false, 300, 118, scale('F#'))[5]!.label).toBe('E♯');
+  });
+  it('labels a wheel answer with the key spelling', () => {
+    const fs = scaleNotes(parseKey('F#')!, 'major').map((x) => x.note);
+    const w = { ...base, id: 'w2', kind: 'wheel' as const, answer: { pc: 5, quality: 'none' as const }, flats: false, quality: false, spell: fs };
+    expect(judgeWheel(w, 5, 'maj')).toEqual({ correct: true, picked: 'E♯', pickedLabel: 'E♯' });
   });
   it('ignores quality for single notes', () => {
     expect(judgeWheel({ ...q, quality: false, answer: { pc: 9, quality: 'none' } }, 9, 'min').correct).toBe(true);
@@ -240,5 +262,13 @@ describe('miss screen', () => {
     const off = stripView(q, { pickedLabel: 'Fm' })!;
     expect(off.items).toHaveLength(4);
     expect(off.items.some((i) => i.picked)).toBe(false);
+  });
+});
+
+describe('capo shapes', () => {
+  it('names the shapes fingered under a capo, and the chords themselves without one', () => {
+    const chords = ['D', 'A', 'Bm', 'G'].map((c) => parseChord(c)!);
+    expect(capoShapes(chords, 5)).toEqual(['A', 'E', 'F♯m', 'D']);
+    expect(capoShapes(chords, 0)).toEqual(['D', 'A', 'Bm', 'G']);
   });
 });
