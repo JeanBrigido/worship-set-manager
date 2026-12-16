@@ -7,7 +7,8 @@ import { playChordRound } from '@/lib/guitar/audio/earSounds';
 import { pairTip } from '@/lib/guitar/practice/earPairs';
 import { recordChordAnswers } from '@/lib/guitar/practice/earStats';
 import { NumberLabel } from '../Chart';
-import { Feedback, NextButton, PlayCircle } from './parts';
+import { Feedback, QuestionCard, answerBase, toneClass } from '@/components/guitar/quiz/kit';
+import { EarActions } from './parts';
 
 const KEYS = ['G', 'D', 'A', 'E', 'C'];
 const num = (n: string) => parseNumber(n)!;
@@ -67,46 +68,35 @@ export function PairDrill({ pair, onAnswer }: { pair: [string, string]; onAnswer
   const name = (n: string) => formatChord(numberToChord(num(n), key), 'unicode');
 
   return (
-    <div>
-      <h2 className="mt-2 text-[26px] font-extrabold leading-[1.15] tracking-[-0.6px]">
-        The {heard} or the {other}?
-      </h2>
-      <p className="mt-1.5 text-[15px] text-gtr-muted">The 1 plays first, then one of the two. Key of {keyName(key, 'unicode')}.</p>
+    <div className="flex flex-1 flex-col">
+      <QuestionCard title={`The ${heard} or the ${other}?`} line={`The 1 plays first, then one of the two. Key of ${keyName(key, 'unicode')}.`} />
 
-      <PlayCircle
-        busy={busy}
-        started={started}
-        onPlay={() => {
-          setStarted(true);
-          void play(target);
-        }}
-      />
-
-      <div className="mt-6 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         {[heard, other].map((n) => {
-          const isAnswer = done && n === target;
-          const wrongPick = done && n === picked && !right;
+          const tone = done && n === target ? 'answer' : done && n === picked && !right ? 'wrong' : 'idle';
           return (
-            <button
-              key={n}
-              type="button"
-              disabled={!started}
-              onClick={() => choose(n)}
-              className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-btn border-2 disabled:opacity-40 ${
-                isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrongPick ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
-              }`}
-            >
-              <NumberLabel chord={num(n)} className="text-[30px] font-black leading-none" />
-              {done ? <span className={`text-[13px] ${isAnswer ? 'text-white/80' : 'text-gtr-muted'}`}>{name(n)}</span> : null}
+            <button key={n} type="button" disabled={!started} onClick={() => choose(n)} className={`${answerBase} h-[76px] ${toneClass(tone)} disabled:opacity-40`}>
+              <NumberLabel chord={num(n)} className="font-display text-[30px] font-extrabold leading-none" />
+              {done ? <span className={`mt-1 text-[13px] ${tone === 'answer' ? 'text-white' : 'text-gtr-muted'}`}>{name(n)}</span> : null}
             </button>
           );
         })}
       </div>
 
-      <Feedback state={!done ? 'idle' : right ? 'right' : 'wrong'}>
-        {!started ? `Listen for this: ${tip.listen}` : !done ? (busy ? 'Listening…' : tip.listen) : right ? `Yes, the ${target}.` : `That was the ${target}. ${tip.listen}`}
+      <Feedback mark={!done ? null : right ? 'hit' : 'miss'} lead={!done ? undefined : right ? `Yes, the ${target}.` : `That was the ${target}.`}>
+        {!started ? `Listen for this: ${tip.listen}` : !done ? (busy ? 'Listening…' : tip.listen) : right ? null : tip.listen}
       </Feedback>
-      <NextButton show={done} onClick={next} />
+
+      <EarActions
+        busy={busy}
+        started={started}
+        answered={done}
+        onNext={next}
+        onPlay={() => {
+          setStarted(true);
+          void play(target);
+        }}
+      />
     </div>
   );
 }

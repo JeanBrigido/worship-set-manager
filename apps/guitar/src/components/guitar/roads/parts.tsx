@@ -9,7 +9,7 @@ import type { CourseState } from '@/lib/guitar/course/progress';
 import { type SkillState, lowerFirst, nextSkill, roadProgress, roadState } from '@/lib/guitar/roads/mastery';
 import { ROADS, type Road, type RoadId } from '@/lib/guitar/roads/roads';
 import type { SkillTry } from '@/lib/guitar/roads/mastery';
-import { CELLULOID, type Celluloid } from '@/lib/guitar/pick';
+import { CELLULOID, type Celluloid, PICK_PATH, PICK_RATIO, PICK_VIEWBOX } from '@/lib/guitar/pick';
 
 /** A progress ring that fills on first show. */
 export function Ring({
@@ -111,58 +111,71 @@ export function RoadCard({ s, href, tag }: { s: RoadSummary; href: string; tag?:
   return (
     <Link
       href={href}
-      className="gtr-press mt-2 flex items-center gap-3 rounded-[22px] bg-gtr-card p-3.5 text-gtr-ink no-underline hover:text-gtr-ink"
+      className="gtr-press mt-2 flex items-center gap-3 rounded-tile bg-gtr-card p-4 text-gtr-ink no-underline hover:text-gtr-ink"
     >
       <Ring value={s.progress} color={CELLULOID[s.road.color]}>
         <RoadGlyph id={s.road.id} />
       </Ring>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
-          <span className="font-display text-[18px] font-extrabold leading-tight">{s.road.title}</span>
-          {tag ? <span className="flex-none text-[12px] font-extrabold text-gtr-muted">{tag}</span> : null}
+          <span className="font-display text-[20px] font-extrabold leading-[1.15]">{s.road.title}</span>
+          {tag ? <span className="flex-none text-[13px] font-semibold text-gtr-muted">{tag}</span> : null}
         </span>
-        <span className="block text-[13px] leading-snug text-gtr-muted">{s.road.blurb}</span>
-        <span className="mt-1 block text-[13px] font-bold">{s.next}</span>
+        <span className="block text-[13px] leading-[1.35] text-gtr-muted">{s.road.blurb}</span>
+        <span className="mt-1 block text-[13px] font-semibold">{s.next}</span>
       </span>
     </Link>
   );
 }
 
-/** A skill on the map: a pick that's filled when mastered, outlined when open, dashed later. */
-export function SkillNode({ st, line, pick, current }: { st: SkillState; line: string; pick: Celluloid; current: boolean }) {
-  const color = CELLULOID[pick];
+/** A pick still to be opened: a dashed outline on the lining. */
+function LaterPick({ size }: { size: number }) {
+  return (
+    <svg width={size} height={Math.round(size * PICK_RATIO)} viewBox={PICK_VIEWBOX} aria-hidden="true" className="flex-none overflow-visible">
+      <path d={PICK_PATH} fill="#EEEAF3" stroke="#615D77" strokeWidth={7} strokeDasharray="12 9" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * A skill on the map, as a list row: a pick in the road's celluloid with a check
+ * when mastered, amber when it's next or fading, white when open, dashed later.
+ * Open skills show a meter of how far up the ladder they are.
+ */
+export function SkillNode({ st, line, pick, current, last = false }: { st: SkillState; line: string; pick: Celluloid; current: boolean; last?: boolean }) {
   const later = st.status === 'later';
+  const mastered = st.status === 'mastered';
   const body = (
     <>
-      <span className="relative flex flex-none">
-        {current ? <span className="absolute -inset-[7px] rounded-full shadow-[0_0_0_3px_rgba(224,148,47,0.5)]" /> : null}
-        {st.status === 'mastered' ? (
-          <Pick size={40} fill={st.fading ? 'soft' : pick} mark="check" />
-        ) : later ? (
-          <Pick size={40} fill="none" dashed stroke="#8E89A3" />
-        ) : (
-          <Pick size={40} fill="card" />
-        )}
-      </span>
+      {later ? (
+        <LaterPick size={30} />
+      ) : (
+        <Pick size={30} fill={st.fading || (current && !mastered) ? 'amber' : mastered ? pick : 'card'} mark={mastered ? 'check' : undefined} />
+      )}
       <span className="min-w-0 flex-1">
-        <span className={`block text-[15px] font-extrabold ${later ? 'text-gtr-muted' : ''}`}>{st.skill.title}</span>
-        <span className="block text-[12.5px] leading-snug text-gtr-muted">{line}</span>
+        <span className="block text-[15px] font-semibold leading-[1.3]">{st.skill.title}</span>
+        <span className="block text-[13px] leading-[1.35] text-gtr-muted">{line}</span>
         {!later ? (
-          <span className="mt-1.5 block h-[5px] w-[140px] overflow-hidden rounded-full bg-gtr-lining">
+          <span className="mt-1.5 block h-1.5 w-[140px] overflow-hidden rounded-full bg-gtr-rule">
             <span
               className="gtr-meter-in block h-full rounded-full"
-              style={{ width: `${Math.round(st.progress * 100)}%`, background: st.fading ? '#E0942F' : color }}
+              style={{ width: `${Math.round(st.progress * 100)}%`, background: CELLULOID[st.fading ? 'amber' : pick] }}
             />
           </span>
         ) : null}
       </span>
-      {!later ? <Icon name="chevron" size={18} className="text-gtr-faint" /> : null}
+      {!later ? <Icon name="chevron" size={16} stroke={2.4} className="flex-none text-gtr-muted" /> : null}
     </>
   );
-  const cls = 'flex min-h-[68px] items-center gap-3 py-1.5';
-  if (later) return <div className={cls}>{body}</div>;
+  const cls = `flex min-h-16 items-center gap-3 px-4 py-2.5 text-gtr-ink ${last ? '' : 'border-b border-gtr-rule'}`;
+  if (later)
+    return (
+      <div className={cls} aria-disabled="true">
+        {body}
+      </div>
+    );
   return (
-    <Link href={`/road/play?id=${st.skill.id}`} className={`gtr-press ${cls} text-gtr-ink no-underline hover:text-gtr-ink`}>
+    <Link href={`/road/play?id=${st.skill.id}`} className={`gtr-press ${cls} no-underline hover:text-gtr-ink`}>
       {body}
     </Link>
   );

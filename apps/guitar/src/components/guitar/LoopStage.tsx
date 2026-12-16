@@ -33,8 +33,8 @@ export function LoopStage({
   const inLoop = beat === null ? 0 : ((beat % total) + total) % total;
   const lap = beat === null ? 0 : Math.floor(beat / total);
   const long = (now?.numberText.length ?? 1) > 2;
-  const big = size === 'lg' ? (long ? 'text-[112px] tracking-[-4px]' : 'text-[180px] tracking-[-8px]') : long ? 'text-[84px] tracking-[-3px]' : 'text-[132px] tracking-[-5px]';
-  const height = size === 'lg' ? 'h-[146px]' : 'h-[106px]';
+  const big = size === 'lg' ? (long ? 'text-[84px] tracking-[-2px]' : 'text-[104px] tracking-[-3px]') : long ? 'text-[68px] tracking-[-2px]' : 'text-[84px] tracking-[-2.5px]';
+  const height = size === 'lg' ? 'h-[90px]' : 'h-[72px]';
 
   if (!now) return null;
 
@@ -42,30 +42,30 @@ export function LoopStage({
     <div>
       <div aria-live="polite" className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <div className={`${height} overflow-hidden font-black leading-[0.8] ${big}`}>
+          <div className={`${height} overflow-hidden font-display font-black leading-[0.85] tabular-nums ${big}`}>
             <span key={`${nowIdx}-${lap}`} className={beat === null ? '' : 'gtr-rise'} aria-label={numberSpeech(now.number)}>
               <NumberLabel chord={now.number} />
             </span>
           </div>
-          <div className="mt-3 h-8 text-2xl font-bold">
+          <div className="mt-2.5 h-[30px] font-display text-[30px] font-extrabold leading-none">
             {showNames ? (
               <span key={`${nowIdx}-${lap}-n`} className={beat === null ? '' : 'gtr-rise'}>
                 {now.name}
               </span>
             ) : (
-              <span className="text-gtr-faint" aria-label="Chord names hidden">
+              <span className="text-gtr-muted" aria-label="Chord names hidden">
                 ?
               </span>
             )}
           </div>
         </div>
         {next && chords.length > 1 ? (
-          <div className="pb-1 text-right text-gtr-muted">
-            <div className="text-sm">then</div>
-            <div className="text-[44px] font-extrabold leading-none tracking-[-1px] text-gtr-faint">
+          <div className="pb-0.5 text-right text-gtr-muted">
+            <div className="text-[13px]">then</div>
+            <div className="font-display text-[44px] font-extrabold leading-none tabular-nums">
               <NumberLabel chord={next.number} />
             </div>
-            <div className="h-5 text-[15px] font-semibold">{showNames ? next.name : ''}</div>
+            <div className="mt-0.5 h-5 text-[15px] font-semibold">{showNames ? next.name : ''}</div>
           </div>
         ) : null}
       </div>
@@ -73,20 +73,24 @@ export function LoopStage({
       <div
         role="img"
         aria-label={`Loop: ${chords.map((c) => c.numberText).join(', ')}${pos ? `. Now on chord ${nowIdx + 1}` : ''}`}
-        className="relative mt-6 grid h-[76px] border-r-[5px] border-gtr-ink"
+        className="relative mt-5 grid h-16"
         style={{ gridTemplateColumns: `repeat(${chords.length}, minmax(0, 1fr))` }}
       >
         {chords.map((c, i) => {
           const on = pos !== null && i === nowIdx;
+          // A Rule divider between bars, dropped beside the lit one.
+          const divider = i > 0 && !on && !(pos !== null && i - 1 === nowIdx);
           return (
             <span
               key={i}
-              className={`flex min-w-0 flex-col justify-center border-l-2 border-gtr-ink pl-3 transition-colors duration-200 ${on ? 'bg-gtr-ink text-white' : ''}`}
+              className={`flex min-w-0 flex-col justify-center gap-1 px-2.5 motion-safe:transition-colors motion-safe:duration-200 ${
+                on ? 'rounded-[12px] bg-gtr-ink text-white' : divider ? 'border-l border-gtr-rule' : ''
+              }`}
             >
-              <span className="truncate text-[26px] font-extrabold leading-none">
+              <span className="truncate font-display text-[26px] font-extrabold leading-none">
                 <NumberLabel chord={c.number} />
               </span>
-              <span className={`truncate text-[13px] ${on ? 'text-gtr-wire' : 'text-gtr-muted'}`}>{showNames ? c.name : ' '}</span>
+              <span className={`truncate text-[13px] ${on ? 'text-white' : 'text-gtr-muted'}`}>{showNames ? c.name : ' '}</span>
             </span>
           );
         })}
@@ -94,7 +98,7 @@ export function LoopStage({
           <span
             key={beat}
             aria-hidden="true"
-            className="gtr-head absolute -bottom-2 -top-2 w-[3px] rounded-sm bg-gtr-amber"
+            className="gtr-head absolute -bottom-1.5 -top-1.5 w-[3px] rounded-sm bg-gtr-amber"
             style={
               {
                 '--from': `${(inLoop / total) * 100}%`,

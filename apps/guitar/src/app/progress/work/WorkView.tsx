@@ -13,21 +13,21 @@ export function WorkView() {
   return (
     <Page className="pb-10 pt-3">
       <ProgressHeader title="What needs work" back="/progress" />
-      <p className="text-[14px] leading-normal text-gtr-text">
+      <p className="mt-2 text-[15px] leading-normal text-gtr-text">
         Spots that keep slipping, worst first. Your Fix rounds come from the top of this list, and a spot drops off once it’s clean again.
       </p>
       {work.length ? (
-        <div className="mt-3 rounded-[22px] bg-gtr-card px-3.5">
+        <div className="mt-3 rounded-tile bg-gtr-card px-4">
           {work.map((s, i) => (
             <WorkRow key={s.id} spot={s} last={i === work.length - 1} />
           ))}
         </div>
       ) : (
-        <p className="mt-3 rounded-[22px] bg-gtr-card px-3.5 py-3 text-[14px] leading-normal text-gtr-text">Nothing needs work right now.</p>
+        <p className="mt-3 rounded-tile bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text">Nothing needs work right now.</p>
       )}
       {better.length ? (
         <Section title="Getting better" note="Since last week">
-          <div className="rounded-[22px] bg-gtr-card px-3.5">
+          <div className="rounded-tile bg-gtr-card px-4">
             {better.map((b, i) => (
               <BetterRow key={b.id} title={b.title} note="Was slipping a week ago, clean now." last={i === better.length - 1} />
             ))}

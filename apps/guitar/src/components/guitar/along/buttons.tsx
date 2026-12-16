@@ -4,10 +4,17 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ChangeListenerState } from '@/lib/listen/useChangeListener';
 
+/** The one primary action: 64 tall, Ink, Gabarito 22, in the thumb zone. */
 export const PRIMARY =
-  'gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[20px] font-extrabold text-white no-underline hover:text-white disabled:opacity-40';
+  'gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink px-6 font-display text-[22px] font-extrabold text-white no-underline hover:bg-gtr-text hover:text-white disabled:opacity-40';
 
-export const SOFT = 'gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-soft font-display text-[18px] font-extrabold text-gtr-ink';
+/** A secondary action: 64 tall, Card with a 2 px Rule border, Lexend 15/600. */
+export const SOFT =
+  'gtr-press flex h-16 w-full items-center justify-center gap-2 rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink no-underline hover:border-gtr-ink hover:text-gtr-ink disabled:opacity-40';
+
+/** A lesser action: a 44 pill, centered under the primary. */
+const LESSER =
+  'gtr-press inline-flex h-11 items-center justify-center self-center rounded-full border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink no-underline hover:border-gtr-ink hover:text-gtr-ink';
 
 export function MicIcon() {
   return (
@@ -20,11 +27,7 @@ export function MicIcon() {
 
 export function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-text underline decoration-gtr-rule2 underline-offset-[3px]"
-    >
+    <button type="button" onClick={onClick} className={LESSER}>
       {children}
     </button>
   );
@@ -32,10 +35,7 @@ export function TextButton({ onClick, children }: { onClick: () => void; childre
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-text underline decoration-gtr-rule2 underline-offset-[3px]"
-    >
+    <Link href={href} className={LESSER}>
       {children}
     </Link>
   );
@@ -67,7 +67,7 @@ export function ListenButtons({
     );
   }
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-3">
       {latencyMs === null ? (
         <Link href="/timing" className={PRIMARY}>
           Set up timing first
@@ -87,7 +87,7 @@ export function ListenButtons({
 export function MicProblem({ state }: { state: ChangeListenerState }) {
   if (state !== 'denied' && state !== 'no-mic' && state !== 'unsupported' && state !== 'failed') return null;
   return (
-    <p role="alert" className="mt-3 text-[15px] font-semibold text-gtr-mistake">
+    <p role="alert" className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
       {state === 'denied'
         ? 'The browser blocked the mic. Allow it for this site in your browser settings, or play without it.'
         : state === 'no-mic'
@@ -97,26 +97,39 @@ export function MicProblem({ state }: { state: ChangeListenerState }) {
   );
 }
 
-/** Header: back, the title, and something on the right. */
-export function AlongHeader({ title, back, onBack, right }: { title: string; back?: string; onBack?: () => void; right?: ReactNode }) {
+/** Header: back as a 48 round target, a centered Gabarito 22 title, and something on the right. */
+export function AlongHeader({
+  title,
+  back,
+  onBack,
+  right,
+  backLabel = 'Back',
+}: {
+  title: string;
+  back?: string;
+  onBack?: () => void;
+  right?: ReactNode;
+  backLabel?: string;
+}) {
   const arrow = (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M15 5l-7 7 7 7" />
     </svg>
   );
+  const cls = '-ml-3 flex h-12 w-12 flex-none items-center justify-center rounded-full text-gtr-ink';
   return (
-    <div className="flex min-h-[52px] items-center gap-2">
+    <div className="grid min-h-12 grid-cols-[minmax(48px,auto)_1fr_minmax(48px,auto)] items-center gap-2">
       {onBack ? (
-        <button type="button" aria-label="Back" onClick={onBack} className="-ml-2.5 flex h-11 w-11 flex-none items-center justify-center text-gtr-ink">
+        <button type="button" aria-label={backLabel} onClick={onBack} className={cls}>
           {arrow}
         </button>
       ) : (
-        <Link href={back ?? '/'} aria-label="Back" className="-ml-2.5 flex h-11 w-11 flex-none items-center justify-center text-gtr-ink">
+        <Link href={back ?? '/'} aria-label={backLabel} className={cls}>
           {arrow}
         </Link>
       )}
-      <h1 className="min-w-0 flex-1 truncate font-display text-[22px] font-extrabold">{title}</h1>
-      {right}
+      <h1 className="min-w-0 truncate text-center font-display text-[22px] font-extrabold">{title}</h1>
+      <span className="flex justify-end">{right}</span>
     </div>
   );
 }

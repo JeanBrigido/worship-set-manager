@@ -1,9 +1,10 @@
 'use client';
 
 import { INLAY_FRETS, STRING_LABELS, STRING_LETTERS, countUpFrom, fretMidi, pcLabel, pcNames } from '@wsm/theory';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pick } from '@/components/guitar/Pick';
-import { PrimaryButton, Tile } from '@/components/guitar/ui';
+import { BottomZone, Feedback, HintButton, SlideGroup, Switch, answerBase, toneClass } from '@/components/guitar/quiz/kit';
+import { PillButton, PrimaryButton, SecondaryButton } from '@/components/guitar/ui';
 import { playNote } from '@/lib/guitar/audio/engine';
 import {
   FRET_LEVELS,
@@ -67,6 +68,7 @@ export function FretDrill({
   onStreak,
   playable = false,
   onMic,
+  aside,
 }: {
   embedded?: boolean;
   /** Only these items, with no level tabs. */
@@ -77,6 +79,8 @@ export function FretDrill({
   playable?: boolean;
   /** The mic's state, for the page's top bar. */
   onMic?: (m: FretMic) => void;
+  /** A coach note above the thumb zone. */
+  aside?: ReactNode;
 }) {
   const [stats, setStats] = useState<Record<string, ItemStat> | null>(null);
   const [levelId, setLevelId] = useState<FretLevelId | null>(null);
@@ -99,6 +103,7 @@ export function FretDrill({
   const shownAt = useRef(0);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recorder = usePracticeRecorder('fretboard', !embedded);
+  const soundId = useId();
 
   useEffect(() => {
     setSound(localStorage.getItem(SOUND_PREF) !== 'off');
@@ -257,21 +262,26 @@ export function FretDrill({
     } else playMarks.push({ string: q.string, fret: at, kind: 'target' });
   }
 
+  let lead = '';
   let feedback: string;
   if (!answered) {
+    if (hint) lead = 'Hint:';
     feedback = hint
-      ? `Hint: ${fretHint(itemId)}`
+      ? fretHint(itemId)
       : level.id === 'strings'
         ? 'Low to high: E, A, D, G, B, E. “Eric Ate Dynamite, Good Bye Eric.”'
         : 'Use the dots on frets 3, 5 and 7 as landmarks, then count up from the nearest one.';
   } else if (right) {
-    feedback = `Yes, ${answerName}. ${(lastMs! / 1000).toFixed(1)} seconds.`;
+    lead = `Yes, ${answerName}.`;
+    feedback = `${(lastMs! / 1000).toFixed(1)} seconds.`;
   } else if (level.id === 'strings') {
-    feedback = `It’s the ${STRING_LABELS[q.string]} string. Count from the thickest: E, A, D, G, B, E.`;
+    lead = `It’s the ${STRING_LABELS[q.string]} string.`;
+    feedback = 'Count from the thickest: E, A, D, G, B, E.';
   } else {
     const path = countUpFrom(q.string, q.fret!);
     const start = path.from === 0 ? 'the open string' : `fret ${path.from}`;
-    feedback = `It’s ${answerName}. Count up the ${STRING_LABELS[q.string]} string from ${start}: ${path.steps.join(', ')}.`;
+    lead = `It’s ${answerName}.`;
+    feedback = `Count up the ${STRING_LABELS[q.string]} string from ${start}: ${path.steps.join(', ')}.`;
   }
 
   const learned = Math.round(mastery(level.items, stats) * level.items.length);
@@ -279,46 +289,47 @@ export function FretDrill({
   const micProblem = mic.state === 'denied' || mic.state === 'no-mic' || mic.state === 'unsupported' || mic.state === 'failed' ? mic.state : null;
   const said = verdict ? verdictText(verdict, target) : null;
   const playHeader = q.fret === null;
+  const micIcon = (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       {!embedded ? null : (
-        <p className="text-sm text-gtr-muted" aria-live="polite">
+        <p className="text-[13px] text-gtr-muted" aria-live="polite">
           {streak} in a row
         </p>
       )}
       {focus ? null : (
-        <ol aria-label="Levels" className="mt-1.5 flex gap-0.5 rounded-full bg-gtr-card p-1">
-          {FRET_LEVELS.map((l, i) => {
-            const open = levelUnlocked(i, stats);
-            const done = mastery(l.items, stats) >= UNLOCK_AT;
-            const current = l.id === level.id;
-            return (
-              <li key={l.id} className="flex-1">
-                <button
-                  type="button"
-                  disabled={!open}
-                  aria-current={current ? 'step' : undefined}
-                  onClick={() => setLevelId(l.id)}
-                  className={`flex h-9 w-full items-center justify-center gap-1 rounded-full text-[13px] transition-colors ${
-                    current ? 'bg-gtr-ink font-bold text-white' : open ? 'font-semibold text-gtr-text' : 'font-semibold text-gtr-faint'
-                  }`}
-                >
-                  {done ? (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-label="mastered">
-                      <path d="M5 12l5 5 9-10" />
-                    </svg>
-                  ) : null}
-                  {l.name}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        <SlideGroup
+          label="Levels"
+          kind="step"
+          className="mt-1"
+          textClass="text-[14px]"
+          value={level.id}
+          onChange={(id) => setLevelId(id)}
+          options={FRET_LEVELS.map((l, i) => ({
+            value: l.id,
+            disabled: !levelUnlocked(i, stats),
+            label: (
+              <>
+                {mastery(l.items, stats) >= UNLOCK_AT ? (
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-label="mastered">
+                    <path d="M5 12l5 5 9-10" />
+                  </svg>
+                ) : null}
+                {l.name}
+              </>
+            ),
+          }))}
+        />
       )}
 
-      <div className="mt-2.5 flex items-center justify-between gap-3">
-        <div className="text-[13px] leading-normal text-gtr-muted">
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="text-[13px] leading-[1.5] text-gtr-muted">
           {focus ? null : (
             <div>
               {learned} of {level.items.length} learned
@@ -326,74 +337,66 @@ export function FretDrill({
             </div>
           )}
           {embedded ? null : (
-            <div className="flex items-center gap-1.5" aria-live="polite">
+            <div className="flex items-center gap-1.5 whitespace-nowrap" aria-live="polite">
               <Pick size={14} fill="mint" />
-              <b className="font-semibold text-gtr-ink">{streak}</b> in a row
-              {avg !== null ? <span className="ml-1">· avg {avg.toFixed(1)} s</span> : null}
+              <span>
+                <b className="font-semibold text-gtr-ink">{streak}</b> in a row
+                {avg !== null ? ` · avg ${avg.toFixed(1)} s` : ''}
+              </span>
             </div>
           )}
         </div>
         {playable ? (
-          <div role="radiogroup" aria-label="How to answer" className="flex flex-none gap-0.5 rounded-full bg-gtr-card p-1">
-            {(['name', 'play'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={mode === m}
-                onClick={() => switchMode(m)}
-                className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] font-bold transition-colors ${
-                  mode === m ? 'bg-gtr-ink text-white' : 'text-gtr-text'
-                }`}
-              >
-                {m === 'play' ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-                    <rect x="9" y="3" width="6" height="11" rx="3" />
-                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                  </svg>
-                ) : null}
-                {m === 'play' ? 'Play it' : 'Name it'}
-              </button>
-            ))}
-          </div>
+          <SlideGroup
+            label="How to answer"
+            kind="radio"
+            className="w-[200px] flex-none"
+            value={mode}
+            onChange={switchMode}
+            options={[
+              { value: 'name', label: 'Name it' },
+              { value: 'play', label: <>{micIcon}Play it</> },
+            ]}
+          />
         ) : null}
       </div>
 
-      {play ? (
-        <div className="mt-3.5">
-          <div className="text-sm text-gtr-muted">
-            {playHeader ? `Play the open${q.string === 0 ? ' low' : q.string === 5 ? ' high' : ''}` : 'Play'}
-          </div>
-          <h2 className="flex items-baseline gap-2 whitespace-nowrap" aria-label={playHeader ? `Play the open ${STRING_LABELS[q.string]} string` : `Play ${pcLabel(q.answerPc)} on the ${STRING_LABELS[q.string]} string`}>
-            <span className="font-display text-[64px] font-black leading-[0.9]">{playHeader ? STRING_LETTERS[q.string] : pcNames(q.answerPc).sharp}</span>
-            <span className="font-display text-xl font-extrabold">{playHeader ? 'string' : `on the ${STRING_LABELS[q.string]} string`}</span>
-          </h2>
-        </div>
-      ) : (
-        <div className="mt-4 flex items-baseline justify-between">
-          <h2 className="font-display text-[26px] font-extrabold tracking-[-0.4px]">{level.question}</h2>
-        </div>
-      )}
+      <section className="mt-3 rounded-tile bg-gtr-card p-4">
+        {play ? (
+          <>
+            <p className="text-[13px] text-gtr-muted">{playHeader ? `Play the open${q.string === 0 ? ' low' : q.string === 5 ? ' high' : ''}` : 'Play'}</p>
+            <h2
+              className="flex items-baseline gap-2 whitespace-nowrap"
+              aria-label={playHeader ? `Play the open ${STRING_LABELS[q.string]} string` : `Play ${pcLabel(q.answerPc)} on the ${STRING_LABELS[q.string]} string`}
+            >
+              <span className="font-display text-[68px] font-black leading-[0.9]">{playHeader ? STRING_LETTERS[q.string] : pcNames(q.answerPc).sharp}</span>
+              <span className="font-display text-[22px] font-extrabold">{playHeader ? 'string' : `on the ${STRING_LABELS[q.string]} string`}</span>
+            </h2>
+          </>
+        ) : (
+          <h2 className="font-display text-[22px] font-extrabold leading-[1.15]">{level.question}</h2>
+        )}
 
-      <Neck
-        string={q.string}
-        fret={q.fret}
-        answered={play ? solved : answered}
-        right={play ? solved : right}
-        numbersOnTop={level.id === 'strings'}
-        label={!play && answered ? (level.id === 'strings' ? STRING_LETTERS[q.string]! : pcNames(q.answerPc).sharp) : ''}
-        play={play}
-        marks={playMarks}
-      />
+        <Neck
+          string={q.string}
+          fret={q.fret}
+          answered={play ? solved : answered}
+          right={play ? solved : right}
+          numbersOnTop={level.id === 'strings'}
+          label={!play && answered ? (level.id === 'strings' ? STRING_LETTERS[q.string]! : pcNames(q.answerPc).sharp) : ''}
+          play={play}
+          marks={playMarks}
+        />
+      </section>
 
       {play ? (
         <>
           {listening ? (
-            <div aria-live="polite" className="mt-3 flex min-h-[66px] items-start gap-3">
+            <div aria-live="polite" className="mt-3 flex min-h-[72px] items-start gap-3">
               {said && verdict ? (
                 <Pick
                   key={`${verdict.heard.time}`}
-                  size={34}
+                  size={40}
                   fill={verdict.kind === 'right' ? 'mint' : 'amber'}
                   mark={verdict.kind === 'right' ? 'check' : undefined}
                   tilt={verdict.kind === 'right' ? undefined : 'right'}
@@ -401,8 +404,8 @@ export function FretDrill({
                 />
               ) : null}
               <div>
-                <div className="font-display text-[26px] font-extrabold leading-[1.05]">{said ? said.title : hint ? 'Hint' : 'Pick it once'}</div>
-                <p className="mt-1 text-[15px] leading-snug text-gtr-text">
+                <div className="font-display text-[30px] font-extrabold leading-[1.05]">{said ? said.title : hint ? 'Hint' : 'Pick it once'}</div>
+                <p className="mt-1 text-[15px] leading-[1.45] text-gtr-text">
                   {said
                     ? `${said.detail}${verdict?.kind === 'right' && lastMs !== null && cleanFirst && !hint ? ` ${(lastMs / 1000).toFixed(1)} seconds.` : ''}`
                     : hint
@@ -412,118 +415,108 @@ export function FretDrill({
               </div>
             </div>
           ) : micProblem ? (
-            <Tile className="mt-3 text-[15px] leading-snug">
-              <p>{MIC_TEXT[micProblem]}</p>
-              <div className="mt-3 flex gap-4">
-                {micProblem === 'denied' || micProblem === 'failed' ? (
-                  <button type="button" onClick={() => void startMic()} className="min-h-11 font-bold text-gtr-ink">
-                    Try again
-                  </button>
-                ) : null}
-                <button type="button" onClick={() => switchMode('name')} className="min-h-11 font-bold text-gtr-ink">
-                  Name it instead
-                </button>
+            <div className="mt-3 rounded-tile bg-gtr-card px-4 py-3">
+              <p className="flex items-start gap-2 text-[15px] leading-[1.45] text-gtr-text">
+                <span className="mt-0.5 flex-none text-gtr-muted">{micIcon}</span>
+                {MIC_TEXT[micProblem]}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {micProblem === 'denied' || micProblem === 'failed' ? <PillButton onClick={() => void startMic()}>Try again</PillButton> : null}
+                <PillButton onClick={() => switchMode('name')}>Name it instead</PillButton>
               </div>
-            </Tile>
+            </div>
           ) : (
-            <Tile className="mt-3 text-[15px] leading-snug">Find the note and pick it. The app listens and tells you if it’s right, so you don’t tap an answer.</Tile>
+            <p className="mt-3 rounded-tile bg-gtr-card px-4 py-3 text-[15px] leading-[1.45] text-gtr-text">
+              Find the note and pick it. The app listens and tells you if it’s right, so you don’t tap an answer.
+            </p>
           )}
-          {listening && !said && !hint && q.fret !== null ? (
-            <button type="button" onClick={() => setHint(true)} className="-mt-1 mb-1 flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-ink">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
-              </svg>
-              Show a hint
-            </button>
-          ) : null}
+          {listening && !said && !hint && q.fret !== null ? <HintButton onClick={() => setHint(true)} className="mt-3" /> : null}
           {listening ? (
-            <div className="mt-3 flex gap-2.5">
-              <button type="button" onClick={() => next(itemId)} className="gtr-press h-14 flex-1 rounded-btn bg-gtr-soft font-display text-lg font-extrabold text-gtr-ink">
+            <div className="mt-3 flex gap-3">
+              <SecondaryButton onClick={() => next(itemId)} className="flex-1">
                 {solved ? 'Next note' : 'Skip'}
-              </button>
-              <button
-                type="button"
-                onClick={hearIt}
-                className="gtr-press flex h-14 flex-1 items-center justify-center gap-2 rounded-btn bg-gtr-soft font-display text-lg font-extrabold text-gtr-ink"
-              >
+              </SecondaryButton>
+              <SecondaryButton onClick={hearIt} className="flex-1">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7" />
                 </svg>
                 Hear it
-              </button>
+              </SecondaryButton>
             </div>
-          ) : micProblem ? null : (
-            <PrimaryButton className="mt-4 w-full" disabled={mic.state === 'starting'} onClick={() => void startMic()}>
-              {mic.state === 'starting' ? 'Turning on the mic…' : 'Turn on the mic'}
-            </PrimaryButton>
-          )}
+          ) : null}
         </>
       ) : (
         <>
-      <p aria-live="polite" className={`mt-3.5 min-h-[42px] text-[15px] leading-snug ${!answered ? (hint ? 'text-gtr-ink' : 'text-gtr-muted') : right ? 'text-gtr-ink' : 'text-gtr-mistake'}`}>
-        {feedback}
-      </p>
-      {!answered && !hint && level.id !== 'strings' ? (
-        <button type="button" onClick={() => setHint(true)} className="-mt-1 mb-1 flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-ink">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
-          </svg>
-          Show a hint
-        </button>
-      ) : null}
+          <div className={`mt-3 grid gap-2 ${answers.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
+            {answers.map((pc) => {
+              const names = pcNames(pc);
+              const tone = answered && pc === q.answerPc ? 'answer' : answered && pc === picked && !right ? 'wrong' : 'idle';
+              return (
+                <button
+                  key={pc}
+                  type="button"
+                  onClick={() => answer(pc)}
+                  aria-disabled={answered}
+                  aria-label={names.flat ? `${names.sharp} or ${names.flat}` : names.sharp}
+                  className={`${answerBase} h-16 ${toneClass(tone)}`}
+                >
+                  <span className="font-display text-[22px] font-extrabold">{names.sharp}</span>
+                  {names.flat ? <span className={`mt-0.5 text-[13px] font-semibold ${tone === 'answer' ? 'text-white' : 'text-gtr-muted'}`}>{names.flat}</span> : null}
+                </button>
+              );
+            })}
+          </div>
 
-      <div className={`mt-2 grid gap-2 ${answers.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
-        {answers.map((pc) => {
-          const names = pcNames(pc);
-          const isAnswer = answered && pc === q.answerPc;
-          const wrongPick = answered && pc === picked && !right;
-          return (
-            <button
-              key={pc}
-              type="button"
-              onClick={() => answer(pc)}
-              aria-label={names.flat ? `${names.sharp} or ${names.flat}` : names.sharp}
-              className={`gtr-press flex h-12 flex-col items-center justify-center rounded-xl border-[1.5px] leading-none ${
-                isAnswer
-                  ? 'border-gtr-ink bg-gtr-ink text-white'
-                  : wrongPick
-                    ? 'border-gtr-mistake text-gtr-mistake'
-                    : 'border-gtr-rule2 bg-white text-gtr-ink'
-              }`}
-            >
-              <span className="text-[17px] font-bold">{names.sharp}</span>
-              {names.flat ? <span className={`mt-0.5 text-[11px] font-semibold ${isAnswer ? 'text-white/80' : 'text-gtr-muted'}`}>{names.flat}</span> : null}
-            </button>
-          );
-        })}
-      </div>
+          <Feedback mark={!answered ? null : right ? 'hit' : 'miss'} lead={lead}>
+            {feedback}
+          </Feedback>
+          {!answered && !hint && level.id !== 'strings' ? <HintButton onClick={() => setHint(true)} className="mt-1" /> : null}
 
-      <div className="mt-3.5 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => next(itemId)}
-          className={`gtr-press h-14 flex-1 rounded-btn text-[17px] font-display font-extrabold ${answered && !right ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
-        >
-          {answered ? 'Next note' : 'Skip'}
-        </button>
-        <button
-          type="button"
-          aria-pressed={sound}
-          onClick={() => {
-            const on = !sound;
-            setSound(on);
-            localStorage.setItem(SOUND_PREF, on ? 'on' : 'off');
-          }}
-          className={`h-14 rounded-btn px-4 text-sm font-semibold ${sound ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
-        >
-          {sound ? 'Sound on' : 'Sound off'}
-        </button>
-      </div>
+          <div className="mt-3 flex gap-3">
+            {answered && !right ? (
+              <PrimaryButton onClick={() => next(itemId)} className="flex-1">
+                Next note
+              </PrimaryButton>
+            ) : (
+              <SecondaryButton onClick={() => next(itemId)} className="flex-1">
+                {answered ? 'Next note' : 'Skip'}
+              </SecondaryButton>
+            )}
+            <div className="flex h-16 flex-none items-center gap-3 rounded-btn bg-gtr-card pl-4 pr-3">
+              <span id={soundId} className="text-[15px] font-semibold">
+                Sound
+              </span>
+              <Switch
+                on={sound}
+                labelledBy={soundId}
+                onChange={(on) => {
+                  setSound(on);
+                  localStorage.setItem(SOUND_PREF, on ? 'on' : 'off');
+                }}
+              />
+            </div>
+          </div>
         </>
       )}
+
+      {aside ? <div className="mt-6">{aside}</div> : null}
+
+      {play && !listening && !micProblem ? (
+        <BottomZone>
+          <PrimaryButton className="self-stretch" disabled={mic.state === 'starting'} onClick={() => void startMic()}>
+            {mic.state === 'starting' ? 'Turning on the mic…' : 'Turn on the mic'}
+          </PrimaryButton>
+        </BottomZone>
+      ) : null}
     </div>
   );
 }
+
+/** Neck geometry: a 36 px label column, a 24 px head row, eight 30 px fret rows. */
+const LABEL_W = 36;
+const HEAD_H = 24;
+const ROW_H = 30;
+const stringX = (s: number) => `calc(${LABEL_W}px + (100% - ${LABEL_W}px) * ${((s + 0.5) / 6).toFixed(4)})`;
 
 /** A vertical neck: strings as columns (low E on the left), frets as rows, nut on top. */
 function Neck({
@@ -550,83 +543,91 @@ function Neck({
   const shown = marks.length ? marks.map((m) => m.fret) : [fret ?? 0];
   const first = shown.every((f) => f <= 7) ? 0 : 5;
   const rows = Array.from({ length: 8 }, (_, i) => first + i);
-  const dotColor = answered && !right ? 'bg-gtr-mistake' : 'bg-gtr-amber';
   const where = fret === null ? `the ${STRING_LABELS[string]} string` : fret === 0 ? `the open ${STRING_LABELS[string]} string` : `the ${STRING_LABELS[string]} string at fret ${fret}`;
   // Play it asks for a fretted note on a named string: that string glows. For
   // string names it asks which string, so nothing glows.
   const glow = play ? (fret !== null ? string : -1) : fret === null ? string : -1;
+  const rowY = (f: number) => HEAD_H + (f - first) * ROW_H;
+  const neckH = rows.length * ROW_H;
+  // The dot: Amber while asked, Mint when you named it, Ink with the answer when you didn't.
+  const dot = !answered ? 'bg-gtr-amber' : right ? 'bg-gtr-mint text-gtr-ink' : 'bg-gtr-ink text-white';
 
   return (
     <div
       role="img"
       aria-label={play ? `Neck, frets ${rows[0]} to ${rows[rows.length - 1]}` : `Neck, frets ${rows[0]} to ${rows[rows.length - 1]}, marking ${where}`}
-      className="mt-3 rounded-tile bg-gtr-card px-3 pb-2 pt-3"
+      className="relative mt-3"
+      style={{ height: HEAD_H + neckH + 4 }}
     >
-      <div className="grid pb-1.5" style={{ gridTemplateColumns: '30px repeat(6, minmax(0, 1fr))' }}>
-        <span />
-        {STRING_LETTERS.map((n, i) => {
-          const hidden = numbersOnTop && !answered;
-          return (
-            <span key={i} className={`text-center text-sm font-extrabold ${i === string && !hidden && (glow === i || answered || !play) ? 'text-gtr-ink' : 'text-gtr-faint'}`}>
+      {glow >= 0 ? (
+        <span aria-hidden="true" className="gtr-glow absolute w-2.5 -translate-x-1/2 rounded-full bg-gtr-amber" style={{ left: stringX(glow), top: HEAD_H, height: neckH }} />
+      ) : null}
+      {rows.map((f, r) => (
+        <span key={f}>
+          <span className="absolute left-0 flex items-center text-[13px] text-gtr-muted" style={{ top: rowY(f), height: ROW_H }}>
+            {f === 0 ? 'open' : f}
+          </span>
+          {r === 0 && f !== 0 ? <span aria-hidden="true" className="absolute right-0 h-0.5 bg-gtr-rule" style={{ left: LABEL_W, top: HEAD_H - 1 }} /> : null}
+          {f === 0 ? (
+            <span aria-hidden="true" className="absolute right-0 z-[1] h-1.5 rounded-sm bg-gtr-ink" style={{ left: LABEL_W, top: rowY(f) + ROW_H - 3 }} />
+          ) : (
+            <span aria-hidden="true" className="absolute right-0 h-0.5 bg-gtr-rule" style={{ left: LABEL_W, top: rowY(f) + ROW_H - 1 }} />
+          )}
+          {INLAY_FRETS.includes(f) && f > 0
+            ? (f === 12 ? [1 / 3, 2 / 3] : [0.5]).map((k) => (
+                <span
+                  key={k}
+                  aria-hidden="true"
+                  className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gtr-rule"
+                  style={{ left: `calc(${LABEL_W}px + (100% - ${LABEL_W}px) * ${k})`, top: rowY(f) + ROW_H / 2 }}
+                />
+              ))
+            : null}
+        </span>
+      ))}
+      {STRING_LETTERS.map((n, i) => {
+        const hidden = numbersOnTop && !answered;
+        const strong = i === string && !hidden && (glow === i || answered || !play);
+        return (
+          <span key={i}>
+            <span
+              className={`absolute top-0 -translate-x-1/2 font-display text-[14px] font-extrabold leading-[18px] ${strong ? 'text-gtr-ink' : 'text-gtr-muted'}`}
+              style={{ left: stringX(i) }}
+            >
               {hidden ? 6 - i : n}
             </span>
-          );
-        })}
-      </div>
-      {rows.map((f) => {
-        const nut = f === 0;
-        const inlay = INLAY_FRETS.includes(f) && f > 0;
-        return (
-          <div
-            key={f}
-            className="relative grid"
-            style={{
-              gridTemplateColumns: '30px repeat(6, minmax(0, 1fr))',
-              height: 33,
-              borderBottom: nut ? '6px solid #1E1B2E' : '1.5px solid #C9C2D6',
-              borderTop: f === first && !nut ? '1.5px solid #C9C2D6' : undefined,
-            }}
-          >
-            <span className="flex items-center text-xs text-gtr-muted">{nut ? 'open' : f}</span>
-            {inlay ? (
-              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[30px] right-0 flex items-center justify-center gap-[33%]">
-                <span className="h-2.5 w-2.5 rounded-full bg-gtr-rule" />
-                {f === 12 ? <span className="h-2.5 w-2.5 rounded-full bg-gtr-rule" /> : null}
-              </span>
-            ) : null}
-            {[0, 1, 2, 3, 4, 5].map((s) => {
-              const hit = !play && fret !== null && s === string && f === fret;
-              const lit = s === glow;
-              const mark = marks.find((m) => m.string === s && m.fret === f);
-              return (
-                <span key={s} className="relative flex items-center justify-center">
-                  {lit ? <span className="gtr-glow absolute inset-y-0 left-1/2 w-2 -translate-x-1/2 rounded bg-gtr-amber" /> : null}
-                  <span className="absolute inset-y-0 left-1/2 -translate-x-1/2 bg-gtr-ink" style={{ width: `${(3 - s * 0.35).toFixed(2)}px` }} />
-                  {hit ? (
-                    <span
-                      key={answered ? 'a' : 'q'}
-                      className={`relative flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-extrabold text-white ${dotColor} ${answered ? 'gtr-pop' : ''}`}
-                    >
-                      {label}
-                    </span>
-                  ) : null}
-                  {mark ? (
-                    <span key={`${mark.kind}-${f}`} className={`relative ${mark.kind === 'target' ? 'gtr-pop' : 'gtr-drop'}`}>
-                      {mark.kind === 'right' ? (
-                        <Pick size={30} fill="mint" mark="check" label="Right here" />
-                      ) : mark.kind === 'heard' ? (
-                        <Pick size={30} fill="amber" tilt="right" label="What you played" />
-                      ) : (
-                        <Pick size={30} fill="card" dashed stroke="#1E1B2E" label="The note to play" />
-                      )}
-                    </span>
-                  ) : null}
-                </span>
-              );
-            })}
-          </div>
+            <span
+              aria-hidden="true"
+              className="absolute -translate-x-1/2 rounded-full bg-gtr-rule"
+              style={{ left: stringX(i), top: HEAD_H, height: neckH, width: Number((3 - i * 0.3).toFixed(1)) }}
+            />
+          </span>
         );
       })}
+      {!play && fret !== null && fret >= first && fret < first + rows.length ? (
+        <span
+          key={answered ? 'a' : 'q'}
+          className={`absolute z-[2] flex h-8 w-8 items-center justify-center rounded-full font-display text-[13px] font-extrabold ${dot} ${answered ? 'gtr-pop' : ''}`}
+          style={{ left: stringX(string), top: rowY(fret) + ROW_H / 2, marginLeft: -16, marginTop: -16 }}
+        >
+          {label}
+        </span>
+      ) : null}
+      {marks.map((m) => (
+        <span
+          key={`${m.kind}-${m.fret}`}
+          className={`absolute z-[2] ${m.kind === 'target' ? 'gtr-pop' : 'gtr-drop'}`}
+          style={{ left: stringX(m.string), top: rowY(m.fret) + ROW_H / 2, marginLeft: -15, marginTop: -17 }}
+        >
+          {m.kind === 'right' ? (
+            <Pick size={30} fill="mint" mark="check" label="Right here" />
+          ) : m.kind === 'heard' ? (
+            <Pick size={30} fill="amber" tilt="right" label="What you played" />
+          ) : (
+            <Pick size={30} fill="card" dashed stroke="#1E1B2E" label="The note to play" />
+          )}
+        </span>
+      ))}
     </div>
   );
 }

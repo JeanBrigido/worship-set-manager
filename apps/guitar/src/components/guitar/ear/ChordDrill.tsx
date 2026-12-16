@@ -1,14 +1,15 @@
 'use client';
 
 import { CHORD_LEVELS, type ChordRound, type Key, chordRound, formatChord, keyName, numberToChord, parseKey, parseNumber } from '@wsm/theory';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { stopAllSound } from '@/lib/guitar/audio/engine';
 import { playChordRound } from '@/lib/guitar/audio/earSounds';
 import { explainNumber } from '@/lib/guitar/explain';
 import { useEarLevel } from '@/lib/guitar/practice/earLevels';
 import { recordChordAnswers } from '@/lib/guitar/practice/earStats';
 import { NumberLabel } from '../Chart';
-import { Feedback, LevelLine, NextButton, ORDINALS, PlayCircle } from './parts';
+import { Feedback, QuestionCard, answerBase, toneClass } from '@/components/guitar/quiz/kit';
+import { EarActions, ORDINALS, levelLine } from './parts';
 
 /**
  * Chord numbers: four chords play; name the ones marked with a question
@@ -20,7 +21,7 @@ const KEYS = ['G', 'D', 'A', 'E', 'C', 'Bb', 'F'];
 
 const num = (n: string) => parseNumber(n)!;
 
-export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (correct: boolean, level: number, key: string) => void }) {
+export function ChordDrill({ startKey, onAnswer, aside }: { startKey: Key; onAnswer: (correct: boolean, level: number, key: string) => void; aside?: ReactNode }) {
   const { level, record } = useEarLevel('chords', CHORD_LEVELS.length);
   const [key, setKey] = useState(startKey);
   const [round, setRound] = useState<ChordRound>(() => chordRound(1, startKey, Math.random));
@@ -93,71 +94,68 @@ export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
   const name = (n: string) => formatChord(numberToChord(num(n), key), 'unicode');
 
   return (
-    <div>
-      <h2 className="mt-6 text-[26px] font-extrabold leading-[1.15] tracking-[-0.6px]">{question}</h2>
-      <LevelLine
-        level={level}
-        max={CHORD_LEVELS.length}
-        label={lv.label}
-        extra={round.reference ? `A 1 chord plays first. Key of ${keyName(key, 'unicode')}.` : `Key of ${keyName(key, 'unicode')}.`}
-        moved={moved}
-      />
-
-      <div role="img" aria-label={`Four chords: ${round.numbers.map((n, i) => (round.ask.includes(i) && !done ? 'unknown' : n)).join(', ')}`} className="mt-5 grid h-[84px] grid-cols-4 border-r-[5px] border-gtr-ink">
-        {round.numbers.map((n, i) => {
-          const asked = round.ask.includes(i);
-          const given = answers[i];
-          const current = i === pending && started;
-          const show = !asked || done;
-          const wrong = asked && done && given !== n;
-          const right = asked && done && given === n;
-          return (
-            <span key={i} className="flex items-center justify-center border-l-2 border-gtr-ink px-1.5">
-              <span
-                className={`flex h-16 w-full flex-col items-center justify-center rounded-[10px] border-2 ${
-                  right ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake' : current ? 'border-dashed border-gtr-ink' : asked ? 'border-dashed border-gtr-wire' : 'border-transparent'
-                }`}
-              >
-                {show ? (
-                  <>
-                    <NumberLabel chord={num(n)} className={`text-[26px] font-black leading-none ${asked ? 'gtr-pop' : ''}`} />
-                    <span className={`text-[13px] ${right ? 'text-white/80' : 'text-gtr-muted'}`}>{name(n)}</span>
-                  </>
-                ) : given ? (
-                  <NumberLabel chord={num(given)} className="text-[26px] font-black leading-none text-gtr-ink" />
+    <div className="flex flex-1 flex-col">
+      <QuestionCard
+        title={question}
+        lineLive
+        line={levelLine({
+          level,
+          max: CHORD_LEVELS.length,
+          label: lv.label,
+          extra: round.reference ? `A 1 chord plays first. Key of ${keyName(key, 'unicode')}.` : `Key of ${keyName(key, 'unicode')}.`,
+          moved,
+        })}
+      >
+        <div
+          role="img"
+          aria-label={`Four chords: ${round.numbers.map((n, i) => (round.ask.includes(i) && !done ? 'unknown' : n)).join(', ')}`}
+          className="mt-3 grid grid-cols-4 overflow-hidden rounded-btn border-2 border-gtr-rule"
+        >
+          {round.numbers.map((n, i) => {
+            const asked = round.ask.includes(i);
+            const given = answers[i];
+            const current = i === pending && started;
+            const right = asked && done && given === n;
+            return (
+              <span key={i} className={`flex h-[72px] items-center justify-center px-1 ${i < 3 ? 'border-r border-gtr-rule' : ''}`}>
+                {!asked ? (
+                  <span className="flex flex-col items-center">
+                    <NumberLabel chord={num(n)} className="font-display text-[26px] font-extrabold leading-none" />
+                    <span className="mt-0.5 text-[13px] text-gtr-muted">{name(n)}</span>
+                  </span>
+                ) : done ? (
+                  <span
+                    className={`flex h-[60px] min-w-[52px] flex-col items-center justify-center rounded-[12px] px-1.5 ${
+                      right ? 'border-2 border-gtr-ink bg-gtr-ink text-white' : 'border-2 border-dashed border-gtr-muted bg-gtr-lining'
+                    }`}
+                  >
+                    <NumberLabel chord={num(n)} className="gtr-pop font-display text-[26px] font-extrabold leading-none" />
+                    <span className={`mt-0.5 text-[13px] ${right ? 'text-white' : 'text-gtr-muted'}`}>{name(n)}</span>
+                  </span>
                 ) : (
-                  <span className={`text-[26px] font-black leading-none ${current ? 'text-gtr-ink' : 'text-gtr-faint'}`}>?</span>
+                  <span
+                    className={`flex h-[52px] w-[52px] items-center justify-center rounded-[12px] border-2 border-dashed font-display text-[26px] font-extrabold leading-none ${
+                      current ? 'border-gtr-ink text-gtr-ink' : 'border-gtr-muted text-gtr-muted'
+                    }`}
+                  >
+                    {given ? <NumberLabel chord={num(given)} className="text-gtr-ink" /> : '?'}
+                  </span>
                 )}
               </span>
-            </span>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </QuestionCard>
 
-      <PlayCircle
-        busy={busy}
-        started={started}
-        onPlay={() => {
-          setStarted(true);
-          void play(round);
-        }}
-      />
-
-      <div className="mt-6 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(round.pool.length, 4)}, minmax(0, 1fr))` }}>
+      <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(round.pool.length, 4)}, minmax(0, 1fr))` }}>
         {round.pool.map((n) => (
-          <button
-            key={n}
-            type="button"
-            disabled={!started || done}
-            onClick={() => choose(n)}
-            className="gtr-press h-[68px] rounded-btn border-[1.5px] border-gtr-rule2 text-gtr-ink disabled:opacity-40"
-          >
-            <NumberLabel chord={num(n)} className="text-[28px] font-black" />
+          <button key={n} type="button" disabled={!started || done} onClick={() => choose(n)} className={`${answerBase} h-16 ${toneClass('idle')} disabled:opacity-40`}>
+            <NumberLabel chord={num(n)} className="font-display text-[28px] font-extrabold" />
           </button>
         ))}
       </div>
 
-      <Feedback state={!done ? 'idle' : allRight ? 'right' : 'wrong'}>
+      <Feedback mark={!done ? null : allRight ? 'hit' : 'miss'} lead={done && allRight ? 'Yes.' : undefined}>
         {!started
           ? 'Tap play. The chords are played as a soft pad with a bass note, about a bar each.'
           : !done
@@ -165,12 +163,23 @@ export function ChordDrill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
               ? 'Listening…'
               : 'Follow the bass note: it tells you the number. Tap play to hear them again.'
             : allRight
-              ? `Yes. ${round.ask.map((i) => `The ${round.numbers[i]}: ${explainNumber(num(round.numbers[i]!)).replace(/\.$/, '')}.`).join(' ')}`
+              ? round.ask.map((i) => `The ${round.numbers[i]}: ${explainNumber(num(round.numbers[i]!)).replace(/\.$/, '')}.`).join(' ')
               : wrongOnes
                   .map((i) => `The ${ORDINALS[i]} chord was the ${round.numbers[i]}, not the ${answers[i]}. ${explainNumber(num(round.numbers[i]!))}`)
                   .join(' ')}
       </Feedback>
-      <NextButton show={done} onClick={nextRound} />
+
+      <EarActions
+        busy={busy}
+        started={started}
+        answered={done}
+        aside={aside}
+        onNext={nextRound}
+        onPlay={() => {
+          setStarted(true);
+          void play(round);
+        }}
+      />
     </div>
   );
 }

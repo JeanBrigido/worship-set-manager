@@ -1,6 +1,7 @@
 'use client';
 
 import { NumberLabel } from '@/components/guitar/Chart';
+import { Pick } from '@/components/guitar/Pick';
 import { type AlongSong, lengthLabel, nextLength } from '@/lib/guitar/along/along';
 
 /**
@@ -28,45 +29,58 @@ export function BarsEditor({
     else rows.push({ section: c.section, line: c.line, idx: [i] });
   });
 
+  // Each section is a card of its lines.
+  const groups: Array<{ section: number; rows: typeof rows }> = [];
+  rows.forEach((r) => {
+    const last = groups[groups.length - 1];
+    if (last && last.section === r.section) last.rows.push(r);
+    else groups.push({ section: r.section, rows: [r] });
+  });
+
   return (
-    <div>
-      {rows.map((r, k) => {
-        const words = song.lines[r.section]?.[r.line]?.map((s) => s.lyric).join('').trim();
-        const head = k === 0 || rows[k - 1]!.section !== r.section ? song.sections[r.section] : null;
-        return (
-          <div key={k} className="mt-4">
-            {head ? <h2 className="mb-1.5 text-[13px] font-bold">{head}</h2> : null}
-            {words ? <p className="text-[14px] text-gtr-text">{words}</p> : null}
-            <div className="mt-2 flex flex-wrap gap-2">
-              {r.idx.map((i) => {
-                const c = song.chords[i]!;
-                const beats = lengths[i]!;
-                const short = beats < bpb;
-                const label = lengthLabel(beats, bpb);
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-label={`${c.numberText}, ${c.name}: ${label}. Tap to change.`}
-                    onClick={() => onChange(lengths.map((l, j) => (j === i ? nextLength(l, bpb) : l)))}
-                    className={`gtr-press flex h-[70px] flex-col justify-between rounded-[14px] px-2.5 py-2 text-left ${
-                      beats >= bpb * 2 ? 'w-[calc(50%-4px)]' : 'w-[calc(25%-6px)]'
-                    } ${short ? 'bg-gtr-tint' : 'bg-gtr-card'} ${current === i ? 'ring-[3px] ring-gtr-amber' : ''}`}
-                  >
-                    <span className="whitespace-nowrap">
-                      <span className="font-display text-[22px] font-extrabold leading-none">
-                        <NumberLabel chord={c.number} />
-                      </span>{' '}
-                      <span className="text-[13px] text-gtr-muted">{c.name}</span>
-                    </span>
-                    <span className={`text-[12px] font-semibold ${short ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+    <div className="flex flex-col gap-3">
+      {groups.map((g, gi) => (
+        <section key={gi} aria-label={song.sections[g.section]} className="rounded-tile bg-gtr-card px-4 pb-4 pt-3.5">
+          <h2 className="text-[13px] font-semibold text-gtr-muted">{song.sections[g.section]}</h2>
+          {g.rows.map((r, k) => {
+            const words = song.lines[r.section]?.[r.line]?.map((s) => s.lyric).join('').trim();
+            return (
+              <div key={k} className={k === 0 ? 'mt-2' : 'mt-4'}>
+                {words ? <p className="text-[15px] leading-[1.4] text-gtr-text">{words}</p> : null}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {r.idx.map((i) => {
+                    const c = song.chords[i]!;
+                    const beats = lengths[i]!;
+                    const short = beats < bpb;
+                    const now = current === i;
+                    const label = lengthLabel(beats, bpb);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-label={`${c.numberText}, ${c.name}: ${label}. Tap to change.`}
+                        onClick={() => onChange(lengths.map((l, j) => (j === i ? nextLength(l, bpb) : l)))}
+                        className={`gtr-press relative flex h-[72px] flex-col items-start justify-between rounded-btn border-2 bg-gtr-card px-2.5 pb-2 pt-2.5 text-left ${
+                          beats >= bpb * 2 ? 'w-[calc(50%-3px)]' : 'w-[calc(25%-4.5px)]'
+                        } ${now || short ? 'border-gtr-ink' : 'border-gtr-rule'} ${short ? 'border-dashed' : ''}`}
+                      >
+                        <span className="flex items-baseline gap-1 whitespace-nowrap">
+                          <span className="font-display text-[22px] font-extrabold leading-none">
+                            <NumberLabel chord={c.number} />
+                          </span>
+                          <span className="text-[13px] text-gtr-muted">{c.name}</span>
+                        </span>
+                        <span className={`text-[13px] font-semibold ${short ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{label}</span>
+                        {now ? <Pick size={16} fill="amber" className="gtr-flick absolute right-2 top-2" /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      ))}
     </div>
   );
 }

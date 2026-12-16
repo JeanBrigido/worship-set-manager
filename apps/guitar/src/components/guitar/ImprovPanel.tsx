@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { playNote } from '@/lib/guitar/audio/engine';
 import { SCALE_TYPES } from '@/lib/guitar/scaleText';
 import { FretMap, type MapDot } from './FretMap';
-import { Segmented } from './ui';
+import { Chip, Segmented } from './ui';
 
 /**
  * Improvise over the looper: the scale for the key on the neck, with the
@@ -37,38 +37,33 @@ export function ImprovPanel({ songKey, chord, chordLabel }: { songKey: Key; chor
   }
 
   return (
-    <section className="mt-6" aria-label="Improvise">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[17px] font-extrabold">Improvise in {keyName(songKey, 'unicode')}</h2>
-        <span className="text-sm font-semibold text-gtr-muted" aria-live="polite">
+    <section className="mt-3 rounded-tile bg-gtr-card px-4 pb-3.5 pt-4" aria-label="Improvise">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-[22px] font-extrabold">Improvise in {keyName(songKey, 'unicode')}</h2>
+        <span className="whitespace-nowrap text-[13px] font-semibold text-gtr-muted" aria-live="polite">
           Filled: {chordLabel}
         </span>
       </div>
       <Segmented label="Scale" options={SCALE_TYPES} value={type} onChange={setType} className="mt-3" />
-      <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Position">
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Position">
         {[null, ...positions.map((_, i) => i)].map((i) => (
-          <button
-            key={i ?? 'all'}
-            type="button"
-            aria-pressed={posIndex === i}
-            onClick={() => setPosIndex(i)}
-            className={`gtr-press h-10 flex-none rounded-[10px] px-3 text-sm font-display font-extrabold ${posIndex === i ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
-          >
+          <Chip key={i ?? 'all'} on={posIndex === i} onClick={() => setPosIndex(i)} className="gtr-press">
             {i === null ? 'Whole neck' : `${positions[i]!.shape} shape`}
-          </button>
+          </Chip>
         ))}
       </div>
       <div className="mt-4">
         <FretMap
+          inset
           dots={Array.from(dots.values())}
-          window={pos ? [pos.lo, pos.hi] : null}
+          fit={pos ? [pos.lo, pos.hi] : null}
           label={`Scale in ${keyName(songKey, 'unicode')} with the notes of ${chordLabel} filled in`}
           onTap={(d) => void playNote(fretMidi(d.string, d.fret))}
         />
       </div>
-      <p className="mt-2 text-sm leading-snug text-gtr-text">
-        Filled notes belong to the chord playing now, and the blue one is home. Land on a filled note at the start of each
-        chord, and move through the open ones in between.
+      <p className="mt-3 text-[15px] leading-[1.45] text-gtr-text">
+        Filled notes belong to the chord playing now, and the pick is home. Land on a filled note at the start of each chord,
+        and move through the open ones in between.
       </p>
     </section>
   );

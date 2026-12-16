@@ -15,7 +15,7 @@ const BG: Record<SlotMark | 'todo', string> = {
   ok: 'bg-gtr-mint',
   late: 'bg-gtr-amber',
   early: 'bg-gtr-amber',
-  missed: 'bg-gtr-soft',
+  missed: 'bg-gtr-lining border-2 border-dashed border-gtr-muted',
   todo: 'bg-gtr-card',
 };
 
@@ -45,7 +45,7 @@ export function StrumLane({
         return (
           <span key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1" aria-hidden="true">
             <span
-              className={`flex h-16 w-full items-center justify-center rounded-[14px] transition-colors duration-150 ${BG[mark]} ${
+              className={`flex h-16 w-full items-center justify-center rounded-btn text-gtr-ink transition-colors duration-150 ${BG[mark]} ${
                 i === now ? 'ring-[3px] ring-inset ring-gtr-ink' : todo ? 'ring-2 ring-inset ring-gtr-rule' : ''
               }`}
             >
@@ -62,7 +62,7 @@ export function StrumLane({
                 <path d={ARROW[s.kind]} />
               </svg>
             </span>
-            <span className={`text-[12px] ${s.accent ? 'font-extrabold text-gtr-ink' : 'font-semibold text-gtr-muted'}`}>{beat}</span>
+            <span className={`text-[13px] tabular-nums ${s.accent ? 'font-semibold text-gtr-ink' : 'text-gtr-muted'}`}>{beat}</span>
           </span>
         );
       })}

@@ -8,10 +8,10 @@ const FRETS = Array.from({ length: 13 }, (_, i) => i);
 const LANDMARKS = [5, 7, 12];
 
 const STYLE: Record<ItemState, string> = {
-  missed: 'border-gtr-mistake bg-white text-gtr-mistake',
-  slow: 'border-gtr-rule2 bg-gtr-rule2 text-gtr-ink',
+  missed: 'border-gtr-cherry bg-gtr-cherry text-white',
+  slow: 'border-gtr-amber bg-gtr-amber text-gtr-ink',
   solid: 'border-gtr-ink bg-gtr-ink text-white',
-  new: 'border-gtr-rule bg-white text-gtr-faint',
+  new: 'border-gtr-rule bg-gtr-card text-gtr-muted',
 };
 
 /**
@@ -38,7 +38,7 @@ export function FretStringMap({ string, stats, marks = [] }: { string: number; s
             return (
               <span
                 key={f}
-                className={`flex h-10 items-center justify-center rounded-md border-2 text-xs font-extrabold transition-[background-color,color,border-color,transform] duration-300 motion-reduce:transition-none ${
+                className={`flex h-10 items-center justify-center rounded-[10px] border-2 text-[13px] font-semibold transition-[background-color,color,border-color,transform] duration-300 motion-reduce:transition-none ${
                   on ? 'border-gtr-ink bg-gtr-ink text-white' : STYLE[states[f]!]
                 }`}
                 style={{ transform: on ? 'translateY(-3px)' : 'none' }}
@@ -50,7 +50,7 @@ export function FretStringMap({ string, stats, marks = [] }: { string: number; s
         </div>
         <div className="mt-1 grid gap-[3px]" style={{ gridTemplateColumns: 'repeat(13, minmax(0, 1fr))' }}>
           {FRETS.map((f) => (
-            <span key={f} className={`text-center text-[11px] ${LANDMARKS.includes(f) ? 'font-extrabold text-gtr-ink' : 'text-gtr-muted'}`}>
+            <span key={f} className={`text-center text-[13px] ${LANDMARKS.includes(f) ? 'font-extrabold text-gtr-ink' : 'text-gtr-muted'}`}>
               {f}
             </span>
           ))}

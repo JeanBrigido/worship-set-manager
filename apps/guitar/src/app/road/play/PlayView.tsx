@@ -10,7 +10,7 @@ import { StrokeChart, strokeCallout } from '@/components/guitar/roads/StrokeChar
 import { StrumLane } from '@/components/guitar/roads/StrumLane';
 import type { StrokeBeat, StrokeSummary } from '@/lib/listen/written';
 import { TabView } from '@/components/guitar/roads/TabView';
-import { BackLink, Page } from '@/components/guitar/ui';
+import { Header, ListCard, Missing, Page, PillButton, PrimaryButton, SecondaryButton, SecondaryLink, StatTile, Tip } from '@/components/guitar/ui';
 import { CELLULOID } from '@/lib/guitar/pick';
 import { type SkillState, reviewBpm, roadState } from '@/lib/guitar/roads/mastery';
 import { roadById, skillById } from '@/lib/guitar/roads/roads';
@@ -44,76 +44,54 @@ export function PlayView() {
   }, [state, mode]);
 
   if (!skill || !road) {
-    return (
-      <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Path" />
-        <p className="mt-4 text-[17px]">
-          That skill isn’t here. <Link href="/learn">See every road</Link>
-        </p>
-      </Page>
-    );
+    return <Missing back="/learn" backLabel="Back to Path" title="That skill isn’t here" body="It may have moved, or the link is old." action={{ href: '/learn', label: 'See every road' }} />;
   }
   if (!state) return <Page className="pt-3">{null}</Page>;
 
   const back = `/road?id=${road.id}`;
   const color = CELLULOID[road.color];
   const bpm = bpmOverride ?? (review ? reviewBpm(skill) : state.next);
-  const shownBpm = mode === 'result' && result ? result.go.bpm : bpm;
-  const header = (
-    <div className="flex min-h-[52px] items-center justify-between gap-2">
-      <BackLink href={back} label={`Back to ${road.title}`} />
-      <h1 className="min-w-0 truncate font-display text-[20px] font-extrabold">{mode === 'intro' ? road.title : skill.title}</h1>
-      <span className="flex h-[30px] flex-none items-center rounded-full bg-gtr-mint px-2.5 text-[12.5px] font-extrabold text-gtr-ink">
-        {shownBpm}
-      </span>
-    </div>
-  );
+  const header = <Header back={back} backLabel={`Back to ${road.title}`} title={mode === 'intro' ? road.title : skill.title} />;
 
   // ---------------------------------------------------------------- fading
   if (mode === 'intro' && state.fading) {
     const last = state.lastClean ?? state.masteredAt!;
     return (
-      <Page className="flex min-h-[100dvh] flex-col pb-8 pt-3">
+      <Page className="min-h-[100dvh] pb-5">
         {header}
         <div className="mt-8 flex justify-center">
           <Ring value={state.progress} color={color} size={120} stroke={10}>
             <Pick size={54} fill={road.color} mark="check" />
           </Ring>
         </div>
-        <p className="mt-3.5 text-center text-[14px] font-bold text-gtr-muted">Fading</p>
-        <h2 className="mt-1 text-center font-display text-[30px] font-black leading-[1.05]">{skill.title}</h2>
-        <p className="mt-2.5 text-center text-[15px] leading-normal text-gtr-text">
+        <p className="mt-4 text-center text-[13px] text-gtr-muted">Fading</p>
+        <h2 className="mt-1 text-center font-display text-[30px] font-extrabold leading-[1.1]">{skill.title}</h2>
+        <p className="mt-2 text-center text-[15px] leading-normal text-gtr-text">
           Mastered {shortDate(state.masteredAt!)}, last played clean {daysAgo(last, now)} days ago. One clean go at {reviewBpm(skill)}{' '}
           brings it back to full.
         </p>
-        <dl className="mt-5 rounded-[22px] bg-gtr-card px-3.5">
-          <div className="flex min-h-[46px] items-center justify-between border-b border-gtr-rule text-[14.5px]">
-            <dt>Best clean</dt>
-            <dd className="m-0 font-bold">{state.best} bpm</dd>
-          </div>
-          <div className="flex min-h-[46px] items-center justify-between text-[14.5px]">
-            <dt>Review starts at</dt>
-            <dd className="m-0 font-bold">{reviewBpm(skill)} bpm</dd>
-          </div>
-        </dl>
-        <div className="mt-auto pt-8">
-          <button
-            type="button"
+        <ListCard className="mt-6">
+          <dl>
+            <div className="flex min-h-[56px] items-center justify-between gap-3 border-b border-gtr-rule px-4 text-[15px]">
+              <dt className="text-gtr-text">Best clean</dt>
+              <dd className="m-0 font-semibold tabular-nums">{state.best} bpm</dd>
+            </div>
+            <div className="flex min-h-[56px] items-center justify-between gap-3 px-4 text-[15px]">
+              <dt className="text-gtr-text">Review starts at</dt>
+              <dd className="m-0 font-semibold tabular-nums">{reviewBpm(skill)} bpm</dd>
+            </div>
+          </dl>
+        </ListCard>
+        <div className="mt-auto flex flex-col gap-3 pt-8">
+          <SecondaryButton onClick={() => setMode('play')}>Play it at {state.next} instead</SecondaryButton>
+          <PrimaryButton
             onClick={() => {
               setReview(true);
               setMode('play');
             }}
-            className="gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white"
           >
             Review, 2 min
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('play')}
-            className="mt-1 block w-full py-2.5 text-center text-[14px] font-bold text-gtr-ink"
-          >
-            Play it at {state.next} instead
-          </button>
+          </PrimaryButton>
         </div>
       </Page>
     );
@@ -135,24 +113,27 @@ export function PlayView() {
       setMode('play');
     };
     return (
-      <Page className="flex min-h-[100dvh] flex-col pb-8 pt-3">
+      <Page className="min-h-[100dvh] pb-5">
         {header}
-        <div className="mt-1.5 text-center" role="status">
-          <p className="font-display text-[44px] font-black leading-none">
-            {go.score} of {go.of}
-          </p>
-          <p className="mt-1.5 text-[14px] text-gtr-muted">
-            {ex.kind === 'tab' ? (go.written ? 'right and in time' : 'in time') : 'goes clean'}, at {go.bpm} bpm.{' '}
-            {go.clean
-              ? state.status === 'mastered' && before.status !== 'mastered'
-                ? 'Clean at the target: mastered.'
-                : review
-                  ? 'Clean: back to full.'
-                  : 'Clean.'
-              : `Clean needs ${go.need}.`}
-          </p>
+        <div className="mt-3 flex items-center gap-3" role="status">
+          {go.clean ? <Pick size={40} fill="mint" mark="check" className="gtr-flick" /> : <Pick size={40} fill="amber" tilt="right" />}
+          <div className="min-w-0">
+            <p className="font-display text-[44px] font-extrabold leading-none tabular-nums">
+              {go.score} of {go.of}
+            </p>
+          </div>
         </div>
-        <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
+        <p className="mt-2 text-[15px] leading-normal text-gtr-text">
+          {ex.kind === 'tab' ? (go.written ? 'right and in time' : 'in time') : 'goes clean'}, at {go.bpm} bpm.{' '}
+          {go.clean
+            ? state.status === 'mastered' && before.status !== 'mastered'
+              ? 'Clean at the target: mastered.'
+              : review
+                ? 'Clean: back to full.'
+                : 'Clean.'
+            : `Clean needs ${go.need}.`}
+        </p>
+        <div className="mt-3 rounded-tile bg-gtr-card px-2 pb-2 pt-3">
           {ex.kind === 'tab' ? (
             <TabView
               ex={ex}
@@ -173,66 +154,56 @@ export function PlayView() {
           <GoStrip ex={ex} grade={go.strum} />
         )}
         {go.written?.strokes ? <Strokes {...go.written.strokes} /> : null}
-        {go.writtenNote ? <p className="mt-2 text-[13px] leading-snug text-gtr-muted">{go.writtenNote}</p> : null}
+        {go.writtenNote ? <p className="mt-2 text-[13px] leading-[1.35] text-gtr-muted">{go.writtenNote}</p> : null}
         {fewHeard ? (
-          <p className="mt-3 rounded-[22px] bg-gtr-tint px-3.5 py-3 text-[14.5px] leading-normal">
-            <strong>The app heard very little.</strong> If you played it all, put the phone closer to the guitar, or use headphones so the
-            click doesn’t cover you.
-          </p>
+          <Tip lead="The app heard very little." className="mt-3">
+            If you played it all, put the phone closer to the guitar, or use headphones so the click doesn’t cover you.
+          </Tip>
         ) : go.written?.spot || go.spot ? (
-          <div className="mt-3 rounded-[22px] bg-gtr-card p-3.5 shadow-[inset_0_0_0_2px_#E0942F]">
-            <p className="font-display text-[18px] font-extrabold leading-tight">{go.written?.spot?.title ?? go.spot}</p>
-            <p className="mt-1 text-[14px] leading-normal text-gtr-text">
+          <div className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3">
+            <p className="font-display text-[22px] font-extrabold leading-[1.15]">{go.written?.spot?.title ?? go.spot}</p>
+            <p className="mt-1 text-[15px] leading-normal text-gtr-text">
               {go.written?.spot ? `${go.written.spot.text} ` : ''}Slow it down until that spot is easy, then come back up.
             </p>
             {slower < go.bpm ? (
-              <button
-                type="button"
-                onClick={() => again(slower, false)}
-                className="gtr-press mt-2.5 flex h-11 w-full items-center justify-center rounded-[14px] bg-gtr-ink text-[14.5px] font-extrabold text-white"
-              >
+              <PillButton onClick={() => again(slower, false)} className="mt-3 gap-2">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4l13 8-13 8z" />
+                </svg>
                 Play it at {slower}
-              </button>
+              </PillButton>
             ) : null}
           </div>
         ) : ex.kind === 'strum' && go.strum?.accents !== null && go.strum ? (
-          <p className="mt-3 rounded-[22px] bg-gtr-card px-3.5 py-3 text-[14.5px] leading-normal">
+          <p className="mt-3 rounded-tile bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text">
             {go.strum.accents
               ? 'The accents came through louder. That’s the feel.'
               : 'The accents didn’t stand out. Lean into the big arrows.'}
           </p>
         ) : null}
-        <div className="mt-3 flex items-center gap-3 rounded-[22px] bg-gtr-card px-3.5 py-3">
+        <div className="mt-3 flex items-center gap-3 rounded-tile bg-gtr-card px-4 py-3">
           <Pick
             size={30}
             fill={state.status === 'mastered' ? road.color : 'card'}
             mark={state.status === 'mastered' ? 'check' : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block text-[14.5px] font-extrabold">{skill.title}</span>
-            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-gtr-lining">
+            <span className="block text-[15px] font-semibold">{skill.title}</span>
+            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-gtr-rule">
               <span
                 className="gtr-meter-in block h-full rounded-full"
                 style={{ width: `${Math.round(state.progress * 100)}%`, background: color }}
               />
             </span>
           </span>
-          {gain > 0 ? <span className="text-[13px] font-extrabold text-[#1F8A72]">+{gain}%</span> : null}
+          {gain > 0 ? <span className="text-[13px] font-semibold tabular-nums text-gtr-ink">+{gain}%</span> : null}
         </div>
-        <div className="mt-auto pt-6">
-          <button
-            type="button"
-            onClick={() => again(null, false)}
-            className="gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white"
-          >
+        <div className="mt-auto flex flex-col gap-3 pt-6">
+          {go.written?.takeId ? <SecondaryLink href={`/road/take?id=${go.written.takeId}`}>Hear your take</SecondaryLink> : null}
+          <PrimaryButton onClick={() => again(null, false)}>
             {go.clean && state.next > go.bpm ? `Next rung: ${state.next} bpm` : 'Go again'}
-          </button>
-          {go.written?.takeId ? (
-            <Link href={`/road/take?id=${go.written.takeId}`} className="mt-1 block py-2.5 text-center text-[14px] font-bold text-gtr-ink">
-              Hear your take
-            </Link>
-          ) : null}
-          <Link href={back} className="mt-1 block py-2.5 text-center text-[14px] font-bold text-gtr-ink">
+          </PrimaryButton>
+          <Link href={back} className="gtr-press flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-ink no-underline hover:text-gtr-ink">
             Back to the road
           </Link>
         </div>
@@ -242,7 +213,7 @@ export function PlayView() {
 
   // ---------------------------------------------------------------- play
   return (
-    <Page className="pb-10 pt-3">
+    <Page className="min-h-[100dvh] pb-5">
       {header}
       <SkillPlayer
         key={`${round}-${bpm}`}
@@ -266,19 +237,19 @@ function worstGo(go: GoResult) {
   return worst;
 }
 
-/** What the colors on the "What you played" staff mean. */
+/** What the marks on the "What you played" staff mean. */
 export function WrittenLegend() {
   const items: Array<[string, string]> = [
-    ['bg-[#DDF3EC] ring-[1.5px] ring-inset ring-[#1F6E5C]', 'Right'],
-    ['bg-gtr-tint ring-[1.5px] ring-inset ring-gtr-amber', 'Early or late'],
-    ['bg-gtr-cherry', 'Another note'],
-    ['ring-[1.5px] ring-inset ring-gtr-faint', 'Not heard'],
+    ['bg-gtr-mint border-[1.5px] border-gtr-ink', 'Right'],
+    ['bg-gtr-amber border-[1.5px] border-gtr-ink', 'Early or late'],
+    ['bg-gtr-cherry border-[1.5px] border-gtr-ink', 'Another note'],
+    ['bg-gtr-card border-[1.5px] border-dashed border-gtr-muted', 'Not heard'],
   ];
   return (
-    <div className="mt-2 flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-[12.5px] text-gtr-muted" aria-hidden="true">
+    <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] text-gtr-muted" aria-hidden="true">
       {items.map(([cls, text]) => (
         <span key={text} className="flex items-center gap-1.5">
-          <span className={`h-[11px] w-[11px] rounded-[3px] ${cls}`} />
+          <span className={`h-3 w-3 rounded-full ${cls}`} />
           {text}
         </span>
       ))}
@@ -291,31 +262,23 @@ function Strokes({ beats, summary }: { beats: StrokeBeat[]; summary: StrokeSumma
   const call = strokeCallout(summary, beats);
   return (
     <>
-      <div className="mt-3 flex gap-2.5">
-        <div className="flex-1 rounded-[20px] bg-gtr-card px-3.5 py-3">
-          <span className="block text-[12.5px] text-gtr-muted">Strokes a beat</span>
-          <span className="font-display text-[30px] font-black">{summary.perBeat}</span>
-        </div>
-        <div className="flex-1 rounded-[20px] bg-gtr-card px-3.5 py-3">
-          <span className="block text-[12.5px] text-gtr-muted">Beats steady</span>
-          <span className="font-display text-[30px] font-black">
-            {summary.steady} of {summary.of}
-          </span>
-        </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <StatTile label="Strokes a beat" value={summary.perBeat} />
+        <StatTile label="Beats steady" value={`${summary.steady} of ${summary.of}`} />
       </div>
-      <div className="mt-3 rounded-[22px] bg-gtr-card px-3 pb-2 pt-3">
-        <p className="text-[15px] font-extrabold">Strokes on each beat</p>
+      <div className="mt-3 rounded-tile bg-gtr-card px-4 pb-2 pt-3">
+        <p className="text-[15px] font-semibold">Strokes on each beat</p>
         <div className="mt-1.5">
           <StrokeChart beats={beats} summary={summary} />
         </div>
       </div>
       {call ? (
-        <div className="mt-3 rounded-[22px] bg-gtr-card p-3.5 shadow-[inset_0_0_0_2px_#E0942F]">
-          <p className="font-display text-[18px] font-extrabold leading-tight">{call.title}</p>
-          <p className="mt-1 text-[14px] leading-normal text-gtr-text">{call.text}</p>
+        <div className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3">
+          <p className="font-display text-[22px] font-extrabold leading-[1.15]">{call.title}</p>
+          <p className="mt-1 text-[15px] leading-normal text-gtr-text">{call.text}</p>
         </div>
       ) : null}
-      <p className="mt-2 text-[13px] leading-snug text-gtr-muted">Strokes are new to the app, so they don’t count against clean yet.</p>
+      <p className="mt-2 text-[13px] leading-[1.35] text-gtr-muted">Strokes are new to the app, so they don’t count against clean yet.</p>
     </>
   );
 }

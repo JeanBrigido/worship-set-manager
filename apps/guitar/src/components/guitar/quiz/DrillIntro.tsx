@@ -1,67 +1,57 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { PillButton, PrimaryButton, SecondaryButton } from '@/components/guitar/ui';
 import type { Walkthrough } from '@/lib/guitar/practice/tips';
+import { BottomZone, QuestionCard } from './kit';
 import { Strip } from './Strip';
 
 /**
- * A new drill's walkthrough: why it matters, one worked example step by step,
- * a shortcut, then three tries with hints (or skip straight to the drill).
+ * A new drill's walkthrough: one worked example step by step on a card, a
+ * shortcut, why it matters, then three tries with hints (or skip straight to
+ * the drill) in the thumb zone. On its own page the header carries the title;
+ * inside a session (`embedded`) the walkthrough names itself.
  */
-export function DrillIntro({ walk, onStart, embedded = false }: { walk: Walkthrough; onStart: (withHints: boolean) => void; embedded?: boolean }) {
+export function DrillIntro({ walk, onStart, embedded = false, aside }: { walk: Walkthrough; onStart: (withHints: boolean) => void; embedded?: boolean; aside?: ReactNode }) {
   const [step, setStep] = useState(0);
   const s = walk.steps[step]!;
   const last = walk.steps.length - 1;
-  const Title = embedded ? 'h2' : 'h1';
   return (
-    <div>
-      <p className="text-[15px] text-gtr-muted">New drill. No guitar needed.</p>
-      <Title className="mt-1 text-[34px] font-extrabold leading-[1.05] tracking-[-1px]">{walk.title}</Title>
-      <p className="mt-2.5 text-base leading-normal text-gtr-text">{walk.lead}</p>
+    <div className="flex flex-1 flex-col">
+      <p className="text-[13px] text-gtr-muted">New drill. No guitar needed.</p>
+      {embedded ? <h2 className="mt-0.5 font-display text-[22px] font-extrabold leading-[1.15]">{walk.title}</h2> : null}
+      <p className="mt-1 text-[18px] font-medium leading-[1.4]">{walk.lead}</p>
 
-      <div className="mt-6 flex items-baseline justify-between">
-        <h3 className="text-[17px] font-extrabold">{walk.question}</h3>
-        <span className="text-[13px] text-gtr-muted">
-          Part {step + 1} of {walk.steps.length}
-        </span>
-      </div>
-      <div className="mt-3">
-        <Strip cells={s.cells} shown={s.shown} hit={s.hit} tint={s.tint} size="lg" />
-      </div>
-      <p key={step} role="status" className="gtr-caption mt-4 min-h-[72px] text-base leading-normal text-gtr-ink">
-        {s.text}
-      </p>
-      <div className="flex gap-2.5">
-        <button
-          type="button"
-          onClick={() => setStep(Math.max(0, step - 1))}
-          aria-disabled={step === 0}
-          className={`h-12 rounded-xl border-[1.5px] border-gtr-rule2 px-4 text-[15px] font-bold ${step === 0 ? 'text-gtr-faint' : 'text-gtr-ink'}`}
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          onClick={() => setStep(step < last ? step + 1 : 0)}
-          className="gtr-press h-12 flex-1 rounded-xl border-[1.5px] border-gtr-ink text-[15px] font-bold text-gtr-ink"
-        >
-          {step < last ? 'Next part' : 'Watch it again'}
-        </button>
-      </div>
+      <QuestionCard title={walk.question} line={`Part ${step + 1} of ${walk.steps.length}`} className="mt-6">
+        <div className="mt-3">
+          <Strip cells={s.cells} shown={s.shown} hit={s.hit} tint={s.tint} size="lg" />
+        </div>
+        <p key={step} role="status" className="gtr-caption mt-3 min-h-[66px] text-[15px] leading-[1.45] text-gtr-text">
+          {s.text}
+        </p>
+        <div className="mt-3 flex gap-3">
+          <SecondaryButton onClick={() => setStep(Math.max(0, step - 1))} aria-disabled={step === 0} className={`w-24 flex-none ${step === 0 ? 'opacity-40' : ''}`}>
+            Back
+          </SecondaryButton>
+          <SecondaryButton onClick={() => setStep(step < last ? step + 1 : 0)} className="flex-1">
+            {step < last ? 'Next part' : 'Watch it again'}
+          </SecondaryButton>
+        </div>
+      </QuestionCard>
 
-      <h3 className="mt-7 text-[17px] font-extrabold">{walk.shortcutTitle}</h3>
-      <p className="mt-1.5 text-[15px] leading-normal text-gtr-text">{walk.shortcut}</p>
+      <dl className="mt-3 rounded-tile bg-gtr-card px-4 py-3">
+        <dt className="text-[13px] font-semibold text-gtr-muted">{walk.shortcutTitle}</dt>
+        <dd className="mt-0.5 text-[15px] leading-[1.45] text-gtr-text">{walk.shortcut}</dd>
+      </dl>
 
-      <button
-        type="button"
-        onClick={() => onStart(true)}
-        className="gtr-press mt-6 flex h-[60px] w-full items-center justify-center rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white hover:bg-gtr-text"
-      >
-        Try three with hints
-      </button>
-      <button type="button" onClick={() => onStart(false)} className="mx-auto mt-1.5 flex h-11 items-center text-[15px] font-semibold text-gtr-text">
-        I know this. Skip to the drill
-      </button>
+      {aside ? <div className="mt-3">{aside}</div> : null}
+
+      <BottomZone>
+        <PrimaryButton onClick={() => onStart(true)} className="self-stretch">
+          Try three with hints
+        </PrimaryButton>
+        <PillButton onClick={() => onStart(false)}>I know this. Skip to the drill</PillButton>
+      </BottomZone>
     </div>
   );
 }

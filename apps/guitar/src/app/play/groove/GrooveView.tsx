@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
 import { Pick } from '@/components/guitar/Pick';
-import { Page } from '@/components/guitar/ui';
+import { Missing, Page } from '@/components/guitar/ui';
 import { loadTone, stopAllSound } from '@/lib/guitar/audio/engine';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
@@ -82,11 +82,7 @@ export function GrooveView({ id }: { id: string }) {
   const groove = useMemo(() => (skill ? grooveOf(skill) : null), [skill]);
   if (!groove) {
     return (
-      <Page>
-        <p className="mt-4 text-base text-gtr-text">
-          That groove isn’t here. <Link href="/along">See every groove</Link>
-        </p>
-      </Page>
+      <Missing back="/along" backLabel="Back to Play" title="That groove isn’t here" body="It may have been renamed in an update." action={{ href: '/along', label: 'See every groove' }} />
     );
   }
   return <Game groove={groove} />;

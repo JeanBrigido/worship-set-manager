@@ -1,13 +1,13 @@
 'use client';
 
 import { CHORD_LEVELS, SPONTANEOUS_FROM_LEVEL, parseKey } from '@wsm/theory';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChordDrill } from '@/components/guitar/ear/ChordDrill';
 import { Find1Drill } from '@/components/guitar/ear/Find1Drill';
 import { KeyDrill } from '@/components/guitar/ear/KeyDrill';
-import { BackLink, Page, Tip } from '@/components/guitar/ui';
+import { SlideGroup } from '@/components/guitar/quiz/kit';
+import { Header, ListCard, ListRow, Page, Tip } from '@/components/guitar/ui';
 import { type EarDrillId, addToTally, emptyTally, readEarLevel } from '@/lib/guitar/practice/earLevels';
 import { usePracticeRecorder } from '@/lib/guitar/practice/log';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
@@ -46,50 +46,48 @@ export function EarView() {
   const ready = chordLevel >= SPONTANEOUS_FROM_LEVEL;
   const startKey = parseKey('G')!;
 
+  const aside = (
+    <>
+      <Tip lead="Why this matters.">{WHY[tab]}</Tip>
+      <ListCard className="mt-3">
+        <ListRow
+          href="/spontaneous"
+          title="Spontaneous worship drill"
+          sub={ready ? 'Ready when you are' : `Best from chord numbers level ${SPONTANEOUS_FROM_LEVEL} of ${CHORD_LEVELS.length}`}
+          last
+        />
+      </ListCard>
+    </>
+  );
+
   return (
-    <Page className="pb-10 pt-5">
-      <div className="flex items-center justify-between">
-        <BackLink href="/" label="Back to today" />
-        <h1 className="text-[15px] font-bold">Ear training</h1>
-        <span className="min-w-[44px] text-right text-sm text-gtr-muted" aria-live="polite">
-          {tally.answered ? `${tally.correct} of ${tally.answered}` : ''}
-        </span>
-      </div>
+    <Page className="min-h-[100dvh] pb-5">
+      <Header
+        back="/"
+        backLabel="Back to today"
+        title="Ear training"
+        right={
+          <span className="text-[13px] tabular-nums text-gtr-muted" aria-live="polite">
+            {tally.answered ? `${tally.correct} of ${tally.answered}` : ''}
+          </span>
+        }
+      />
 
-      <div role="tablist" aria-label="Drill" className="mt-2.5 flex gap-[22px] border-b border-gtr-rule">
-        {TABS.map((t) => {
-          const on = t.id === tab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => router.replace(`/ear?drill=${t.id}`, { scroll: false })}
-              className={`h-11 text-[15px] ${on ? 'font-extrabold text-gtr-ink shadow-[inset_0_-3px_0_#1E1B2E]' : 'font-semibold text-gtr-muted'}`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      <SlideGroup
+        label="Drill"
+        kind="tab"
+        className="mt-3"
+        textClass="text-[14px]"
+        value={tab}
+        onChange={(id) => router.replace(`/ear?drill=${id}`, { scroll: false })}
+        options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+      />
 
-      <div role="tabpanel">
-        {tab === 'find1' ? <Find1Drill key="find1" startKey={startKey} onAnswer={onAnswer('find1')} /> : null}
-        {tab === 'chords' ? <ChordDrill key="chords" startKey={startKey} onAnswer={onAnswer('chords')} /> : null}
-        {tab === 'key' ? <KeyDrill key="key" onAnswer={onAnswer('key')} /> : null}
+      <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)!.label} className="mt-3 flex flex-1 flex-col">
+        {tab === 'find1' ? <Find1Drill key="find1" startKey={startKey} onAnswer={onAnswer('find1')} aside={aside} /> : null}
+        {tab === 'chords' ? <ChordDrill key="chords" startKey={startKey} onAnswer={onAnswer('chords')} aside={aside} /> : null}
+        {tab === 'key' ? <KeyDrill key="key" onAnswer={onAnswer('key')} aside={aside} /> : null}
       </div>
-
-      <div className="mt-8">
-        <Tip lead="Why this matters.">{WHY[tab]}</Tip>
-      </div>
-
-      <Link href="/spontaneous" className="mt-6 flex min-h-[56px] items-center justify-between gap-3 border-t border-gtr-rule text-[15px] font-bold text-gtr-ink">
-        Spontaneous worship drill
-        <span className="text-right text-[13px] font-medium text-gtr-muted">
-          {ready ? 'Ready when you are' : `Best from chord numbers level ${SPONTANEOUS_FROM_LEVEL} of ${CHORD_LEVELS.length}`}
-        </span>
-      </Link>
     </Page>
   );
 }

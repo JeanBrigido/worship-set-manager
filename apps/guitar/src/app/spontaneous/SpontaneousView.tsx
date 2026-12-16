@@ -15,7 +15,8 @@ import {
 } from '@wsm/theory';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
-import { BackLink, Page, Tip } from '@/components/guitar/ui';
+import { BottomZone, Feedback, QuestionCard, StatusLine, answerBase, toneClass } from '@/components/guitar/quiz/kit';
+import { Chip, Header, Page, PillButton, PrimaryButton, Tip } from '@/components/guitar/ui';
 import { LoopPlayer } from '@/lib/guitar/audio/engine';
 import { type EarTally, addToTally, emptyTally, useEarLevel } from '@/lib/guitar/practice/earLevels';
 import { usePracticeRecorder } from '@/lib/guitar/practice/log';
@@ -200,190 +201,201 @@ export function SpontaneousView() {
   const numbersRight = round ? answers.every((a, i) => a === round.progression.numbers[i]) : false;
   const keyRight = !askKey || !round || (keyAnswer === 'new') === (round.keyMove !== 0);
 
+  const why = (
+    <Tip lead="Why this matters." className="mt-6">
+      In a spontaneous moment the leader rarely announces the change. Hearing that it moved, and where it went, is what lets you keep playing instead of
+      dropping out.
+    </Tip>
+  );
+
   return (
-    <Page className="pb-12 pt-5">
-      <div className="flex items-center justify-between">
-        <BackLink href="/ear" label="Back to ear training" />
-        <h1 className="text-[15px] font-bold">Spontaneous worship</h1>
-        <span className="min-w-[44px] text-right text-sm text-gtr-muted" aria-live="polite">
-          {tally.answered ? `${tally.correct} of ${tally.answered}` : ''}
-        </span>
-      </div>
+    <Page className="min-h-[100dvh] pb-5">
+      <Header
+        back="/ear"
+        backLabel="Back to ear training"
+        title="Spontaneous worship"
+        right={
+          <span className="text-[13px] tabular-nums text-gtr-muted" aria-live="polite">
+            {tally.answered ? `${tally.correct} of ${tally.answered}` : ''}
+          </span>
+        }
+      />
 
       {phase === 'ready' ? (
         <>
-          <h2 className="mt-6 text-[30px] font-extrabold leading-[1.08] tracking-[-0.8px]">Play along. The band will change without warning.</h2>
-          <p className="mt-3 text-base leading-normal text-gtr-text">
-            A pad, bass and drums loop a progression. Name its numbers. Then it keeps going and, sometime in the next few
-            loops, switches: a new progression{lv.keyMoves.length ? ', a new key, or both' : ''}. Tap when you hear it, then
-            name the new numbers.
-          </p>
-          <p className="mt-3 text-[15px] text-gtr-muted" aria-live="polite">
-            {moved === 'up' ? <strong className="text-gtr-ink">Level up. </strong> : null}
-            Level {level} of {SPONTANEOUS_LEVELS.length}: {lv.label.toLowerCase()}.
-          </p>
-          <button type="button" onClick={() => void start()} className="gtr-press mt-8 h-16 w-full rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
-            Start the band
-          </button>
-          {error ? <p className="mt-3 text-sm text-gtr-mistake">{error}</p> : null}
+          <QuestionCard
+            title="Play along. The band will change without warning."
+            lineLive
+            line={
+              <>
+                {moved === 'up' ? <strong className="font-semibold text-gtr-ink">Level up. </strong> : null}
+                Level {level} of {SPONTANEOUS_LEVELS.length}: {lv.label.toLowerCase()}.
+              </>
+            }
+            className="mt-3"
+          >
+            <p className="mt-2 text-[15px] leading-[1.45] text-gtr-text">
+              A pad, bass and drums loop a progression. Name its numbers. Then it keeps going and, sometime in the next few loops, switches: a new progression
+              {lv.keyMoves.length ? ', a new key, or both' : ''}. Tap when you hear it, then name the new numbers.
+            </p>
+          </QuestionCard>
+          {why}
+          <BottomZone>
+            {error ? <StatusLine className="self-start">{error}</StatusLine> : null}
+            <PrimaryButton onClick={() => void start()} className="self-stretch">
+              Start the band
+            </PrimaryButton>
+          </BottomZone>
         </>
       ) : (
         <>
-          <h2 className="mt-6 text-[26px] font-extrabold leading-[1.15] tracking-[-0.6px]">
-            {phase === 'listening'
-              ? 'Listen for the change'
-              : phase === 'answer'
-                ? prev
-                  ? 'What are the numbers now?'
-                  : 'What are the numbers?'
-                : numbersRight && keyRight
-                  ? 'You got it.'
-                  : 'Here’s what it was.'}
-          </h2>
-          <p className="mt-1.5 text-[15px] text-gtr-muted" aria-live="polite">
-            {phase === 'listening'
-              ? 'Same loop for now. Tap the button the moment it changes.'
-              : phase === 'answer'
-                ? (heard ?? 'Tap a box, then a number. The dark box is the chord sounding now.')
-                : moved === 'up'
-                  ? 'Level up: the next changes get harder.'
-                  : moved === 'down'
-                    ? 'Easing off a level for now.'
-                    : `Level ${level} of ${SPONTANEOUS_LEVELS.length}.`}
-          </p>
-
-          <div className="mt-5 grid h-[84px] grid-cols-4 border-r-[5px] border-gtr-ink" role="group" aria-label="The four chords of the loop">
-            {numbers.map((n, i) => {
-              const sounding = pos === i && playing;
-              const given = answers[i];
-              const reveal = phase === 'reveal';
-              const right = reveal && given === n;
-              const selected = phase === 'answer' && i === slot;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  disabled={phase !== 'answer'}
-                  onClick={() => setSlot(i)}
-                  aria-label={`${ORD[i]} chord${given ? `, you said ${given}` : ''}`}
-                  className="flex items-center justify-center border-l-2 border-gtr-ink px-1.5 disabled:cursor-default"
-                >
-                  <span
-                    className={`relative flex h-16 w-full flex-col items-center justify-center overflow-hidden rounded-[10px] border-2 transition-colors duration-150 ${
-                      reveal
-                        ? right
-                          ? 'border-gtr-ink bg-gtr-ink text-white'
-                          : 'border-gtr-mistake'
-                        : phase === 'listening'
-                          ? sounding
-                            ? 'border-gtr-ink bg-gtr-ink text-white'
-                            : 'border-transparent'
-                          : selected
-                            ? 'border-dashed border-gtr-ink'
-                            : 'border-dashed border-gtr-wire'
-                    }`}
+          <QuestionCard
+            title={
+              phase === 'listening'
+                ? 'Listen for the change'
+                : phase === 'answer'
+                  ? prev
+                    ? 'What are the numbers now?'
+                    : 'What are the numbers?'
+                  : numbersRight && keyRight
+                    ? 'You got it.'
+                    : 'Here’s what it was.'
+            }
+            lineLive
+            line={
+              phase === 'listening'
+                ? 'Same loop for now. Tap the button the moment it changes.'
+                : phase === 'answer'
+                  ? (heard ?? 'Tap a box, then a number. The dark box is the chord sounding now.')
+                  : moved === 'up'
+                    ? 'Level up: the next changes get harder.'
+                    : moved === 'down'
+                      ? 'Easing off a level for now.'
+                      : `Level ${level} of ${SPONTANEOUS_LEVELS.length}.`
+            }
+            className="mt-3"
+          >
+            <div className="mt-3 grid grid-cols-4 overflow-hidden rounded-btn border-2 border-gtr-rule" role="group" aria-label="The four chords of the loop">
+              {numbers.map((n, i) => {
+                const sounding = pos === i && playing;
+                const given = answers[i];
+                const reveal = phase === 'reveal';
+                const right = reveal && given === n;
+                const selected = phase === 'answer' && i === slot;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={phase !== 'answer'}
+                    onClick={() => setSlot(i)}
+                    aria-label={`${ORD[i]} chord${given ? `, you said ${given}` : ''}`}
+                    className={`flex h-[84px] items-center justify-center px-1 disabled:cursor-default ${i < 3 ? 'border-r border-gtr-rule' : ''}`}
                   >
-                    {reveal ? (
-                      <>
-                        <NumberLabel chord={num(n)} className="gtr-pop text-[26px] font-black leading-none" />
-                        <span className={`text-[13px] ${right ? 'text-white/80' : 'text-gtr-muted'}`}>{formatChord(loopChords([num(n)], round!.key)[0]!.chord, 'unicode')}</span>
-                        {!right && given ? <span className="text-[12px] text-gtr-mistake">not {given}</span> : null}
-                      </>
-                    ) : phase === 'listening' ? (
-                      <span className="text-[26px] font-black leading-none">{sounding ? '•' : ''}</span>
-                    ) : given ? (
-                      <NumberLabel chord={num(given)} className="text-[26px] font-black leading-none text-gtr-ink" />
-                    ) : (
-                      <span className={`text-[26px] font-black leading-none ${selected ? 'text-gtr-ink' : 'text-gtr-faint'}`}>?</span>
-                    )}
-                    {phase === 'answer' && sounding && soundingIsCurrent ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 bg-gtr-ink" /> : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span
+                      className={`relative flex h-[72px] w-full max-w-[72px] flex-col items-center justify-center overflow-hidden rounded-[12px] border-2 transition-colors duration-150 ${
+                        reveal
+                          ? right
+                            ? 'border-gtr-ink bg-gtr-ink text-white'
+                            : 'border-dashed border-gtr-muted bg-gtr-lining'
+                          : phase === 'listening'
+                            ? sounding
+                              ? 'border-gtr-ink bg-gtr-ink text-white'
+                              : 'border-transparent'
+                            : selected
+                              ? 'border-dashed border-gtr-ink'
+                              : 'border-dashed border-gtr-muted'
+                      }`}
+                    >
+                      {reveal ? (
+                        <>
+                          <NumberLabel chord={num(n)} className="gtr-pop font-display text-[26px] font-extrabold leading-none" />
+                          <span className={`mt-0.5 text-[13px] ${right ? 'text-white' : 'text-gtr-muted'}`}>{formatChord(loopChords([num(n)], round!.key)[0]!.chord, 'unicode')}</span>
+                          {!right && given ? <span className="text-[13px] text-gtr-muted">not {given}</span> : null}
+                        </>
+                      ) : phase === 'listening' ? (
+                        <span className="font-display text-[26px] font-extrabold leading-none">{sounding ? '•' : ''}</span>
+                      ) : given ? (
+                        <NumberLabel chord={num(given)} className="font-display text-[26px] font-extrabold leading-none text-gtr-ink" />
+                      ) : (
+                        <span className={`font-display text-[26px] font-extrabold leading-none ${selected ? 'text-gtr-ink' : 'text-gtr-muted'}`}>?</span>
+                      )}
+                      {phase === 'answer' && sounding && soundingIsCurrent ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 bg-gtr-ink" /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </QuestionCard>
 
           {phase === 'listening' ? (
-            <>
-              <button type="button" onClick={tapChanged} className="gtr-press mt-8 h-24 w-full rounded-[18px] bg-gtr-ink text-[22px] font-extrabold text-white">
-                It changed
-              </button>
-              <p aria-live="polite" className="mt-3 min-h-[24px] text-[15px] text-gtr-mistake">
-                {note}
-              </p>
-            </>
+            <p aria-live="polite" className="mt-3 min-h-6 text-[15px] leading-[1.45] text-gtr-text">
+              {note}
+            </p>
           ) : null}
 
           {phase === 'answer' ? (
             <>
-              <div className="mt-6 grid grid-cols-4 gap-2">
+              <div className="mt-3 grid grid-cols-4 gap-2">
                 {palette.map((n) => (
-                  <button key={n} type="button" onClick={() => choose(n)} className="gtr-press h-[64px] rounded-btn border-[1.5px] border-gtr-rule2 text-gtr-ink">
-                    <NumberLabel chord={num(n)} className="text-[26px] font-black" />
+                  <button key={n} type="button" onClick={() => choose(n)} className={`${answerBase} h-16 ${toneClass('idle')}`}>
+                    <NumberLabel chord={num(n)} className="font-display text-[26px] font-extrabold" />
                   </button>
                 ))}
               </div>
               {askKey ? (
-                <fieldset className="mt-5">
-                  <legend className="text-[15px] font-bold">Did the key change?</legend>
+                <fieldset className="mt-6">
+                  <legend className="text-[15px] font-semibold">Did the key change?</legend>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {(['same', 'new'] as const).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        aria-pressed={keyAnswer === k}
-                        onClick={() => setKeyAnswer(k)}
-                        className={`gtr-press h-12 rounded-[12px] text-[15px] font-display font-extrabold ${keyAnswer === k ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
-                      >
+                      <Chip key={k} on={keyAnswer === k} onClick={() => setKeyAnswer(k)} className="gtr-press">
                         {k === 'same' ? 'Same key' : 'New key'}
-                      </button>
+                      </Chip>
                     ))}
                   </div>
                 </fieldset>
               ) : null}
-              <button
-                type="button"
-                disabled={!complete}
-                onClick={check}
-                className="gtr-press mt-5 h-14 w-full rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white disabled:bg-gtr-soft disabled:text-gtr-faint"
-              >
-                Check
-              </button>
             </>
           ) : null}
 
           {phase === 'reveal' && round ? (
-            <div className="gtr-rise mt-5 w-full">
-              <p className="text-[15px] font-semibold text-gtr-muted">
+            <div className="gtr-rise mt-3 rounded-tile bg-gtr-card p-4">
+              <p className="text-[13px] font-semibold text-gtr-muted">
                 In {keyName(round.key, 'unicode')}
                 {heard ? `. ${heard}` : '.'}
               </p>
               {askKey && !keyRight ? (
-                <p className="mt-2 text-base leading-normal text-gtr-mistake">{round.keyMove ? 'The key did change.' : 'The key stayed the same.'}</p>
+                <Feedback mark="miss" className="mt-2">
+                  {round.keyMove ? 'The key did change.' : 'The key stayed the same.'}
+                </Feedback>
               ) : null}
               {explainSpontaneous(prev, round).map((line, i) => (
-                <p key={i} className={`mt-2 text-base leading-normal ${i === 0 ? 'font-semibold text-gtr-ink' : 'text-gtr-text'}`}>
+                <p key={i} className={`mt-2 text-[15px] leading-[1.45] ${i === 0 ? 'font-semibold text-gtr-ink' : 'text-gtr-text'}`}>
                   {line}
                 </p>
               ))}
-              <button type="button" onClick={keepGoing} className="gtr-press mt-6 h-14 w-full rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white">
-                Keep going
-              </button>
             </div>
           ) : null}
 
-          <button type="button" onClick={stop} className="mt-4 h-12 w-full rounded-btn text-[15px] font-semibold text-gtr-muted">
-            Stop the band
-          </button>
+          {why}
+
+          <BottomZone>
+            {phase === 'listening' ? (
+              <PrimaryButton onClick={tapChanged} className="h-24 self-stretch">
+                It changed
+              </PrimaryButton>
+            ) : phase === 'answer' ? (
+              <PrimaryButton disabled={!complete} onClick={check} className="self-stretch">
+                Check
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton onClick={keepGoing} className="self-stretch">
+                Keep going
+              </PrimaryButton>
+            )}
+            <PillButton onClick={stop}>Stop the band</PillButton>
+          </BottomZone>
         </>
       )}
-
-      <div className="mt-8">
-        <Tip lead="Why this matters.">
-          In a spontaneous moment the leader rarely announces the change. Hearing that it moved, and where it went, is what
-          lets you keep playing instead of dropping out.
-        </Tip>
-      </div>
     </Page>
   );
 }

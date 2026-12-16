@@ -289,11 +289,11 @@ export function CleanMinutes({
         <>
           <div className="flex items-end justify-between gap-3">
             <div className="flex items-end gap-5">
-              <span className="font-display text-[96px] font-black leading-[0.82] tracking-[-4px]">
+              <span className="font-display text-[104px] font-black leading-[0.82]">
                 <NumberLabel chord={chords[cur]!.number} />
               </span>
               <span className="pb-1.5">
-                <span className="block text-[22px] font-bold">{names[cur]}</span>
+                <span className="block font-display text-[22px] font-extrabold">{names[cur]}</span>
                 {chords.length > 1 ? (
                   <span className="mt-0.5 block text-[15px] text-gtr-muted">
                     then {chords[next]!.numberText}, {names[next]}
@@ -311,7 +311,7 @@ export function CleanMinutes({
 
           <div
             aria-hidden="true"
-            className="mt-5 grid border-l-2 border-r-4 border-gtr-ink"
+            className="mt-5 grid gap-1.5"
             style={{ gridTemplateColumns: `repeat(${beatsPerBar}, minmax(0, 1fr))` }}
           >
             {Array.from({ length: beatsPerBar }, (_, i) => {
@@ -319,12 +319,10 @@ export function CleanMinutes({
               return (
                 <span
                   key={i}
-                  className={`flex h-[58px] flex-col items-center justify-center gap-0.5 border-r border-gtr-rule transition-colors duration-75 last:border-r-0 ${
-                    on ? 'bg-gtr-ink text-white' : ''
-                  }`}
+                  className={`flex h-[58px] flex-col items-center justify-center gap-0.5 rounded-btn transition-colors duration-75 ${on ? 'bg-gtr-ink text-white' : 'bg-gtr-card text-gtr-ink'}`}
                 >
-                  <span className="text-xl font-extrabold">{i + 1}</span>
-                  {beats?.[i] ? <span className={`text-xs font-semibold ${on ? 'text-white' : 'text-gtr-ink'}`}>{beats[i]}</span> : null}
+                  <span className="font-display text-[22px] font-extrabold leading-none tabular-nums">{i + 1}</span>
+                  {beats?.[i] ? <span className={`text-[13px] font-semibold ${on ? 'text-white' : 'text-gtr-ink'}`}>{beats[i]}</span> : null}
                 </span>
               );
             })}
@@ -352,9 +350,9 @@ export function CleanMinutes({
               label={`${nBars - 1} chord changes to land in a minute`}
             />
           </div>
-          <div className="mt-3 rounded-tile bg-gtr-card px-4 py-3.5 text-[15px] leading-[1.45]">
+          <div className={`mt-3 rounded-tile bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text ${micProblem ? 'border-l-[6px] border-gtr-cherry' : ''}`}>
             {micProblem ? (
-              <p role="alert" className="font-semibold text-gtr-mistake">
+              <p role="alert" className="font-semibold text-gtr-ink">
                 {listener.state === 'denied'
                   ? 'The browser blocked the mic. Allow it for this site in your browser settings, or grade it yourself.'
                   : listener.state === 'no-mic'
@@ -362,7 +360,7 @@ export function CleanMinutes({
                     : 'The mic didn’t start. Try again, or grade it yourself.'}
               </p>
             ) : note ? (
-              <p className="mb-2 font-semibold">{note}</p>
+              <p className="mb-2 font-semibold text-gtr-ink">{note}</p>
             ) : null}
             {micProblem ? null : <p>The app listens to every change: on the beat, and the right chord. The first bar is free, to find the beat.</p>}
             <p className="mt-2 flex items-center gap-1.5 text-[13px] text-gtr-muted">
@@ -376,19 +374,19 @@ export function CleanMinutes({
               )}
             </p>
           </div>
-          <div className="mt-4 flex flex-col gap-1.5">
+          <div className="mt-4 flex flex-col gap-2">
             {latencyMs !== null ? (
               <button
                 type="button"
                 onClick={() => void begin(true)}
                 disabled={listener.state === 'starting'}
-                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[20px] font-extrabold text-white disabled:opacity-60"
+                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white disabled:opacity-60"
               >
                 <MicIcon />
                 {listener.state === 'starting' ? 'Opening the mic…' : clean ? `Start minute ${clean + 1}, and listen` : 'Start, and listen'}
               </button>
             ) : (
-              <Link href="/timing" className="gtr-press flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[20px] font-extrabold text-white">
+              <Link href="/timing" className="gtr-press flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white">
                 Set up timing first
               </Link>
             )}
@@ -420,7 +418,11 @@ export function CleanMinutes({
               `${bpm} bpm${capo ? `, capo ${capo}` : ''}. The first bar is free.`
             )}
           </p>
-          {loop.error ? <p className="text-[15px] font-semibold text-gtr-mistake">{loop.error}</p> : null}
+          {loop.error ? (
+            <p role="alert" className="mt-2 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
+              {loop.error}
+            </p>
+          ) : null}
           {phase === 'playing' ? (
             <button
               type="button"
@@ -430,7 +432,7 @@ export function CleanMinutes({
                 setPhase('ready');
                 setNote('Stopped. That minute didn’t count.');
               }}
-              className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-soft font-display text-[18px] font-extrabold"
+              className="gtr-press mt-3 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink"
             >
               Stop the click
             </button>
@@ -456,11 +458,11 @@ export function CleanMinutes({
             title="It can’t hear your guitar"
             detail="Three bars and no strums, so it stopped the click. Hold the phone a little nearer the guitar and turn the click down."
           />
-          <div className="mt-4 flex flex-col gap-1.5">
+          <div className="mt-4 flex flex-col gap-2">
             <button
               type="button"
               onClick={() => void begin(true)}
-              className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[20px] font-extrabold text-white"
+              className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white"
             >
               <MicIcon />
               Try again
@@ -487,10 +489,10 @@ export function CleanMinutes({
             />
           </div>
           {!s.clean ? (
-            <div className="mt-3 rounded-tile bg-gtr-card px-4 py-3.5 text-[15px] leading-[1.45]">
+            <div className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text">
               {s.pattern ? (
                 <p>
-                  <strong className="font-bold">{slipText(s.pattern)}</strong> {slipTip(s.pattern, beatsPerBar)}
+                  <strong className="font-semibold text-gtr-ink">{slipText(s.pattern)}</strong> {slipTip(s.pattern, beatsPerBar)}
                 </p>
               ) : (
                 <p>No one change kept slipping. Take a breath and go again.</p>
@@ -499,14 +501,14 @@ export function CleanMinutes({
             </div>
           ) : null}
           {phase === 'heard' ? (
-            <div className="mt-4 flex flex-col gap-1.5">
+            <div className="mt-4 flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => {
                   if (!s.clean) onMinute?.(false);
                   void begin(true);
                 }}
-                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[20px] font-extrabold text-white"
+                className="gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white"
               >
                 {s.clean ? `Start minute ${clean + 1}` : 'Go again'}
               </button>
@@ -536,33 +538,37 @@ export function CleanMinutes({
             : note || (clean ? `${clean} clean so far. ${need - clean} more in a row.` : `${bpm} bpm${capo ? `, capo ${capo}` : ''}.`);
     return (
       <>
-        <div className="mt-5 grid gap-2.5" style={{ gridTemplateColumns: `repeat(${need}, minmax(0, 1fr))` }}>
+        <div className="mt-5 grid gap-3" style={{ gridTemplateColumns: `repeat(${need}, minmax(0, 1fr))` }}>
           {Array.from({ length: need }, (_, i) => {
             const done = i < clean || phase === 'passed';
             const now = i === clean && (phase === 'playing' || phase === 'ask');
             const width = done || (now && phase === 'ask') ? 100 : now ? Math.min(100, (played / beatsPerMinute) * 100) : 0;
             return (
-              <div key={i}>
-                <div className="flex items-center justify-between text-sm font-semibold text-gtr-ink">
+              <div key={i} className="rounded-tile bg-gtr-card px-4 py-3">
+                <div className="flex items-center justify-between text-[13px] font-semibold text-gtr-ink">
                   <span>Minute {i + 1}</span>
                   {done ? <Check size={16} label="clean" /> : null}
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded bg-gtr-soft">
-                  <div className={`h-2 rounded ${done ? 'bg-gtr-ink' : 'bg-gtr-amber'}`} style={{ width: `${width}%` }} />
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-gtr-rule">
+                  <div className={`h-2 rounded-full ${done ? 'bg-gtr-mint' : 'bg-gtr-amber'}`} style={{ width: `${width}%` }} />
                 </div>
               </div>
             );
           })}
         </div>
-        <p role="status" className="mt-2.5 min-h-[22px] text-[15px] text-gtr-muted">
+        <p role="status" className="mt-2.5 min-h-[22px] text-[15px] text-gtr-text">
           {status}
         </p>
-        {loop.error ? <p className="text-[15px] font-semibold text-gtr-mistake">{loop.error}</p> : null}
+        {loop.error ? (
+            <p role="alert" className="mt-2 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
+              {loop.error}
+            </p>
+          ) : null}
 
         {phase === 'ready' ? (
-          <button type="button" onClick={() => void begin(false)} className="gtr-press mt-3 flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink text-lg font-display font-extrabold text-white">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M7 4.5v15l12-7.5z" />
+          <button type="button" onClick={() => void begin(false)} className="gtr-press mt-3 flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M7 4l13 8-13 8z" />
             </svg>
             {clean ? `Start minute ${clean + 1}` : startLabel}
           </button>
@@ -574,22 +580,22 @@ export function CleanMinutes({
               setPhase('ready');
               setNote('Stopped. That minute didn’t count.');
             }}
-            className="gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold"
+            className="gtr-press mt-3 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink"
           >
             Stop the click
           </button>
         ) : phase === 'ask' ? (
           <div className="gtr-fill mt-3">
-            <h3 className="text-[22px] font-extrabold tracking-[-0.4px]">Was that minute clean?</h3>
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <button type="button" onClick={() => answer(true)} className="gtr-press h-14 rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
+            <h3 className="font-display text-[22px] font-extrabold leading-[1.15]">Was that minute clean?</h3>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => answer(true)} className="gtr-press h-16 rounded-btn bg-gtr-ink px-3 font-display text-[22px] font-extrabold text-white">
                 Yes, clean
               </button>
-              <button type="button" onClick={() => answer(false)} className="gtr-press h-14 rounded-btn border-[1.5px] border-gtr-rule2 text-[17px] font-bold">
+              <button type="button" onClick={() => answer(false)} className="gtr-press h-16 rounded-btn border-2 border-gtr-rule bg-gtr-card px-3 text-[15px] font-semibold text-gtr-ink">
                 No, I slipped
               </button>
             </div>
-            <p className="mt-2.5 text-sm leading-snug text-gtr-muted">Clean means every change on time and nothing fumbled. You’re the judge, so be honest.</p>
+            <p className="mt-2.5 text-[13px] leading-[1.35] text-gtr-muted">Clean means every change on time and nothing fumbled. You’re the judge, so be honest.</p>
           </div>
         ) : null}
       </>
@@ -600,10 +606,10 @@ export function CleanMinutes({
 function Verdict({ ok, title, detail }: { ok: boolean; title: string; detail: string }) {
   return (
     <div aria-live="polite" className="mt-3.5 flex items-start gap-3">
-      {ok ? <Pick size={34} fill="mint" mark="check" className="gtr-flick" /> : <Pick size={34} fill="amber" tilt="right" />}
+      {ok ? <Pick size={40} fill="mint" mark="check" className="gtr-flick" /> : <Pick size={40} fill="amber" tilt="right" />}
       <div>
-        <div className="font-display text-[26px] font-extrabold leading-[1.05]">{title}</div>
-        <div className="mt-1 text-[15px] leading-[1.4] text-gtr-text">{detail}</div>
+        <div className="font-display text-[30px] font-extrabold leading-[1.1]">{title}</div>
+        <div className="mt-1 text-[15px] leading-normal text-gtr-text">{detail}</div>
       </div>
     </div>
   );
@@ -614,7 +620,7 @@ function TextButton({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-text underline decoration-gtr-rule2 underline-offset-[3px]"
+      className="gtr-press flex min-h-11 items-center justify-center text-[15px] font-semibold text-gtr-text underline decoration-gtr-rule underline-offset-[3px]"
     >
       {children}
     </button>

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FixDrill } from '@/components/guitar/coach/FixDrill';
 import { FretStringMap } from '@/components/guitar/coach/FretStringMap';
 import { TrickSteps } from '@/components/guitar/coach/TrickSteps';
-import { BackLink, Page, PrimaryButton, PrimaryLink } from '@/components/guitar/ui';
+import { BackLink, Missing, Page, PrimaryButton, PrimaryLink } from '@/components/guitar/ui';
 import type { WeakSpot } from '@/lib/guitar/practice/coach';
 import { usePracticeRecorder } from '@/lib/guitar/practice/log';
 import { listText } from '@/lib/guitar/practice/quiz';
@@ -58,14 +58,13 @@ export function FixView() {
 
   if (spot === null) {
     return (
-      <Page className="pb-10 pt-5">
-        <BackLink href="/" label="Back to today" />
-        <h1 className="mt-2 text-[34px] font-extrabold leading-[1.05] tracking-[-1px]">Nothing to fix here now.</h1>
-        <p className="mt-3 text-base leading-normal text-gtr-text">This one isn’t on your list any more: recent practice says it’s fine. Today shows what to work on next.</p>
-        <PrimaryLink href="/" className="mt-6">
-          Back to today
-        </PrimaryLink>
-      </Page>
+      <Missing
+        back="/"
+        backLabel="Back to Today"
+        title="Nothing to fix here now"
+        body="This one isn’t on your list any more: recent practice says it’s fine. Today shows what to work on next."
+        action={{ href: '/', label: 'Back to Today' }}
+      />
     );
   }
 
