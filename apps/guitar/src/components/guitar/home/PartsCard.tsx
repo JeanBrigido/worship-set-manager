@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { Icon } from '@/components/guitar/icons';
 import { Pick } from '@/components/guitar/Pick';
-import type { CourseState } from '@/lib/guitar/course/progress';
 import { daysUntil, stateLine, whenText } from '@/lib/guitar/parts/parts';
 import { useSundayParts } from '@/lib/guitar/parts/useSundayParts';
 
@@ -92,10 +91,9 @@ export function PartsHero({ sunday }: { sunday: Sunday }) {
 }
 
 /** Under the parts lead: the whole set, then the usual session, as rows. */
-export function PartsAfter({ sunday, course }: { sunday: Sunday; course: CourseState }) {
+export function PartsAfter({ sunday, session }: { sunday: Sunday; session: { href: string; sub: string } }) {
   const { plan } = sunday;
   if (!plan) return null;
-  const lesson = course.next;
   const row = 'gtr-press flex min-h-[68px] items-center gap-3.5 px-4 py-2.5 text-gtr-ink no-underline hover:text-gtr-ink';
   return (
     <>
@@ -108,12 +106,12 @@ export function PartsAfter({ sunday, course }: { sunday: Sunday; course: CourseS
           </span>
           <Icon name="chevron" size={18} className="text-gtr-faint" />
         </Link>
-        <Link href="/session?away=0" className={row}>
+        <Link href={session.href} className={row}>
           <Icon name="book" size={20} />
           <span className="min-w-0 flex-1">
             <span className="block text-[16.5px] font-extrabold">Then your usual session</span>
             <span className="block truncate text-[14px] text-gtr-muted">
-              {lesson ? `Level ${lesson.level}: ${lesson.title}` : 'A tempo climb, weak spots and ear'}
+              {session.sub}
             </span>
           </span>
           <Icon name="chevron" size={18} className="text-gtr-faint" />

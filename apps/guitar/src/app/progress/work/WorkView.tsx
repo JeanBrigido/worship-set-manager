@@ -14,7 +14,7 @@ export function WorkView() {
     <Page className="pb-10 pt-3">
       <ProgressHeader title="What needs work" back="/progress" />
       <p className="mt-2 text-[15px] leading-normal text-gtr-text">
-        Spots that keep slipping, worst first. Your Fix rounds come from the top of this list, and a spot drops off once it’s clean again.
+        Spots that keep slipping, worst first. Each one opens a 3-minute fix, and a spot drops off once it’s clean again.
       </p>
       {work.length ? (
         <div className="mt-3 rounded-tile bg-gtr-card px-4">

@@ -5,7 +5,8 @@ import { ProgressHeader } from '@/components/guitar/progress/parts';
 import { Page, PrimaryLink } from '@/components/guitar/ui';
 import { useAlongRecords } from '@/lib/guitar/along/useAlongRecords';
 import { loadSetRecords } from '@/lib/guitar/survive/survive';
-import { type Report, lessonsPassed } from '@/lib/guitar/practice/useReport';
+import { type Report } from '@/lib/guitar/practice/useReport';
+import { useSpine } from '@/lib/guitar/spine/store';
 import { useEffect, useState } from 'react';
 
 function Row({ text, n, last }: { text: string; n: number; last?: boolean }) {
@@ -23,7 +24,8 @@ export function SavedToAccount({ report }: { report: Report }) {
   const along = useAlongRecords();
   const [sets, setSets] = useState(0);
   useEffect(() => setSets(Object.keys(loadSetRecords()).length), []);
-  const tries = Object.values(report.tries).reduce((n, t) => n + t.length, 0);
+  const [spine] = useSpine();
+  const skills = spine ? Object.keys(spine.atoms).length : 0;
   const sessions = report.entries.filter((e) => !e.deletedAt).length;
 
   return (
@@ -39,9 +41,8 @@ export function SavedToAccount({ report }: { report: Report }) {
         Everything on this phone is now kept on your account. Sign in on another phone and it’s all there.
       </p>
       <div className="mt-4 rounded-[22px] bg-gtr-card px-3.5 py-1">
-        <Row text="Lessons passed" n={lessonsPassed(report.course)} />
+        <Row text="Skills started on the Path" n={skills} />
         <Row text="Practice sessions" n={sessions} />
-        <Row text="Tries at the stops" n={tries} />
         <Row text="Changes the app heard" n={report.heardCount} />
         <Row text="Play-along songs and set runs" n={Object.keys(along ?? {}).length + sets} last />
       </div>

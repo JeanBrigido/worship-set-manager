@@ -5,7 +5,7 @@ import { useHeardChanges } from '../../listen/heardLog';
 import { useCourse, type CourseState } from '../course/progress';
 import { COURSE } from '../course/course';
 import { useSkillTries } from '../roads/store';
-import { type StopTry, TRIES_EVENT, lastRunSpot, loadAllTries } from '../course/stops';
+import { type StopTry, TRIES_EVENT, loadAllTries } from '../course/stops';
 import type { PracticeEntry } from '../types';
 import type { WeakSpot } from './coach';
 import { usePracticeSince } from './log';
@@ -101,19 +101,6 @@ export function useReport(): Report {
     const events = xpEvents(input);
 
     const work: WorkSpot[] = [];
-    const stop = course.next;
-    const spot = stop && stop.check.kind === 'run' ? lastRunSpot(t[stop.id] ?? []) : null;
-    if (stop && spot) {
-      const slipped = (t[stop.id] ?? []).slice(-4);
-      work.push({
-        id: `run:${stop.id}`,
-        title: spot.where.charAt(0).toUpperCase() + spot.where.slice(1),
-        why: `Slipped in ${slipped.filter((x) => !x.clean).length} of your last ${slipped.length} runs.`,
-        area: 'Scale runs',
-        href: '/session?away=0',
-        action: 'Fix round',
-      });
-    }
     for (const s of coach.spots) {
       work.push({ id: s.id, title: s.title, why: s.why, area: AREAS[s.area], href: `/fix?id=${encodeURIComponent(s.id)}`, action: 'Fix, 3 min' });
     }
