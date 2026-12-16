@@ -8,6 +8,7 @@ import { MissView } from '@/components/guitar/spine/question/MissView';
 import { QuestionHeader } from '@/components/guitar/spine/question/QuestionHeader';
 import { type AnswerResult, QuestionView } from '@/components/guitar/spine/question/QuestionView';
 import { Sheet } from '@/components/guitar/Sheet';
+import { CardsPart } from './CardsPart';
 import { Page, PrimaryButton, PrimaryLink, SecondaryButton, SecondaryLink, Segmented, Tip } from '@/components/guitar/ui';
 import { SONG_PASS } from '@/components/guitar/spine/question/logic';
 import { LoopRunner } from '@/components/guitar/sunday/LoopRunner';
@@ -21,6 +22,7 @@ import { ATOMS, STAGES, atomById } from '@/lib/guitar/spine/atoms';
 import { creditSongPlay } from '@/lib/guitar/spine/mastery';
 import { dayKey } from '@/lib/guitar/spine/schedule';
 import { finishSession, seeded } from '@/lib/guitar/spine/session';
+import { applyCardGrades } from '@/lib/guitar/spine/cards';
 import { loadSpine, saveSpine } from '@/lib/guitar/spine/store';
 import type { Attempt, Question, SessionPart, SpineData, StageDef } from '@/lib/guitar/spine/types';
 import { planSunday } from '@/lib/guitar/sunday/plan';
@@ -181,7 +183,8 @@ type View =
 type Phase = { kind: 'run' } | { kind: 'debrief'; model: DebriefModel; stageUp: StageUpModel | null } | { kind: 'stageUp'; model: StageUpModel };
 
 const checkKey = (s: Slot) => `${s.part}:${s.atomId}`;
-const slotOnGuitar = (slot: Slot, guitar: boolean) => slot.kind === 'play' || (slot.kind === 'item' && guitar && !!byId(slot.atomId)?.guitar);
+const slotOnGuitar = (slot: Slot, guitar: boolean, kind?: SessionPart['kind']) =>
+  (slot.kind === 'play' && kind !== 'cards') || (slot.kind === 'item' && guitar && !!byId(slot.atomId)?.guitar);
 
 function Runner({ data, guitar, minutes, focus, set }: { data: SpineData; guitar: boolean; minutes: number; focus?: string; set: SundaySet | null }) {
   const router = useRouter();
@@ -290,7 +293,7 @@ function Runner({ data, guitar, minutes, focus, set }: { data: SpineData; guitar
       for (let k = i; k < list.length; k++) {
         const slot = list[k]!;
         if (slot.kind === 'teach' || slot.kind === 'play') {
-          clock(slotOnGuitar(slot, guitar));
+          clock(slotOnGuitar(slot, guitar, plan.parts[slot.part]?.kind));
           setIndex(k);
           setView({ kind: slot.kind });
           window.scrollTo(0, 0);
@@ -298,7 +301,7 @@ function Runner({ data, guitar, minutes, focus, set }: { data: SpineData; guitar
         }
         const q = questionFor(slot, { atoms: ATOMS, data, recent: recent.current, rng: rng.current, guitar, results: results.current });
         if (!q) continue;
-        clock(slotOnGuitar(slot, guitar));
+        clock(slotOnGuitar(slot, guitar, plan.parts[slot.part]?.kind));
         recent.current = [...recent.current, q.id].slice(-120);
         setIndex(k);
         setView({ kind: slot.pretest ? 'pretest' : 'question', q });
@@ -309,7 +312,7 @@ function Runner({ data, guitar, minutes, focus, set }: { data: SpineData; guitar
       setView({ kind: 'done' });
       void finish();
     },
-    [data, guitar, finish, clock],
+    [data, guitar, finish, clock, plan.parts],
   );
 
   useEffect(() => {
@@ -406,6 +409,25 @@ function Runner({ data, guitar, minutes, focus, set }: { data: SpineData; guitar
         />
         {sheet}
       </Page>
+    );
+  }
+
+  if (view.kind === 'play' && part.kind === 'cards') {
+    return (
+      <>
+        <CardsPart
+          key={index}
+          part={part}
+          partLabel={`Part ${slot.part + 1} of ${plan.parts.length}`}
+          onGrade={(cardId, grade) => saveSpine(applyCardGrades(loadSpine(), [{ cardId, grade, at: Date.now() }]))}
+          onDone={() => {
+            played.current++;
+            show(index + 1, slots);
+          }}
+          onExit={close}
+        />
+        {sheet}
+      </>
     );
   }
 

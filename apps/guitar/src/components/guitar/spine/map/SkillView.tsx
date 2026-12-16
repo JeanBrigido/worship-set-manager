@@ -17,6 +17,7 @@ import { TRACK_NAMES, proofList, proofLine, reviewIn, statusLine } from '@/lib/g
 import { pretty } from '@/lib/guitar/sunday/sunday';
 import type { SundaySong } from '@/lib/guitar/sunday/types';
 import { useSunday } from '@/lib/guitar/sunday/useSunday';
+import { CardDeck } from './CardDeck';
 import { SkillList } from './SkillRow';
 import { sessionHref, useGuitarToday } from './guitarDay';
 
@@ -75,6 +76,8 @@ function Skill({ atom, data, now }: { atom: AtomDef; data: SpineData; now: numbe
           <SkillList rows={needs.map((a) => ({ ...row(a), sub: statusLine(a, data, now, byId) }))} />
         </section>
       ) : null}
+
+      <CardDeck atom={atom} data={data} now={now} />
 
       <section aria-label="How it’s proven" className="mt-3 rounded-tile bg-gtr-card pb-0.5">
         <h2 className="px-4 pb-0.5 pt-2.5 text-[13px] font-semibold text-gtr-muted">How it’s proven</h2>

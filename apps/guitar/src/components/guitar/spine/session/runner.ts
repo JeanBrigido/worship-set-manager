@@ -72,6 +72,7 @@ export const PART_NAMES: Record<PartKind, string> = {
   warmup: 'Warm-up',
   loop: 'Loop the hard part',
   run: 'Run the song',
+  cards: 'Memory cards',
 };
 
 /** Items of the new atom in the mixed part that stay blocked before it mixes. */
@@ -189,6 +190,11 @@ export function buildSlots({ plan, atoms, data, stage, rng }: BuildInput): Slot[
     const keys = part.keys?.length ? { keys: [...part.keys] } : {};
     const item = (atomId: string, mode: PickMode, more: Partial<Slot> = {}): Slot => ({ part: i, kind: 'item', atomId, mode, ...keys, ...more });
     switch (part.kind) {
+      case 'cards': {
+        // One screen for the whole deck; phone or guitar day alike.
+        if (part.cards?.length) out.push({ part: i, kind: 'play', atomId: part.atoms[0] ?? '', mode: 'review' });
+        break;
+      }
       case 'warmup':
       case 'loop':
       case 'run': {
@@ -611,6 +617,7 @@ export function tomorrowPreview(input: {
     warmup: 'a warm-up',
     loop: 'a loop',
     run: 'a song run',
+    cards: 'memory cards',
   };
   const rest = plan.parts.filter((p) => !shown.some((s) => s.kind === p.kind)).map((p) => restNames[p.kind]);
   return {

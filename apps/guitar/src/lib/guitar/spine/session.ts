@@ -1,4 +1,5 @@
 import { COLD_AFTER_MS, DEFAULT_GUIDED, applySession, atLeast, blameWeakest, compactSpine, countedTargetDays, minItems } from './mastery';
+import { CARDS_PER_SESSION, CARD_S, dueCards } from './cards';
 import { dayKey, recall } from './schedule';
 import type { AtomDef, AtomProgress, Attempt, SessionPart, SessionPlan, SessionResult, SpineData, StageDef } from './types';
 import { currentStage, gateAtoms, lookup, nextNewAtoms, stageStatus } from './unlock';
@@ -158,6 +159,10 @@ export function planSession(input: PlanInput): SessionPlan {
   const coldMin = Math.ceil(coldS / 60);
   left -= coldMin * 60;
 
+  // Memory cards: due flip cards, 2 to 4 minutes, inside the 40% for reviews.
+  const cards = cardsPart(data, atoms, now, Math.min(MAX_CARD_MIN, Math.floor(minutes * MAX_REVIEW_SHARE) - reviewMin - coldMin, Math.floor((left - MIN_MIXED_S) / 60)));
+  if (cards) left -= cards.minutes * 60;
+
   // Song step, or a loop for a hands or rhythm skill.
   let song: SessionPart | null = null;
   if (guitar && stage) {
@@ -212,7 +217,7 @@ export function planSession(input: PlanInput): SessionPlan {
   let reviewMinutes = reviewMin;
   if (!mixedList.length) {
     // Reviews and cold checks stay at or under 40% of the session; the rest is left unplanned.
-    let spare = Math.min(left, Math.max(0, minutes * 60 * MAX_REVIEW_SHARE - reviewS - coldS));
+    let spare = Math.min(left, Math.max(0, minutes * 60 * MAX_REVIEW_SHARE - reviewS - coldS - (cards?.minutes ?? 0) * 60));
     for (const a of due) {
       const s = reviewItems(a) * itemS(a);
       if (reviews.includes(a) || s > spare) continue;
@@ -220,10 +225,11 @@ export function planSession(input: PlanInput): SessionPlan {
       spare -= s;
       reviewS += s;
     }
-    reviewMinutes = Math.min(reviewMin + Math.floor(left / 60), Math.ceil(reviewS / 60), Math.floor(minutes * MAX_REVIEW_SHARE));
+    reviewMinutes = Math.min(reviewMin + Math.floor(left / 60), Math.ceil(reviewS / 60), Math.floor(minutes * MAX_REVIEW_SHARE) - (cards?.minutes ?? 0) - coldMin);
   }
 
   const parts: SessionPart[] = [];
+  if (cards) parts.push(cards);
   if (reviews.length) {
     const per = Object.fromEntries(reviews.map((a) => [a.id, reviewItems(a)]));
     parts.push(part('review', `Reviews, ${reviews.length} due`, titles(reviews), reviewMinutes, reviews, per, sum(per)));
@@ -256,6 +262,28 @@ export function planSession(input: PlanInput): SessionPlan {
       : 'No guitar today, so guitar skills and the song step wait for next time.';
   }
   return plan;
+}
+
+/** Longest a cards part runs. */
+export const MAX_CARD_MIN = 4;
+
+/** A part with the due flip cards, fit in `maxMin` minutes (at least 2), or null. */
+export function cardsPart(data: SpineData, atoms: readonly AtomDef[], now: number, maxMin: number): SessionPart | null {
+  if (maxMin < 2) return null;
+  const list = dueCards(data, atoms, now, Math.min(CARDS_PER_SESSION, Math.floor((maxMin * 60) / CARD_S)));
+  if (!list.length) return null;
+  const decks = Array.from(new Set(list.map((c) => c.deck)));
+  const ids = Array.from(new Set(list.map((c) => c.atomId)));
+  return {
+    kind: 'cards',
+    title: 'Memory cards',
+    sub: decks.join('; '),
+    minutes: Math.max(2, Math.ceil((list.length * CARD_S) / 60)),
+    atoms: ids,
+    phone: true,
+    items: list.length,
+    cards: list.map((c) => c.id),
+  };
 }
 
 // ------------------------------------------------------------------ finishing

@@ -185,6 +185,10 @@ export function mergeSpine(local: Json, remote: Json): Json {
     days,
     updatedAt: Math.max(num(local.updatedAt), num(remote.updatedAt)),
   };
+  // Flip cards: the more recent grading of each card wins.
+  const cards: NonNullable<SpineData['cards']> = { ...(obj(remote.cards) as NonNullable<SpineData['cards']>) };
+  for (const [id, c] of Object.entries(obj(local.cards) as NonNullable<SpineData['cards']>)) if (!cards[id] || num(c.at) >= num(cards[id]!.at)) cards[id] = c;
+  if (Object.keys(cards).length) out.cards = cards;
   const placedAt = first(local.placedAt, remote.placedAt);
   const migratedAt = first(local.migratedAt, remote.migratedAt);
   if (placedAt) out.placedAt = placedAt;

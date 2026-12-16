@@ -400,3 +400,34 @@
 @media (prefers-reduced-motion: reduce) {
   .gtr-sheet-up, .gtr-mark-in { animation: gtr-fade 120ms linear both; }
 }
+
+/* Flip cards: the card turns over on a toss; with reduced motion, the faces cross-fade. */
+.gtr-cardflip { perspective: 1200px; }
+.gtr-cardflip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform var(--gtr-t-toss) var(--gtr-settle);
+}
+.gtr-cardflip[data-flipped] .gtr-cardflip-inner { transform: rotateY(180deg); }
+.gtr-cardflip-face {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 356px;
+  box-sizing: border-box;
+  padding: 18px 18px;
+  border: 3px solid #1e1b2e;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 #1e1b2e;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.gtr-cardflip-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .gtr-cardflip-inner { transition: none; transform: none !important; }
+  .gtr-cardflip-face { transition: opacity 120ms linear; }
+  .gtr-cardflip-back { transform: none; opacity: 0; }
+  .gtr-cardflip[data-flipped] .gtr-cardflip-back { opacity: 1; }
+  .gtr-cardflip[data-flipped] .gtr-cardflip-face:not(.gtr-cardflip-back) { opacity: 0; }
+}

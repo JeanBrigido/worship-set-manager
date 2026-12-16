@@ -328,12 +328,27 @@ export interface SpineData {
   days: Record<string, number>;
   /** Old progress was mapped once. */
   migratedAt?: number;
+  /** Flip cards: card id -> its schedule. */
+  cards?: Record<string, CardProgress>;
   updatedAt: number;
 }
 
 // ------------------------------------------------------------------ sessions
 
-export type PartKind = 'review' | 'new' | 'mixed' | 'song' | 'cold' | 'warmup' | 'loop' | 'run';
+export type PartKind = 'review' | 'new' | 'mixed' | 'song' | 'cold' | 'warmup' | 'loop' | 'run' | 'cards';
+
+/** How a flip card was graded by the player. */
+export type CardGrade = 'again' | 'good' | 'easy';
+
+/** One flip card's schedule. Self-graded: it never counts toward a skill's states. */
+export interface CardProgress {
+  /** Days to the next showing (0 after Again). */
+  days: number;
+  due: number;
+  last: CardGrade;
+  at: number;
+  seen: number;
+}
 
 /** The Sunday song a part works on (warmup, loop, run; and a new skill taught from a set song). */
 export interface PartSong {
@@ -370,6 +385,8 @@ export interface SessionPart {
   pretest?: boolean;
   /** Keys questions should use when the atom has a key dimension (this week's set keys). */
   keys?: string[];
+  /** A cards part: the flip cards to go over, in order. */
+  cards?: string[];
 }
 
 export interface SessionPlan {

@@ -1,5 +1,5 @@
 import { DEFAULT_GUIDED } from '../spine/mastery';
-import { COLD_ITEMS, GUITAR_ITEM_S, MAX_REVIEW_SHARE, PHONE_ITEM_S, type PlanInput, REVIEW_ITEMS, TEACH_S, planSession } from '../spine/session';
+import { COLD_ITEMS, GUITAR_ITEM_S, MAX_REVIEW_SHARE, PHONE_ITEM_S, type PlanInput, REVIEW_ITEMS, TEACH_S, cardsPart, MAX_CARD_MIN, planSession } from '../spine/session';
 import type { AtomDef, PartSong, SessionPart, SessionPlan } from '../spine/types';
 import { currentStage, effectiveState, lookup, nextNewAtoms } from '../spine/unlock';
 import { leastReadySection, leastReadySong, loopWindow, playable, pretty, songRank } from './sunday';
@@ -168,9 +168,12 @@ export function planSunday(input: PlanInput & { set: SundaySet | null }): Sessio
     loop.minutes += budget.run;
   }
 
-  // 5. Reviews and a cold check from the spine, within 40% of the session and the time left.
+  // 5. Memory cards first, then reviews and a cold check from the spine, all within 40% of the session and the time left.
+  const planned = parts.reduce((a, p) => a + p.minutes, 0);
+  const cards = cardsPart(input.data, input.atoms, input.now, Math.min(MAX_CARD_MIN, minutes - planned));
+  if (cards) parts.unshift(cards);
   const used = parts.reduce((a, p) => a + p.minutes, 0);
-  let capS = Math.max(0, Math.min(Math.floor(minutes * MAX_REVIEW_SHARE), minutes - used)) * 60;
+  let capS = Math.max(0, Math.min(Math.floor(minutes * MAX_REVIEW_SHARE) - (cards?.minutes ?? 0), minutes - used)) * 60;
   for (const kind of ['review', 'cold'] as const) {
     const from = base.parts.find((p) => p.kind === kind);
     if (!from) continue;
