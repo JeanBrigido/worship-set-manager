@@ -10,6 +10,9 @@ import {
   nextLength,
   nextPickAt,
   picksFor,
+  playOrder,
+  sectionLabel,
+  writtenIndex,
   recordPlay,
   saveBars,
   slipLine,
@@ -117,5 +120,52 @@ describe('summarizeAlong', () => {
       expect(slipLine(sum.slip!)).toBe(`D to A, late ${intoA.length === 2 ? 'twice' : `${intoA.length} times`}.`);
     }
     expect(sum.bestStreak).toBeGreaterThan(0);
+  });
+});
+
+describe('repeats', () => {
+  // The hymn as an intro, then its verse marked "x2".
+  const verse = vision.chart.sections[0]!;
+  const intro = { name: 'Intro', lines: [{ segments: verse.lines[0]!.segments.filter((g) => g.chord).slice(0, 2).map((g) => ({ ...g, lyric: '' })) }] };
+  const twice = { ...vision, chart: { ...vision.chart, sections: [intro, { ...verse, repeat: 2 }] } };
+  const s = alongSong(twice)!;
+  const lengths = s.chords.map((_, i) => (i === 0 ? 6 : 3));
+  const first = s.chords.filter((c) => c.section === 0).length;
+  const second = s.chords.filter((c) => c.section === 1).length;
+
+  it('plays a section marked x2 twice before the next one', () => {
+    const p = playOrder(s, lengths);
+    expect(p.song.chords).toHaveLength(s.chords.length + second);
+    const sections = p.song.chords.map((c) => c.section);
+    expect(sections.slice(first, first + 2 * second).every((x) => x === 1)).toBe(true);
+    expect(p.song.chords.slice(first, first + second).map((c) => c.name)).toEqual(p.song.chords.slice(first + second, first + 2 * second).map((c) => c.name));
+  });
+
+  it('keeps bars set on the written chords, and maps back to them', () => {
+    const p = playOrder(s, lengths);
+    expect(p.lengths[0]).toBe(6);
+    expect(p.lengths).toHaveLength(p.song.chords.length);
+    expect(writtenIndex(p.song, first + second)).toBe(first);
+    expect(p.song.sig).toBe(s.sig);
+  });
+
+  it('says which time round it is', () => {
+    const p = playOrder(s, lengths);
+    const name = s.sections[1]!;
+    expect(second).toBeGreaterThan(4);
+    expect(sectionLabel(p.song, first)).toBe(`${name}, 1st time`);
+    expect(sectionLabel(p.song, first + second)).toBe(`${name}, 2nd time`);
+    expect(sectionLabel(p.song, 0)).toBe('Intro');
+  });
+
+  it('leaves a song with no repeats as it is', () => {
+    const plain = alongSong(vision)!;
+    const p = playOrder(plain, plain.chords.map(() => 3));
+    expect(p.song).toBe(plain);
+    expect(writtenIndex(p.song, 4)).toBe(4);
+  });
+
+  it('never repeats a progression’s sections', () => {
+    expect(alongSong(loop)!.repeats.every((n) => n === 1)).toBe(true);
   });
 });

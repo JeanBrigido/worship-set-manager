@@ -8,7 +8,7 @@ import { Pick } from '@/components/guitar/Pick';
 import { BandChip, PRIMARY_BTN, QUIET_BTN, partNumbers, useBand, useDemo } from '@/components/guitar/parts/PartBits';
 import { BpmBadge, Card, LeadInNote, PartHeader, PartTab, RungLadder, laneLabels, marksOf, writtenMarks } from '@/components/guitar/parts/PartLook';
 import { type GoResult, SkillPlayer } from '@/components/guitar/roads/SkillPlayer';
-import { BackLink, Page } from '@/components/guitar/ui';
+import { BackLink, Missing, Page } from '@/components/guitar/ui';
 import type { AlongSong } from '@/lib/guitar/along/along';
 import {
   type PartState,
@@ -46,19 +46,20 @@ export function PartView() {
   if (!ready || (part && !loaded)) return <Page className="pt-3">{null}</Page>;
   if (!part) {
     return (
-      <Page className="pt-3">
-        <BackLink href="/parts" label="Back to song parts" />
-        <p className="mt-4 text-[17px]">
-          That part isn’t here. It may have been deleted on another phone. <Link href="/parts">Back to song parts</Link>
-        </p>
-      </Page>
+      <Missing
+        back="/parts"
+        backLabel="Back to song parts"
+        title="That part isn’t here"
+        body="It may have been deleted on another phone."
+        action={{ href: '/parts', label: 'Back to song parts' }}
+      />
     );
   }
   if (!song) {
     return (
       <Page className="pt-3">
         <BackLink href="/parts" label="Back to song parts" />
-        <h1 className="mt-2 font-display text-[28px] font-black">{part.name}</h1>
+        <h1 className="mt-2 font-display text-[30px] font-extrabold leading-[1.1]">{part.name}</h1>
         <p className="mt-3 text-[16px] leading-normal">
           Its song, {part.songTitle}, isn’t on this phone, so there’s nothing to play it over. Add the song, or delete the part.
         </p>
@@ -165,7 +166,7 @@ function Practice({
       <Page className="min-h-[100dvh] pb-3 pt-2">
         {header}
         <div className="gtr-pop mt-1 text-center" role="status">
-          <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
+          <p className="font-display text-[44px] font-extrabold leading-none">
             {go.score} of {go.of}
           </p>
           <p className="mt-2 text-[15px] text-gtr-muted">
@@ -178,7 +179,7 @@ function Practice({
         </Card>
         {go.writtenNote ? <p className="mt-2 px-1 text-[13px] leading-snug text-gtr-muted">{go.writtenNote}</p> : null}
         {go.score * 2 < go.of ? (
-          <Card className="mt-3 bg-gtr-tint px-4 py-3.5 text-[14.5px] leading-normal">
+          <Card className="mt-3 border-l-[6px] border-gtr-amber px-4 py-3.5 text-[15px] leading-normal text-gtr-text">
             <strong>The app heard very little.</strong> Come in after the lead-in bar. If you played it all, put the phone closer to the
             guitar.
           </Card>
@@ -242,7 +243,7 @@ function Practice({
       <div className="text-center">
         {last ? (
           <>
-            <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
+            <p className="font-display text-[44px] font-extrabold leading-none">
               {last.score} of {last.of}
             </p>
             <p className="mt-2 text-[15px] text-gtr-muted">
@@ -251,7 +252,7 @@ function Practice({
           </>
         ) : (
           <>
-            <p className="font-display text-[30px] font-black leading-tight">Not played yet</p>
+            <p className="font-display text-[30px] font-extrabold leading-tight">Not played yet</p>
             <p className="mt-1.5 text-[15px] text-gtr-muted">
               {song.title}, {part.where}. Start at {rungs[0]}; Sunday’s tempo is {target}.
             </p>
@@ -298,11 +299,11 @@ function DeleteButton({ part }: { part: SongPart }) {
             deletePart(part.id);
             router.push('/parts');
           }}
-          className="h-11 flex-1 rounded-[14px] bg-gtr-mistake text-[15px] font-extrabold text-white"
+          className="h-11 flex-1 rounded-full bg-gtr-ink text-[15px] font-semibold text-white"
         >
           Delete
         </button>
-        <button type="button" onClick={() => setSure(false)} className="h-11 flex-1 rounded-[14px] bg-gtr-soft text-[15px] font-bold">
+        <button type="button" onClick={() => setSure(false)} className="h-11 flex-1 rounded-full border-2 border-gtr-rule bg-gtr-card text-[15px] font-semibold">
           Keep it
         </button>
       </div>
@@ -311,7 +312,7 @@ function DeleteButton({ part }: { part: SongPart }) {
     <button
       type="button"
       onClick={() => setSure(true)}
-      className="mt-4 block w-full py-2.5 text-center text-[14px] font-bold text-gtr-mistake"
+      className="mt-4 block w-full py-2.5 text-center text-[14px] font-bold text-gtr-ink"
     >
       Delete this part
     </button>

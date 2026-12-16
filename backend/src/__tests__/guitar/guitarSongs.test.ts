@@ -138,6 +138,24 @@ describe('PUT /api/guitar/songs/:id', () => {
     expect(call.create).toMatchObject({ id: SONG_ID, userId: USER, title: 'Amazing Grace', key: 'G', source: 'paste' });
   });
 
+  it('keeps a part played twice and a pasted tab', async () => {
+    prismaMock.guitarSong.findUnique.mockResolvedValue(null);
+    prismaMock.guitarSong.upsert.mockResolvedValue(stored() as never);
+    const section = {
+      name: 'Intro',
+      repeat: 2,
+      tab: [{ line: 0, shapes: 'C', rows: ['E-----3---', 'B---1-----'] }],
+      lines: [{ segments: [{ chord: { degree: 1, accidental: 0, suffix: '' }, lyric: '' }] }],
+    };
+    const res = await request(app)
+      .put(`/api/guitar/songs/${SONG_ID}`)
+      .set('Authorization', token())
+      .send(body({ chart: { v: 1, sections: [section] } }));
+    expect(res.status).toBe(201);
+    const saved = prismaMock.guitarSong.upsert.mock.calls[0]![0].create.chart as { sections: unknown[] };
+    expect(saved.sections[0]).toEqual(section);
+  });
+
   it('accepts charts larger than the global 10kb limit', async () => {
     prismaMock.guitarSong.findUnique.mockResolvedValue(null);
     prismaMock.guitarSong.upsert.mockResolvedValue(stored() as never);

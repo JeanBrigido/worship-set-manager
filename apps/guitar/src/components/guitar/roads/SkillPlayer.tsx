@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MIC_TEXT } from '@/components/guitar/FretDrill';
 import { ListeningPill } from '@/components/guitar/ListeningPill';
 import { Pick } from '@/components/guitar/Pick';
+import { PrimaryButton, SecondaryButton, StatTile } from '@/components/guitar/ui';
 import { playSteps, stopAllSound } from '@/lib/guitar/audio/engine';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import { type Skill, type StrumExercise, type TabExercise, exerciseBeats, isPicked, needOf, noteMidi } from '@/lib/guitar/roads/roads';
@@ -308,13 +309,15 @@ export function SkillPlayer({
   if (phase === 'writing') {
     return (
       <div className="mt-10 flex flex-col items-center text-center" role="status">
-        <span className="flex gap-1.5" aria-hidden="true">
+        <span className="flex gap-2" aria-hidden="true">
           {[0, 1, 2].map((k) => (
-            <span key={k} className="h-3 w-3 animate-pulse rounded-full bg-gtr-amber" style={{ animationDelay: `${k * 150}ms` }} />
+            <span key={k} className="motion-safe:animate-pulse" style={{ animationDelay: `${k * 150}ms` }}>
+              <Pick size={20} fill="amber" />
+            </span>
           ))}
         </span>
         <p className="mt-4 font-display text-[22px] font-extrabold">Writing down what you played</p>
-        <p className="mt-1 text-[15px] text-gtr-muted">A few seconds, on this phone.</p>
+        <p className="mt-1 text-[15px] text-gtr-text">A few seconds, on this phone.</p>
       </div>
     );
   }
@@ -326,13 +329,15 @@ export function SkillPlayer({
       return (
         <div>
           <div className="flex items-center justify-between">
-            <span className="text-[15px] font-semibold text-gtr-muted">{at < 0 ? `Count in: ${countIn + at}` : 'Listening'}</span>
+            <span className="text-[13px] text-gtr-muted">
+              {at < 0 ? `Count in: ${countIn + at}` : 'Listening'}, {bpm} bpm
+            </span>
             <ListeningPill on={mic.state === 'listening'} level={mic.level} />
           </div>
-          <p className="mt-1 text-right font-display text-[22px] font-black">
+          <p className="mt-1 text-right font-display text-[30px] font-extrabold leading-[1.1] tabular-nums">
             {Math.min(passed, ex.notes.length)} of {ex.notes.length}
           </p>
-          <div className="mt-2 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
+          <div className="mt-2 rounded-tile bg-gtr-card px-2 pb-2 pt-3">
             <TabView ex={ex} results={live.tab} beat={at >= 0 ? at : null} label={skill.title} />
           </div>
           <NoteStrip ex={ex} results={live.tab} />
@@ -352,13 +357,13 @@ export function SkillPlayer({
     return (
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold text-gtr-muted">
-            {at < 0 ? `Count in: ${countIn + at}` : `Go ${Math.min(go + 1, ex.chords.length)} of ${ex.chords.length}`}
+          <span className="text-[13px] text-gtr-muted">
+            {at < 0 ? `Count in: ${countIn + at}` : `Go ${Math.min(go + 1, ex.chords.length)} of ${ex.chords.length}`}, {bpm} bpm
           </span>
           <ListeningPill on={mic.state === 'listening'} level={mic.level} />
         </div>
-        <p className="mt-1 font-display text-[40px] font-black leading-none">{ex.chords[Math.min(go, ex.chords.length - 1)]}</p>
-        <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 py-3">
+        <p className="mt-1 font-display text-[44px] font-extrabold leading-none">{ex.chords[Math.min(go, ex.chords.length - 1)]}</p>
+        <div className="mt-3 rounded-tile bg-gtr-card px-2 py-3">
           <StrumLane ex={ex} marks={goMarks} now={nowSlot} label={skill.title} />
         </div>
         <GoStrip ex={ex} grade={live.strum} />
@@ -373,40 +378,65 @@ export function SkillPlayer({
   }
 
   // ---------------------------------------------------------------- ready
+  const picked = ex.kind === 'tab' ? ex.notes.filter(isPicked).length : 0;
   return (
-    <div>
-      <div className="rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
+    <div className="flex flex-1 flex-col">
+      <div className="mt-3 rounded-tile bg-gtr-card px-2 pb-2 pt-3">
         {ex.kind === 'tab' ? <TabView ex={ex} label={skill.title} /> : <StrumLane ex={ex} label={skill.title} />}
       </div>
-      <p className="mt-3 text-[15px] leading-normal text-gtr-text">{skill.how}</p>
-      <p className="mt-2 text-[14px] leading-normal text-gtr-muted">
+      <p className="mt-4 text-[15px] leading-normal text-gtr-text">{skill.how}</p>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <StatTile
+          label="Tempo"
+          value={
+            <>
+              {bpm} <span className="text-[15px] font-semibold">bpm</span>
+            </>
+          }
+        />
+        <StatTile
+          label="Clean is"
+          value={
+            ex.kind === 'tab' ? (
+              <>
+                {need} <span className="text-[15px] font-semibold">of {picked} in time</span>
+              </>
+            ) : (
+              <>
+                {need} <span className="text-[15px] font-semibold">of {ex.chords.length} goes</span>
+              </>
+            )
+          }
+        />
+      </div>
+      <p className="mt-2 text-[13px] leading-[1.35] text-gtr-muted">
         {ex.kind === 'tab'
-          ? `${ex.notes.filter(isPicked).length} notes at ${bpm} bpm, after ${countIn} clicks${backing ? ' and the bar before it' : ''}. ${need === of ? 'Every one' : need} in time is clean.`
-          : `${ex.meter}, ${ex.chords.length} goes of the pattern at ${bpm} bpm, after ${countIn} clicks. ${need} clean goes is clean. The app hears when each strum lands, not which way it goes.`}
+          ? `${picked} notes, after ${countIn} clicks${backing ? ' and the bar before it' : ''}.`
+          : `${ex.meter}, ${ex.chords.length} goes of the pattern, after ${countIn} clicks. The app hears when each strum lands, not which way it goes.`}
       </p>
       {!canListen || micProblem ? (
-        <p className="mt-3 rounded-tile bg-gtr-tint p-4 text-[15px] leading-normal text-gtr-ink">
+        <p role="alert" className="mt-3 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
           {micProblem ? MIC_TEXT[mic.state as keyof typeof MIC_TEXT] : MIC_TEXT.unsupported}
         </p>
       ) : null}
-      <button
-        type="button"
-        disabled={mic.state === 'starting' || !canListen}
-        onClick={() => void begin()}
-        className="gtr-press mt-4 flex h-16 w-full items-center justify-center gap-2 rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
-      >
-        {mic.state === 'starting' ? 'Opening the mic…' : review ? 'Review, and listen' : 'Start, and listen'}
-      </button>
-      {ex.kind === 'tab' ? (
-        <button
-          type="button"
-          onClick={() => void playDemo()}
-          className="mt-1 block h-11 w-full text-center text-[15px] font-bold text-gtr-ink"
-        >
-          {demo ? 'Stop the demo' : `Hear it first, at ${bpm}`}
-        </button>
+      {loop.error ? (
+        <p role="alert" className="mt-3 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
+          {loop.error}
+        </p>
       ) : null}
-      {loop.error ? <p className="mt-2 text-sm font-semibold text-gtr-mistake">{loop.error}</p> : null}
+      <div className="mt-auto flex flex-col gap-3 pt-6">
+        {ex.kind === 'tab' ? (
+          <SecondaryButton aria-pressed={demo} onClick={() => void playDemo()} className="gap-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={demo ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'} />
+            </svg>
+            {demo ? 'Stop the demo' : `Hear it first, at ${bpm}`}
+          </SecondaryButton>
+        ) : null}
+        <PrimaryButton disabled={mic.state === 'starting' || !canListen} onClick={() => void begin()}>
+          {mic.state === 'starting' ? 'Opening the mic…' : review ? 'Review, and listen' : 'Start, and listen'}
+        </PrimaryButton>
+      </div>
     </div>
   );
 }
@@ -416,7 +446,7 @@ function StopButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-card text-[17px] font-bold ring-2 ring-inset ring-gtr-ink"
+      className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink"
     >
       Stop
     </button>
@@ -426,13 +456,13 @@ function StopButton({ onClick }: { onClick: () => void }) {
 /** Each picked note as a pick: mint in time, amber early or late, dashed not heard. */
 export function NoteStrip({ ex, results }: { ex: TabExercise; results: readonly NoteResult[] }) {
   return (
-    <div className="mt-3 rounded-[22px] bg-gtr-card px-3.5 py-3">
+    <div className="mt-3 rounded-tile bg-gtr-card px-4 py-3">
       <p className="text-[13px] text-gtr-muted">Each note, heard</p>
       <div className="mt-2 flex flex-wrap gap-[5px]" aria-hidden="true">
         {ex.notes.map((n, i) => {
           if (!isPicked(n)) return null;
           const r = results[i];
-          if (!r) return <Pick key={i} size={18} fill="none" dashed stroke="#B7B1C6" />;
+          if (!r) return <Pick key={i} size={18} fill="card" dashed stroke="#DAD5E3" />;
           if (r.mark === 'ok') return <Pick key={i} size={18} fill="mint" className="gtr-flick" />;
           if (r.mark === 'early' || r.mark === 'late')
             return <Pick key={i} size={18} fill="amber" tilt={r.mark === 'early' ? 'left' : 'right'} />;
@@ -440,7 +470,7 @@ export function NoteStrip({ ex, results }: { ex: TabExercise; results: readonly 
         })}
       </div>
       {ex.notes.some((n) => n.tech === 'trem') ? (
-        <p className="mt-2 text-[13.5px] leading-snug text-gtr-text">
+        <p className="mt-2 text-[13px] leading-[1.35] text-gtr-text">
           Tremolo counts by its first note on the beat and the pitch under it. The app can’t count your pick strokes, so it doesn’t try.
         </p>
       ) : null}
@@ -452,17 +482,17 @@ export function NoteStrip({ ex, results }: { ex: TabExercise; results: readonly 
 export function GoStrip({ ex, grade }: { ex: StrumExercise; grade: StrumGrade | null }) {
   const clean = grade?.clean ?? [];
   return (
-    <div className="mt-3 rounded-[22px] bg-gtr-card px-3.5 py-3">
+    <div className="mt-3 rounded-tile bg-gtr-card px-4 py-3">
       <div className="flex items-baseline justify-between">
-        <span className="text-[15px] font-extrabold">Goes clean</span>
-        <span className="font-display text-[22px] font-black">
+        <span className="text-[15px] font-semibold">Goes clean</span>
+        <span className="font-display text-[22px] font-extrabold tabular-nums">
           {clean.filter(Boolean).length} of {ex.chords.length}
         </span>
       </div>
       <div className="mt-2 flex flex-wrap gap-[5px]" aria-hidden="true">
         {ex.chords.map((_, i) =>
           i >= clean.length ? (
-            <Pick key={i} size={18} fill="none" dashed stroke="#B7B1C6" />
+            <Pick key={i} size={18} fill="card" dashed stroke="#DAD5E3" />
           ) : clean[i] ? (
             <Pick key={i} size={18} fill="mint" className="gtr-flick" />
           ) : (

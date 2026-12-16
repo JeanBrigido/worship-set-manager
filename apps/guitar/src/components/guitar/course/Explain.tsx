@@ -49,45 +49,45 @@ export function ExplainSheet({ id, onClose }: { id: string; onClose: () => void 
   if (!term || !host) return null;
   return createPortal(
     <div className="fixed inset-0 z-50">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-[rgba(22,24,29,0.42)]" />
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-gtr-ink opacity-40" />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="gtr-explain-title"
-        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-w-2xl rounded-t-[22px] bg-gtr-lining px-6 pb-[calc(28px+env(safe-area-inset-bottom))] pt-3"
+        className="gtr-sheet absolute inset-x-0 bottom-0 mx-auto max-w-2xl rounded-t-tile bg-gtr-card px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3"
       >
-        <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-sm bg-gtr-rule2" />
+        <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-gtr-rule" />
         <div className="flex items-end gap-3.5">
-          {term.big ? <span className="text-[64px] font-black leading-[0.8] tracking-[-2px] text-gtr-ink">{term.big}</span> : null}
-          <h2 id="gtr-explain-title" className="text-2xl font-extrabold">
+          {term.big ? <span className="font-display text-[68px] font-black leading-[0.8] text-gtr-ink">{term.big}</span> : null}
+          <h2 id="gtr-explain-title" className="font-display text-[22px] font-extrabold leading-[1.15]">
             {term.title}
           </h2>
         </div>
-        <p className="mt-3.5 text-base leading-normal text-gtr-text">{term.body}</p>
+        <p className="mt-3 text-[15px] leading-normal text-gtr-text">{term.body}</p>
         {term.number ? (
-          <div aria-label="In other keys" className="mt-4 grid grid-cols-4 border-r-4 border-gtr-ink">
+          <div aria-label="In other keys" className="mt-4 grid grid-cols-4 gap-2">
             {SHEET_KEYS.map((k) => (
-              <div key={k} className="border-l-2 border-gtr-ink px-2.5 py-0.5">
-                <div className="text-xs text-gtr-muted">In {k}</div>
-                <div className="text-xl font-extrabold">{chordIn(term.number!, k)}</div>
+              <div key={k} className="rounded-btn bg-gtr-lining px-3 py-2">
+                <div className="text-[13px] text-gtr-muted">In {k}</div>
+                <div className="font-display text-[22px] font-extrabold">{chordIn(term.number!, k)}</div>
               </div>
             ))}
           </div>
         ) : null}
-        <div className={`mt-5 grid gap-2.5 ${term.hear ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`mt-5 grid gap-3 ${term.hear ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {term.hear ? (
             <button
               type="button"
               onClick={() => hear(term)}
-              className="gtr-press flex h-[52px] items-center justify-center gap-2 rounded-xl border-[1.5px] border-gtr-rule2 bg-gtr-lining text-[15px] font-bold"
+              className="gtr-press flex h-16 items-center justify-center gap-2 rounded-btn border-2 border-gtr-rule bg-gtr-card px-3 text-[15px] font-semibold text-gtr-ink"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M7 4.5v15l12-7.5z" />
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7 4l13 8-13 8z" />
               </svg>
               {term.hear.length > 1 ? `Hear ${term.hear.join(' then ')}` : 'Hear it'}
             </button>
           ) : null}
-          <button ref={done} type="button" onClick={onClose} className="gtr-press h-[52px] rounded-btn bg-gtr-ink text-[15px] font-display font-extrabold text-white">
+          <button ref={done} type="button" onClick={onClose} className="gtr-press flex h-16 items-center justify-center rounded-btn bg-gtr-ink font-display text-[22px] font-extrabold text-white">
             Got it
           </button>
         </div>
@@ -107,7 +107,7 @@ export function Term({ id, children }: { id: string; children: ReactNode }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="inline p-0 font-bold text-gtr-ink underline decoration-gtr-amber decoration-dotted decoration-2 underline-offset-4"
+        className="inline p-0 font-semibold text-gtr-ink underline decoration-gtr-amber decoration-dotted decoration-2 underline-offset-4"
       >
         {children}
       </button>

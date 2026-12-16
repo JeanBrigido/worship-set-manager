@@ -6,7 +6,7 @@
  */
 
 import { soundingKeyFor } from '../capo';
-import { type Line, type ParsedChart, type Section, chartChords } from '../chart';
+import { type Line, type ParsedChart, type Section, chartChords, sliceSection } from '../chart';
 import { type Chord, chordQuality, formatChord, parseChord } from '../chords';
 import { type KeyCandidate, detectKey } from '../detectKey';
 import { type Key, allKeys, keyName, parseKey, relativeMajor, relativeMinor } from '../keys';
@@ -162,17 +162,24 @@ function splitByShape(lines: readonly Line<Chord>[]): Line<Chord>[][] {
 
 /** Cuts an unlabeled section into blocks: chord-only runs apart, long runs by shape. */
 function cutBlocks(section: Section<Chord>): Section<Chord>[] {
-  const runs: { chordOnly: boolean; lines: Line<Chord>[] }[] = [];
-  for (const line of section.lines) {
+  if (!section.lines.length) return [{ ...section }];
+  const runs: { chordOnly: boolean; from: number; to: number }[] = [];
+  section.lines.forEach((line, k) => {
     const chordOnly = isChordOnly(line);
     const last = runs[runs.length - 1];
-    if (last && last.chordOnly === chordOnly) last.lines.push(line);
-    else runs.push({ chordOnly, lines: [line] });
-  }
+    if (last && last.chordOnly === chordOnly) last.to = k + 1;
+    else runs.push({ chordOnly, from: k, to: k + 1 });
+  });
   const out: Section<Chord>[] = [];
   for (const run of runs) {
-    const pieces = run.chordOnly ? [run.lines] : splitByShape(run.lines);
-    for (const lines of pieces) out.push({ name: section.name, lines });
+    const pieces = run.chordOnly ? [section.lines.slice(run.from, run.to)] : splitByShape(section.lines.slice(run.from, run.to));
+    let at = run.from;
+    for (const lines of pieces) {
+      // The pieces keep the section's tab under their own lines.
+      const { repeat: _r, ...piece } = sliceSection(section, at, at + lines.length);
+      out.push(piece);
+      at += lines.length;
+    }
   }
   if (section.repeat && out.length) out[out.length - 1]!.repeat = section.repeat;
   return out;
@@ -219,6 +226,8 @@ export function nameSections(input: readonly Section<Chord>[]): Section<Chord>[]
     if (UNLABELED.test(s.name)) blocks.push(...cutBlocks(s).map((b) => ({ ...b, labeled: false })));
     else blocks.push({ ...s, labeled: true });
   }
+
+  splitOnKnownShapes(blocks);
 
   const roles: (Role | null)[] = blocks.map(() => null);
   const lyricIdx = blocks.map((b, i) => (b.lines.some((l) => !isChordOnly(l)) ? i : -1)).filter((i) => i >= 0);
@@ -294,6 +303,63 @@ export function nameSections(input: readonly Section<Chord>[]): Section<Chord>[]
     }
     out.push(named);
   });
+  return fillCues(out);
+}
+
+/**
+ * A long unlabeled block that opens with the chords of another block in the
+ * song (verse 2 written out after it) is that block and then something else:
+ * cut it there. Verse and chorus pasted with no blank line between come apart.
+ */
+function splitOnKnownShapes(blocks: (Section<Chord> & { labeled: boolean })[]): void {
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.labeled || b.lines.length < 6 || !b.lines.some((l) => !isChordOnly(l))) continue;
+    for (const o of blocks) {
+      const p = o.lines.length;
+      if (o === b || p < 3 || b.lines.length - p < 2 || !o.lines.some((l) => !isChordOnly(l))) continue;
+      if (chordMatch(b.lines.slice(0, p), o.lines) < 0.75) continue;
+      const { repeat, ...rest } = b;
+      blocks.splice(i, 1, { ...sliceSection(rest, 0, p), labeled: false }, { ...sliceSection(rest, p, b.lines.length), labeled: false, ...(repeat ? { repeat } : {}) });
+      break;
+    }
+  }
+}
+
+/**
+ * "CORO" at the end with nothing under it: the chorus again. Filled from the
+ * section that has that name now the sections are named; dropped if none does.
+ */
+function fillCues(sections: readonly Section<Chord>[]): Section<Chord>[] {
+  const out: Section<Chord>[] = [];
+  const base = (name: string) => name.toLowerCase().replace(/\s+\d+$/, '');
+  for (const s of sections) {
+    if (!s.cue) {
+      out.push(s);
+      continue;
+    }
+    const n = base(s.name);
+    const prev = out[out.length - 1];
+    if (prev && base(prev.name) === n) {
+      prev.repeat = (prev.repeat ?? 1) + (s.repeat ?? 1);
+      continue;
+    }
+    let from = sections.find((o) => !o.cue && o.lines.length && base(o.name) === n);
+    if (!from) {
+      // The label says the song has one: the part the app couldn't place is it.
+      const unsure = sections.filter((o) => o.guess === 'unsure');
+      const pick = unsure.find((o) => o.suggest && base(o.suggest) === n) ?? (unsure.length === 1 ? unsure[0] : undefined);
+      if (pick) {
+        pick.name = s.name;
+        pick.guess = 'likely';
+        delete pick.suggest;
+        from = pick;
+      }
+    }
+    if (!from) continue;
+    const { repeat: _r, cue: _c, ...copy } = JSON.parse(JSON.stringify(from)) as Section<Chord>;
+    out.push({ ...copy, again: true, ...(s.repeat ? { repeat: s.repeat } : {}) });
+  }
   return out;
 }
 
@@ -356,7 +422,7 @@ export interface SectionKeyNote {
 export function sectionKeyNotes(sections: readonly Section<Chord>[], key: Key): SectionKeyNote[] {
   const notes: SectionKeyNote[] = [];
   sections.forEach((section, s) => {
-    if (!section.lines.length || !section.lines.every(isChordOnly)) return;
+    if (section.again || !section.lines.length || !section.lines.every(isChordOnly)) return;
     const segs = section.lines.flatMap((l) => l.segments.filter((g) => g.chord && !g.checked));
     const chords = segs.map((g) => g.chord as Chord);
     if (chords.length < 3) return;
@@ -432,7 +498,8 @@ export function chordDoubts(sections: readonly Section<Chord>[], key: Key): Chor
       }),
     ),
   );
-  return doubts;
+  // A part played again shows no chords of its own to check.
+  return doubts.filter((d) => !sections[d.section]?.again);
 }
 
 // ---------------------------------------------------------------- the whole paste
@@ -501,11 +568,17 @@ export interface PastedChart {
  * (where the song starts and ends counts most); pass `key` to override.
  */
 export function importPaste(text: string, opts: { key?: Key } = {}): PastedChart {
-  const parsed = looksLikeChordPro(text) ? parseChordPro(text) : parseChordsOverLyrics(text);
+  const parsed = looksLikeChordPro(text) ? parseChordPro(text) : parseChordsOverLyrics(text, { keepCues: true });
   const sections = nameSections(parsed.sections);
   // Intros are often written in another key or with mistakes: judge the key from the first sung line on.
   const firstSung = sections.findIndex((s) => s.lines.some((l) => !isChordOnly(l)));
-  const candidates = rankKeys(chartChords(firstSung > 0 ? sections.slice(firstSung) : sections));
+  let candidates = rankKeys(chartChords(firstSung > 0 ? sections.slice(firstSung) : sections));
+  if (firstSung > 0) {
+    // ...unless the intro sits in the whole song's key: then it counts too ("G Em C G" before a verse on C G).
+    const whole = rankKeys(chartChords(sections));
+    const intro = chartChords(sections.slice(0, firstSung));
+    if (whole[0] && candidates[0] && keyName(whole[0].key) !== keyName(candidates[0].key) && intro.every((c) => fitsKey(c, whole[0]!.key))) candidates = whole;
+  }
   const written = parsed.meta.key ? parseKey(parsed.meta.key) : null;
   let displayKey: Key;
   let keySource: PastedChart['keySource'];

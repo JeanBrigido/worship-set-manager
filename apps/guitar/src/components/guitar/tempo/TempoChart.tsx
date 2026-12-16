@@ -26,7 +26,7 @@ export function TempoChart({ points, name }: { points: WeekPoint[]; name: string
         <div aria-hidden="true" className="absolute inset-x-0 bottom-[22px] top-0">
           {ticks.map((t) => (
             <div key={t} className="absolute inset-x-0 flex items-center gap-1.5" style={{ top: `${y(t)}%` }}>
-              <span className="w-6 -translate-y-1/2 text-right text-xs tabular-nums text-gtr-muted">{t}</span>
+              <span className="w-6 -translate-y-1/2 text-right text-[13px] tabular-nums text-gtr-muted">{t}</span>
               <span className="flex-1 border-t border-gtr-rule" />
             </div>
           ))}
@@ -50,11 +50,11 @@ export function TempoChart({ points, name }: { points: WeekPoint[]; name: string
                 key={p.week.toISOString()}
                 tabIndex={0}
                 aria-label={`Week of ${date(p.week)}: ${p.bpm} bpm`}
-                className="group absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-gtr-ink"
+                className="group absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-gtr-ink"
                 style={{ left: `${x(i)}%`, top: `${y(p.bpm)}%` }}
               >
-                <span className={`rounded-full bg-gtr-amber ring-2 ring-white ${isLast ? 'h-2.5 w-2.5' : 'h-2 w-2'}`} />
-                <span className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-gtr-ink px-2 py-1 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                <span className={`gtr-pop rounded-full border-2 border-gtr-ink bg-gtr-amber ${isLast ? 'h-3 w-3' : 'h-2.5 w-2.5'}`} />
+                <span className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[8px] bg-gtr-ink px-2 py-1 text-[13px] font-semibold text-white opacity-0 motion-safe:transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                   {date(p.week)}: {p.bpm} bpm
                 </span>
               </span>
@@ -62,13 +62,13 @@ export function TempoChart({ points, name }: { points: WeekPoint[]; name: string
           })}
           <span
             aria-hidden="true"
-            className="absolute translate-x-3 -translate-y-1/2 text-[15px] font-extrabold tabular-nums text-gtr-ink"
+            className="absolute translate-x-3 -translate-y-1/2 font-display text-[15px] font-extrabold tabular-nums text-gtr-ink"
             style={{ left: `${x(points.length - 1)}%`, top: `${y(last.bpm)}%` }}
           >
             {last.bpm}
           </span>
         </div>
-        <div aria-hidden="true" className={`absolute bottom-0 left-[30px] right-9 flex text-xs text-gtr-muted ${points.length > 1 ? 'justify-between' : 'justify-center'}`}>
+        <div aria-hidden="true" className={`absolute bottom-0 left-[30px] right-9 flex text-[13px] text-gtr-muted ${points.length > 1 ? 'justify-between' : 'justify-center'}`}>
           <span>{date(points[0]!.week)}</span>
           {points.length > 1 ? <span>{date(last.week)}</span> : null}
         </div>

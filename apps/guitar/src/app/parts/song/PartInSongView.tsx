@@ -8,8 +8,8 @@ import { ListeningPill } from '@/components/guitar/ListeningPill';
 import { Pick } from '@/components/guitar/Pick';
 import { BandChip, PRIMARY_BTN, QUIET_BTN, partNumbers, useBand } from '@/components/guitar/parts/PartBits';
 import { BpmBadge, Card, PartHeader, PartTab, SongCells, laneLabels, marksOf } from '@/components/guitar/parts/PartLook';
-import { BackLink, Page, Stepper } from '@/components/guitar/ui';
-import { type AlongSong, type AlongSummary, chordStarts } from '@/lib/guitar/along/along';
+import { Missing, Page, Stepper } from '@/components/guitar/ui';
+import { type AlongSong, type AlongSummary, chordStarts, playOrder, sectionLabel, writtenIndex } from '@/lib/guitar/along/along';
 import { type RunEnd, useAlongRun } from '@/lib/guitar/along/useAlongRun';
 import { type SongPart, partNeed, partState, partTab } from '@/lib/guitar/parts/parts';
 import { recordPartTry, useParts } from '@/lib/guitar/parts/store';
@@ -43,18 +43,36 @@ export function PartInSongView() {
   if (!ready || (part && !loaded)) return <Page className="pt-3">{null}</Page>;
   if (!part || !song) {
     return (
-      <Page className="pt-3">
-        <BackLink href="/parts" label="Back to song parts" />
-        <p className="mt-4 text-[17px]">
-          {part ? `${part.songTitle} isn’t on this phone.` : 'That part isn’t here.'} <Link href="/parts">Back to song parts</Link>
-        </p>
-      </Page>
+      <Missing
+        back="/parts"
+        backLabel="Back to song parts"
+        title={part ? 'That song isn’t here' : 'That part isn’t here'}
+        body={part ? `${part.songTitle} isn’t on this phone.` : 'It may have been deleted on another phone.'}
+        action={{ href: '/parts', label: 'Back to song parts' }}
+      />
     );
   }
   return <InSong key={part.id} part={part} song={song} lengths={lengths} setKey={setKey} />;
 }
 
-function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSong; lengths: number[]; setKey: string | null }) {
+function InSong({
+  part,
+  song: written,
+  lengths: writtenLengths,
+  setKey,
+}: {
+  part: SongPart;
+  song: AlongSong;
+  lengths: number[];
+  setKey: string | null;
+}) {
+  // Played with its repeats; the part sits in its section's first time through.
+  const order = useMemo(() => playOrder(written, writtenLengths), [written, writtenLengths]);
+  const { song, lengths } = order;
+  const partAt = useMemo(() => {
+    const i = song.chords.findIndex((_, k) => writtenIndex(song, k) === part.at);
+    return i < 0 ? Math.min(part.at, lengths.length - 1) : i;
+  }, [song, lengths.length, part.at]);
   const bpb = song.beatsPerBar;
   const target = song.tempo;
   const [tempo, setTempo] = useState(target);
@@ -64,7 +82,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
   const back = `/parts/part?id=${part.id}${setKey ? `&key=${encodeURIComponent(setKey)}` : ''}`;
 
   const ex: TabExercise = useMemo(() => ({ ...partTab(part, keyName(song.key), song.capo), capo: song.capo || undefined }), [part, song]);
-  const start = chordStarts(lengths)[Math.min(part.at, lengths.length - 1)] ?? 0;
+  const start = chordStarts(lengths)[partAt] ?? 0;
   const lanes = useMemo(() => laneLabels(song, lengths, start, part.bars), [song, lengths, start, part.bars]);
   const numbers = useMemo(() => partNumbers(part.notes, song), [part.notes, song]);
   // The part placed in the song, for grading against the run's beats.
@@ -178,7 +196,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
           <ListeningPill on={run.listener.state === 'listening'} level={run.listener.level} />
         </p>
         <p className="flex justify-between text-[14px]">
-          <span className="font-bold text-gtr-muted">{song.sections[song.chords[run.current]!.section]}</span>
+          <span className="font-bold text-gtr-muted">{sectionLabel(song, run.current)}</span>
           <span className="font-extrabold">
             {run.landed} of {run.heard.length} changes on time
           </span>
@@ -204,7 +222,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
       <Page className="min-h-[100dvh] pb-3 pt-2">
         {header()}
         <div className="gtr-pop mt-1 text-center" role="status">
-          <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
+          <p className="font-display text-[44px] font-extrabold leading-none">
             {ran.score} of {ran.of}
           </p>
           <p className="mt-2 text-[15px] text-gtr-muted">
@@ -217,7 +235,7 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
         <Card className="mt-3 flex items-center justify-between px-4 py-3.5">
           <span className="text-[15px] font-extrabold">Chord changes</span>
           <span className="text-[15px] text-gtr-muted">
-            <strong className="font-display text-[20px] font-black text-gtr-ink">
+            <strong className="font-display text-[22px] font-extrabold text-gtr-ink">
               {ran.changes.landed} of {ran.changes.total}
             </strong>{' '}
             on time
@@ -245,11 +263,11 @@ function InSong({ part, song, lengths, setKey }: { part: SongPart; song: AlongSo
         come ({part.where}).
       </p>
       {phase === 'quiet' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
           <strong>The app couldn’t hear you.</strong> Put the phone closer to the guitar, then run it through again.
         </p>
       ) : phase === 'nomic' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
           <strong>The mic didn’t open.</strong> Allow the microphone for this site, then try again.
         </p>
       ) : null}

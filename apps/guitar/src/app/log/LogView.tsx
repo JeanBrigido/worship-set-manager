@@ -3,8 +3,9 @@
 import { CHORD_LEVELS, FIND1_LEVELS, KEY_LEVELS } from '@wsm/theory';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { KeyGrid, WeekBars } from '@/components/guitar/ProgressCharts';
-import { BackLink, Chip, Page, SectionHeading, Tip } from '@/components/guitar/ui';
+import { BarColumn, KeyGrid, WeekBars } from '@/components/guitar/ProgressCharts';
+import { Header, ListCard, ListRow, Page, Segmented, Tip } from '@/components/guitar/ui';
+import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
 import { readEarLevel } from '@/lib/guitar/practice/earLevels';
 import { currentLevel } from '@/lib/guitar/practice/fretDrill';
 import { groupByDay, localDay, streakDays, useDrillStats, usePracticeSince } from '@/lib/guitar/practice/log';
@@ -96,156 +97,182 @@ export function LogView() {
 
   return (
     <Page>
-      <BackLink href="/tools" label="Back to tools" />
-      <h1 className="mt-2 text-[44px] font-extrabold leading-none tracking-[-1.5px]">Practice</h1>
+      <Header back="/tools" backLabel="Back to tools" title="Practice" />
 
-      <div className="mt-6 grid grid-cols-2 border-y border-gtr-rule">
-        <div className="border-r border-gtr-rule py-4 pr-4">
-          <div className="text-[44px] font-black leading-none tracking-[-1px]">{loaded ? streak : ''}</div>
-          <div className="mt-1 text-sm text-gtr-muted">
-            {streak === 1 ? 'day in a row' : 'days in a row'}
-            {best > streak ? `, best ${best}` : ''}
-          </div>
-        </div>
-        <div className="py-4 pl-4">
-          <div className="text-[44px] font-black leading-none tracking-[-1px]">{loaded ? weekMinutes : ''}</div>
-          <div className="mt-1 text-sm text-gtr-muted">{weekMinutes === 1 ? 'minute' : 'minutes'} this week</div>
-        </div>
-      </div>
-
-      <div className="mt-6 flex gap-1.5" role="group" aria-label="Range">
-        <Chip on={range === 'week'} onClick={() => setRange('week')}>
-          This week
-        </Chip>
-        <Chip on={range === 'weeks'} onClick={() => setRange('weeks')}>
-          8 weeks
-        </Chip>
-      </div>
-
-      {range === 'weeks' ? (
-        <div className="mt-4">
-          <WeekBars points={weeksMinutes} value={(p) => p.minutes} format={(v) => `${v} min`} max={Math.max(60, ...weeksMinutes.map((p) => p.minutes))} label="Minutes practiced" />
-        </div>
-      ) : (
-      <div role="img" aria-label={`Minutes practiced each day this week: ${week.map((d) => d.minutes).join(', ')}`} className="mt-4">
-        <div className="grid h-32 grid-cols-7 items-end border-r-[5px] border-gtr-ink">
-          {week.map((d) => (
-            <div key={d.key} className="flex h-full flex-col justify-end border-l-2 border-gtr-ink px-2">
-              <span className="mb-1 text-xs font-semibold text-gtr-muted">{d.minutes || ''}</span>
-              <span
-                className={`gtr-draw block rounded-t-[3px] ${d.today ? 'bg-gtr-amber' : 'bg-gtr-ink'}`}
-                style={{ height: `${(d.minutes / max) * 88}%`, minHeight: d.minutes ? 4 : 0 }}
-              />
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        <div className="flex items-start justify-between rounded-tile bg-gtr-card px-4 py-3">
+          <div>
+            <div className="font-display text-[30px] font-extrabold leading-[1.1] tabular-nums">{loaded ? streak : ''}</div>
+            <div className="text-[13px] leading-[1.4] text-gtr-muted">
+              {streak === 1 ? 'day in a row' : 'days in a row'}
+              {best > streak ? `, best ${best}` : ''}
             </div>
-          ))}
+          </div>
+          {loaded ? <StreakPick on={streak > 0} /> : null}
         </div>
-        <div className="grid grid-cols-7">
-          {week.map((d) => (
-            <span key={d.key} className={`pl-2.5 pt-1 text-xs ${d.today ? 'font-bold text-gtr-ink' : 'text-gtr-muted'}`}>
-              {d.label}
-            </span>
-          ))}
+        <div className="rounded-tile bg-gtr-card px-4 py-3">
+          <div className="font-display text-[30px] font-extrabold leading-[1.1] tabular-nums">{loaded ? weekMinutes : ''}</div>
+          <div className="text-[13px] leading-[1.4] text-gtr-muted">{weekMinutes === 1 ? 'minute' : 'minutes'} this week</div>
         </div>
       </div>
-      )}
+
+      <Segmented
+        label="Range"
+        className="mt-6"
+        options={[
+          { value: 'week', label: 'This week' },
+          { value: 'weeks', label: '8 weeks' },
+        ]}
+        value={range}
+        onChange={setRange}
+      />
+
+      <div className="mt-3 rounded-tile bg-gtr-card p-4">
+        {range === 'weeks' ? (
+          <WeekBars
+            points={weeksMinutes}
+            value={(p) => p.minutes}
+            format={(v) => `${v} min`}
+            max={Math.max(60, ...weeksMinutes.map((p) => p.minutes))}
+            label="Minutes practiced"
+            height={132}
+            strongNow
+          />
+        ) : (
+          <div role="img" aria-label={`Minutes practiced each day this week: ${week.map((d) => d.minutes).join(', ')}`}>
+            <div className="flex h-[132px] items-end gap-1.5 border-b border-gtr-rule">
+              {week.map((d) => (
+                <BarColumn key={d.key} value={d.minutes / max} label={d.minutes || null} now={d.today} width={24} />
+              ))}
+            </div>
+            <div className="mt-1.5 flex gap-1.5">
+              {week.map((d) => (
+                <span key={d.key} className={`flex-1 text-center text-[13px] ${d.today ? 'font-semibold text-gtr-ink' : 'text-gtr-muted'}`}>
+                  {d.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {focus.length ? (
-        <section className="mt-10" aria-labelledby="focus-h">
-          <SectionHeading>
-            <span id="focus-h">Focus next</span>
-          </SectionHeading>
-          <ul className="mt-1">
-            {focus.map((f) => (
-              <li key={f.title} className="border-b border-gtr-rule">
-                <Link href={f.href} className="flex min-h-[64px] items-center justify-between gap-3 py-3 text-gtr-ink">
-                  <span className="min-w-0">
-                    <span className="block text-base font-bold">{f.title}</span>
-                    <span className="block text-sm leading-snug text-gtr-muted">{f.detail}</span>
-                  </span>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="flex-none text-gtr-faint">
-                    <path d="M9 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              </li>
+        <section className="mt-6" aria-labelledby="focus-h">
+          <h2 id="focus-h" className={`${h2} mb-2`}>
+            Focus next
+          </h2>
+          <ListCard className="py-1">
+            {focus.map((f, i) => (
+              <ListRow key={f.title} href={f.href} title={f.title} sub={f.detail} last={i === focus.length - 1} />
             ))}
-          </ul>
+          </ListCard>
         </section>
       ) : null}
 
       {loaded && list.length ? (
-        <section className="mt-10" aria-labelledby="acc-h">
-          <SectionHeading>
-            <span id="acc-h">Drill accuracy</span>
-          </SectionHeading>
-          <p className="mt-1 text-sm text-gtr-muted">Share of answers right each week. Weeks with fewer than 5 answers show a flat line.</p>
-          <h3 className="mt-4 text-[15px] font-bold">Fretboard</h3>
-          <div className="mt-2">
+        <section className="mt-6" aria-labelledby="acc-h">
+          <h2 id="acc-h" className={h2}>
+            Drill accuracy
+          </h2>
+          <p className="mb-2 mt-0.5 text-[13px] leading-[1.4] text-gtr-muted">Share of answers right each week. Weeks with fewer than 5 answers show a flat line.</p>
+          <div className="rounded-tile bg-gtr-card p-4">
+            <h3 className="mb-2 text-[15px] font-semibold">Fretboard</h3>
             <WeekBars points={fretWeeks} value={(p) => p.accuracy} format={(v) => `${Math.round(v * 100)}%`} max={1} label="Fretboard accuracy" />
+            <div className="mt-5 border-t border-gtr-rule pt-4">
+              <h3 className="mb-2 text-[15px] font-semibold">Ear</h3>
+              <WeekBars points={earWeeks} value={(p) => p.accuracy} format={(v) => `${Math.round(v * 100)}%`} max={1} label="Ear training accuracy" />
+            </div>
           </div>
-          <h3 className="mt-5 text-[15px] font-bold">Ear</h3>
-          <div className="mt-2">
-            <WeekBars points={earWeeks} value={(p) => p.accuracy} format={(v) => `${Math.round(v * 100)}%`} max={1} label="Ear training accuracy" />
-          </div>
-          <ul className="mt-3 text-sm text-gtr-text">
-            {EAR_DRILLS.map((d) => (
-              <li key={d.id} className="flex justify-between border-b border-gtr-rule py-2">
-                <span>{d.name}</span>
-                <span className="font-semibold">
-                  Level {earLevels[d.id] ?? 1} of {d.max}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <ListCard className="mt-3 py-1">
+            <ul>
+              {EAR_DRILLS.map((d, i) => (
+                <li key={d.id} className={`flex min-h-12 items-center justify-between px-4 text-[15px] ${i < EAR_DRILLS.length - 1 ? 'border-b border-gtr-rule' : ''}`}>
+                  <span>{d.name}</span>
+                  <span className="font-semibold tabular-nums">
+                    Level {earLevels[d.id] ?? 1} of {d.max}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </ListCard>
         </section>
       ) : null}
 
       {loaded ? (
-        <section className="mt-10" aria-labelledby="keys-h">
-          <SectionHeading>
-            <span id="keys-h">Your keys</span>
-          </SectionHeading>
-          <p className="mb-3 mt-1 text-sm text-gtr-muted">Time spent looping and warming up in each key. An hour makes it comfortable.</p>
+        <section className="mt-6" aria-labelledby="keys-h">
+          <h2 id="keys-h" className={h2}>
+            Your keys
+          </h2>
+          <p className="mb-2 mt-0.5 text-[13px] leading-[1.4] text-gtr-muted">Time spent looping and warming up in each key. An hour makes it comfortable.</p>
           <KeyGrid keys={keys} />
         </section>
       ) : null}
 
-      {days.length ? <h2 className="mt-12 text-[22px] font-extrabold tracking-[-0.4px]">Every session</h2> : null}
-
-      {loaded && !list.length ? (
-        <p className="mt-10 text-[17px] leading-normal text-gtr-text">
-          Nothing yet. Sessions, loops and drills are saved here by themselves. <Link href="/session">Start today’s session</Link>.
-        </p>
+      {days.length ? (
+        <section className="mt-6" aria-labelledby="sess-h">
+          <h2 id="sess-h" className={h2}>
+            Every session
+          </h2>
+          {days.map((d) => (
+            <section key={d.day} aria-label={d.day}>
+              <div className="mb-2 mt-3 flex items-baseline justify-between">
+                <h3 className="text-[15px] font-semibold">{dayLabel(d.day)}</h3>
+                <span className="text-[13px] tabular-nums text-gtr-muted">{formatDuration(d.seconds)}</span>
+              </div>
+              <ListCard className="py-1">
+                <ul>
+                  {d.entries.map((e, i) => {
+                    const { title, detail } = describeEntry(e);
+                    return (
+                      <li key={e.id} className={`flex min-h-14 items-center gap-3 px-4 py-2 ${i < d.entries.length - 1 ? 'border-b border-gtr-rule' : ''}`}>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-semibold leading-[1.3]">{title}</span>
+                          {detail ? <span className="block truncate text-[13px] leading-[1.35] text-gtr-muted">{detail}</span> : null}
+                        </span>
+                        <span className="flex-none text-[13px] tabular-nums text-gtr-muted">
+                          {new Date(e.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}, {formatDuration(e.seconds)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </ListCard>
+            </section>
+          ))}
+        </section>
       ) : null}
 
-      {days.map((d) => (
-        <section key={d.day} className="mt-8" aria-label={d.day}>
-          <div className="flex items-baseline justify-between">
-            <SectionHeading>{dayLabel(d.day)}</SectionHeading>
-            <span className="text-sm font-semibold text-gtr-muted">{formatDuration(d.seconds)}</span>
-          </div>
-          <ul className="mt-1">
-            {d.entries.map((e) => {
-              const { title, detail } = describeEntry(e);
-              return (
-                <li key={e.id} className="flex items-baseline justify-between gap-4 border-b border-gtr-rule py-3">
-                  <span className="min-w-0">
-                    <span className="block text-base font-bold">{title}</span>
-                    {detail ? <span className="block truncate text-sm text-gtr-muted">{detail}</span> : null}
-                  </span>
-                  <span className="flex-none text-sm tabular-nums text-gtr-text">
-                    {new Date(e.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}, {formatDuration(e.seconds)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      {loaded && !list.length ? (
+        <div className="mt-6 rounded-tile bg-gtr-card px-4 pb-1.5 pt-3.5">
+          <p className="text-[15px] leading-[1.45] text-gtr-text">Nothing yet. Sessions, loops and drills are saved here by themselves.</p>
+          <Link href="/session" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-gtr-ink no-underline hover:text-gtr-ink">
+            Start today’s session
+          </Link>
+        </div>
+      ) : null}
 
-      <div className="mt-10">
-        <Tip lead="Little and often.">Fifteen minutes a day does more than two hours on Saturday. Your hands learn while you sleep.</Tip>
-      </div>
+      <Tip lead="Little and often." className="mt-6">
+        Fifteen minutes a day does more than two hours on Saturday. Your hands learn while you sleep.
+      </Tip>
     </Page>
+  );
+}
+
+const h2 = 'font-display text-[20px] font-extrabold leading-[1.15]';
+
+/** The streak's pick: cherry once there's a streak, a dashed outline on the lining at zero. */
+function StreakPick({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="24" viewBox={PICK_VIEWBOX} aria-hidden="true" className="mt-1 flex-none overflow-visible">
+      <path
+        d={PICK_PATH}
+        fill={on ? '#D7263D' : '#EEEAF3'}
+        stroke={on ? '#1E1B2E' : '#615D77'}
+        strokeWidth={8}
+        strokeDasharray={on ? undefined : '12 9'}
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

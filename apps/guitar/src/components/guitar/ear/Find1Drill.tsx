@@ -1,18 +1,19 @@
 'use client';
 
 import { FIND1_LEVELS, type Find1Round, type Key, find1Round, keyName, transposeKey } from '@wsm/theory';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { stopAllSound } from '@/lib/guitar/audio/engine';
 import { playFind1 } from '@/lib/guitar/audio/earSounds';
 import { useEarLevel } from '@/lib/guitar/practice/earLevels';
-import { Feedback, LevelLine, NextButton, ORDINALS, PlayCircle, cap } from './parts';
+import { Feedback, QuestionCard, answerBase, toneClass } from '@/components/guitar/quiz/kit';
+import { EarActions, ORDINALS, cap, levelLine } from './parts';
 
 /**
  * Find the 1: chords (or a drone) set the key, then a few single notes play.
  * Which one is the 1? It starts over a drone and ends after loops that
  * never land, one level at a time. The key moves every four rounds.
  */
-export function Find1Drill({ startKey, onAnswer }: { startKey: Key; onAnswer: (correct: boolean, level: number, key: string) => void }) {
+export function Find1Drill({ startKey, onAnswer, aside }: { startKey: Key; onAnswer: (correct: boolean, level: number, key: string) => void; aside?: ReactNode }) {
   const { level, record } = useEarLevel('find1', FIND1_LEVELS.length);
   const [key, setKey] = useState(startKey);
   const [round, setRound] = useState<Find1Round>(() => find1Round(1, startKey, Math.random));
@@ -73,44 +74,39 @@ export function Find1Drill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
     round.context === 'drone' ? 'A low drone holds the 1 chord' : round.context === 'cadence' ? 'A 1, 4, 5, 1 sets the key' : 'A loop plays that never lands on the 1';
 
   return (
-    <div>
-      <h2 className="mt-6 text-[26px] font-extrabold leading-[1.15] tracking-[-0.6px]">Which note is the 1?</h2>
-      <LevelLine level={level} max={FIND1_LEVELS.length} label={lv.label.toLowerCase()} extra={`Key of ${keyName(key, 'unicode')}.`} moved={moved} />
-      <p className="mt-3 text-[15px] leading-normal text-gtr-text">
-        {context}, then {round.degrees.length} notes play. Pick the one that feels like home.
-      </p>
+    <div className="flex flex-1 flex-col">
+      <QuestionCard
+        title="Which note is the 1?"
+        lineLive
+        line={levelLine({ level, max: FIND1_LEVELS.length, label: lv.label.toLowerCase(), extra: `Key of ${keyName(key, 'unicode')}.`, moved })}
+      >
+        <p className="mt-2 text-[15px] leading-[1.45] text-gtr-text">
+          {context}, then {round.degrees.length} notes play. Pick the one that feels like home.
+        </p>
+      </QuestionCard>
 
-      <PlayCircle
-        busy={busy}
-        started={started}
-        onPlay={() => {
-          setStarted(true);
-          void play(round, !answered);
-        }}
-      />
-
-      <div className="mt-6 grid gap-2" style={{ gridTemplateColumns: `repeat(${round.degrees.length}, minmax(0, 1fr))` }}>
+      <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${round.degrees.length}, minmax(0, 1fr))` }}>
         {round.degrees.map((d, i) => {
-          const isAnswer = answered && i === round.answer;
-          const wrong = answered && i === picked && !right;
+          const tone = answered && i === round.answer ? 'answer' : answered && i === picked && !right ? 'wrong' : 'idle';
           return (
             <button
               key={i}
               type="button"
               disabled={!started || (busy && !answered)}
               onClick={() => pick(i)}
-              className={`gtr-press flex h-[76px] flex-col items-center justify-center rounded-btn border-[1.5px] ${
-                isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
-              } disabled:opacity-50`}
+              className={`${answerBase} h-[76px] gap-1 ${toneClass(tone)} ${!started ? 'opacity-40' : ''}`}
             >
-              <span className="text-[14px] font-bold">{cap(ORDINALS[i]!)}</span>
-              <span className={`mt-1 text-[26px] font-black leading-none ${answered ? 'gtr-pop' : 'invisible'}`}>{d}</span>
+              <span className="text-[15px] font-semibold">{cap(ORDINALS[i]!)}</span>
+              {answered ? <span className="gtr-mark-in font-display text-[26px] font-extrabold leading-none">{d}</span> : null}
             </button>
           );
         })}
       </div>
 
-      <Feedback state={!answered ? 'idle' : right ? 'right' : 'wrong'}>
+      <Feedback
+        mark={!answered ? null : right ? 'hit' : 'miss'}
+        lead={!answered ? undefined : right ? 'Yes.' : `It was the ${ORDINALS[round.answer]}.`}
+      >
         {!started
           ? 'Tap play with your guitar in hand.'
           : !answered
@@ -118,12 +114,23 @@ export function Find1Drill({ startKey, onAnswer }: { startKey: Key; onAnswer: (c
               ? 'Listening…'
               : 'Hum the 1 chord in your head, then compare each note to it.'
             : right
-              ? `Yes. The notes were ${round.degrees.join(', ')}. The 1 is the one that sounds finished.`
-              : `It was the ${ORDINALS[round.answer]}. The notes were ${round.degrees.join(', ')}. The ${round.degrees[picked!]} you picked ${
+              ? `The notes were ${round.degrees.join(', ')}. The 1 is the one that sounds finished.`
+              : `The notes were ${round.degrees.join(', ')}. The ${round.degrees[picked!]} you picked ${
                   round.degrees[picked!] === 5 ? 'is the 5: strong, but it still wants to go home.' : 'leans somewhere else; the 1 doesn’t lean at all.'
                 }`}
       </Feedback>
-      <NextButton show={answered} onClick={next} />
+
+      <EarActions
+        busy={busy}
+        started={started}
+        answered={answered}
+        aside={aside}
+        onNext={next}
+        onPlay={() => {
+          setStarted(true);
+          void play(round, !answered);
+        }}
+      />
     </div>
   );
 }

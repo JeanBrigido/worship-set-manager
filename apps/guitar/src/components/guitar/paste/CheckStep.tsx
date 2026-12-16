@@ -2,7 +2,8 @@
 
 import { type Chord, type ChordDoubt, type Key, type Section, type SectionKeyNote, formatChord, keyName } from '@wsm/theory';
 import type { ReactNode } from 'react';
-import { type Spot, chordAt, chordSpots, cueOf, isUnsure, numberText, sectionMeta } from '@/lib/guitar/pasteDraft';
+import { type Spot, chordAt, chordSpots, cueOf, isUnsure, numberText, sectionMeta, tabLane } from '@/lib/guitar/pasteDraft';
+import { PastedTab } from '../PastedTab';
 import { ChordTile, FlagPick, Icon, OkPick, PEN, Primary, UnsurePick } from './bits';
 
 function Stat({ value, label, marker }: { value: number; label: string; marker: ReactNode }) {
@@ -52,6 +53,7 @@ export function CheckStep({
   doubts,
   keyNotes,
   onKeep,
+  onDropTab,
   onName,
   onChord,
   onSave,
@@ -65,6 +67,7 @@ export function CheckStep({
   doubts: readonly ChordDoubt[];
   keyNotes: readonly SectionKeyNote[];
   onKeep: (section: number) => void;
+  onDropTab: (section: number) => void;
   onName: (section: number) => void;
   onChord: (at: Spot) => void;
   onSave: () => void;
@@ -122,12 +125,16 @@ export function CheckStep({
               )}
               <span className="text-[13px] text-gtr-muted">{sectionMeta(s)}</span>
             </div>
-            {cue ? (
+            {s.again ? (
+              <p className="mt-2 text-[15px] leading-snug text-gtr-text">
+                The paste says {s.name.toUpperCase()} here: the same chords{s.tab?.length ? ' and tab' : ''} as the first {s.name}.
+              </p>
+            ) : cue ? (
               <p className="mt-2 truncate text-[15px] leading-snug text-gtr-text">{cue}</p>
             ) : (
-              <p className="mt-2 text-[13px] text-gtr-muted">Chords only, no words</p>
+              <p className="mt-2 text-[13px] text-gtr-muted">{s.tab?.length ? 'Chords and tab, no words' : 'Chords only, no words'}</p>
             )}
-            {spots.length ? (
+            {spots.length && !s.again ? (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {spots.map((at) => (
                   <ChordTile
@@ -139,6 +146,21 @@ export function CheckStep({
                   />
                 ))}
               </div>
+            ) : null}
+            {s.tab?.length && !s.again ? (
+              <>
+                <div className="mt-3">
+                  <PastedTab blocks={s.tab} lanes={s.tab.map((t) => tabLane(s, t.line))} label={`Tab from the paste for the ${s.name}`} />
+                </div>
+                <p className="mt-2 text-[13px] leading-snug text-gtr-muted">The tab as pasted, kept as a guide. Chart sites get tabs wrong too, so check it by ear.</p>
+                <button
+                  type="button"
+                  onClick={() => onDropTab(i)}
+                  className="gtr-press mt-2.5 flex h-11 items-center rounded-full border-2 border-gtr-rule bg-gtr-card px-3.5 text-[13px] font-semibold text-gtr-ink"
+                >
+                  Leave the tab out
+                </button>
+              </>
             ) : null}
             {sectionDoubts.map((d) => (
               <DoubtLine key={`${d.line}-${d.segment}`} doubt={d} sections={sections} songKey={songKey} />

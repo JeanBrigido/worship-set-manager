@@ -1,18 +1,20 @@
 'use client';
 
 import { KEY_LEVELS, type KeyRound, keyName, keyRound, keysEqual, phraseEndsHome } from '@wsm/theory';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { stopAllSound } from '@/lib/guitar/audio/engine';
 import { playKeyPhrase, playTonic } from '@/lib/guitar/audio/earSounds';
 import { useEarLevel } from '@/lib/guitar/practice/earLevels';
-import { Feedback, LevelLine, NextButton, PlayCircle } from './parts';
+import { Feedback, QuestionCard, answerBase, toneClass } from '@/components/guitar/quiz/kit';
+import { PillButton } from '@/components/guitar/ui';
+import { EarActions, levelLine } from './parts';
 
 /**
  * Name the key: a short melody plays. Find its 1 on your guitar while it
  * plays, then pick the key. Starts with the open-chord keys over a drone
  * and ends with all twelve keys and endings away from home.
  */
-export function KeyDrill({ onAnswer }: { onAnswer: (correct: boolean, level: number, key: string) => void }) {
+export function KeyDrill({ onAnswer, aside }: { onAnswer: (correct: boolean, level: number, key: string) => void; aside?: ReactNode }) {
   const { level, record } = useEarLevel('key', KEY_LEVELS.length);
   const [round, setRound] = useState<KeyRound>(() => keyRound(1, Math.random));
   const [picked, setPicked] = useState<number | null>(null);
@@ -66,32 +68,24 @@ export function KeyDrill({ onAnswer }: { onAnswer: (correct: boolean, level: num
   const k = keyName(round.key, 'unicode');
 
   return (
-    <div>
-      <h2 className="mt-6 text-[26px] font-extrabold leading-[1.15] tracking-[-0.6px]">What key is this in?</h2>
-      <LevelLine level={level} max={KEY_LEVELS.length} label={lv.label.toLowerCase()} moved={moved} />
-      <p className="mt-3 text-[15px] leading-normal text-gtr-text">
-        {lv.drone ? 'A short melody over a low drone.' : 'A short melody on its own.'} Play along on your guitar until you find the note that feels like home,
-        then pick the key it belongs to.
-      </p>
+    <div className="flex flex-1 flex-col">
+      <QuestionCard title="What key is this in?" lineLive line={levelLine({ level, max: KEY_LEVELS.length, label: lv.label.toLowerCase(), moved })}>
+        <p className="mt-2 text-[15px] leading-[1.45] text-gtr-text">
+          {lv.drone ? 'A short melody over a low drone.' : 'A short melody on its own.'} Play along on your guitar until you find the note that feels like home,
+          then pick the key it belongs to.
+        </p>
+      </QuestionCard>
 
-      <PlayCircle busy={busy} started={started} onPlay={() => {
-        setStarted(true);
-        void run(() => playKeyPhrase(round));
-      }} />
-
-      <div className="mt-6 grid gap-2" style={{ gridTemplateColumns: `repeat(${round.options.length}, minmax(0, 1fr))` }}>
+      <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${round.options.length}, minmax(0, 1fr))` }}>
         {round.options.map((o, i) => {
-          const isAnswer = answered && keysEqual(o, round.key);
-          const wrong = answered && i === picked && !right;
+          const tone = answered && keysEqual(o, round.key) ? 'answer' : answered && i === picked && !right ? 'wrong' : 'idle';
           return (
             <button
               key={keyName(o)}
               type="button"
               disabled={!started || (busy && !answered) || answered}
               onClick={() => pick(i)}
-              className={`gtr-press h-[76px] rounded-btn border-[1.5px] text-[30px] font-black ${
-                isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrong ? 'border-gtr-mistake text-gtr-mistake' : 'border-gtr-rule2 text-gtr-ink'
-              } disabled:opacity-100 ${!started ? 'opacity-40' : ''}`}
+              className={`${answerBase} h-16 font-display text-[30px] font-extrabold ${toneClass(tone)} ${!started ? 'opacity-40' : ''}`}
             >
               {keyName(o, 'unicode')}
             </button>
@@ -99,34 +93,41 @@ export function KeyDrill({ onAnswer }: { onAnswer: (correct: boolean, level: num
         })}
       </div>
 
-      {answered ? (
-        <div className="gtr-rise mt-5 w-full">
-          <p className="text-[13px] font-semibold text-gtr-muted">The melody, as numbers</p>
-          <p className="mt-1 text-[22px] font-extrabold tracking-[-0.3px]">{round.phrase.map(([d]) => d).join(' ')}</p>
-        </div>
-      ) : null}
-
-      <Feedback state={!answered ? 'idle' : right ? 'right' : 'wrong'}>
+      <Feedback mark={!answered ? null : right ? 'hit' : 'miss'} lead={answered ? `${right ? 'Yes, it’s in' : 'It’s in'} ${k}.` : undefined}>
         {!started
           ? 'Have your guitar in hand. Your guitar is the reference: no perfect pitch needed.'
           : !answered
             ? busy
               ? 'Listening…'
               : 'Hum the last note, then find it on the low E or A string.'
-            : `${right ? 'Yes, it’s in' : 'It’s in'} ${k}. ${
-                phraseEndsHome(round.phrase)
-                  ? `It ends on the 1, ${k}, so the last note is your answer.`
-                  : `It ends on the ${last}, not the 1, so the last note isn’t the key. ${last === 5 ? 'Count down a fifth from it to find home.' : 'Count down a major third from it to find home.'}`
-              }`}
+            : phraseEndsHome(round.phrase)
+              ? `It ends on the 1, ${k}, so the last note is your answer.`
+              : `It ends on the ${last}, not the 1, so the last note isn’t the key. ${last === 5 ? 'Count down a fifth from it to find home.' : 'Count down a major third from it to find home.'}`}
       </Feedback>
+
       {answered ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          <button type="button" disabled={busy} onClick={() => void run(() => playTonic(round.key))} className="gtr-press h-14 rounded-btn bg-gtr-soft text-[15px] font-bold disabled:opacity-50">
-            Play the 1
-          </button>
-          <NextButton show onClick={next} className="" />
-        </div>
+        <dl className="gtr-rise mt-3 rounded-tile bg-gtr-card px-4 py-3">
+          <dt className="text-[13px] font-semibold text-gtr-muted">The melody, as numbers</dt>
+          <dd className="mt-0.5 font-display text-[22px] font-extrabold tabular-nums">{round.phrase.map(([d]) => d).join(' ')}</dd>
+        </dl>
       ) : null}
+
+      <EarActions
+        busy={busy}
+        started={started}
+        answered={answered}
+        aside={aside}
+        onNext={next}
+        onPlay={() => {
+          setStarted(true);
+          void run(() => playKeyPhrase(round));
+        }}
+        extra={
+          <PillButton disabled={busy} onClick={() => void run(() => playTonic(round.key))}>
+            Play the 1
+          </PillButton>
+        }
+      />
     </div>
   );
 }

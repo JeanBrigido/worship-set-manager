@@ -30,6 +30,10 @@ export interface AlongChord {
   section: number;
   line: number;
   segment: number;
+  /** Its index among the written chords, when the song is played with repeats (see playOrder). */
+  written?: number;
+  /** Which time through its section this is: 2 on the second time round. */
+  pass?: number;
 }
 
 export interface AlongSong {
@@ -46,6 +50,8 @@ export interface AlongSong {
   chords: AlongChord[];
   /** Section names, by index. */
   sections: string[];
+  /** How many times each section is played (1 unless the chart says "x2"). */
+  repeats: number[];
   /** The words of each line, as segments (section, line). */
   lines: Array<Array<{ lyric: string; chord: boolean }>>[];
   /** A fingerprint of the chords, so bars set for an older chart aren't used. */
@@ -103,9 +109,49 @@ export function alongSong(song: GuitarSong): AlongSong | null {
     tempo: song.tempo ?? 76,
     chords: all,
     sections: song.chart.sections.map((s) => s.name),
+    repeats: song.chart.sections.map((s) => (song.kind === 'progression' ? 1 : Math.min(8, Math.max(1, s.repeat ?? 1)))),
     lines,
     sig: `${beatsPerBar}|${chords.map((c) => c.numberText).join(' ')}`,
   };
+}
+
+/**
+ * The song as the band plays it: a section marked "x2" comes round twice
+ * before the next one. Bars and parts stay set on the written chords, so
+ * the played chords carry `written` back to them, and the lengths follow.
+ */
+export function playOrder(song: AlongSong, lengths: readonly number[]): { song: AlongSong; lengths: number[] } {
+  if (!song.repeats.some((n) => n > 1)) return { song, lengths: [...lengths] };
+  const chords: AlongChord[] = [];
+  const out: number[] = [];
+  let i = 0;
+  while (i < song.chords.length) {
+    const section = song.chords[i]!.section;
+    let end = i;
+    while (end + 1 < song.chords.length && song.chords[end + 1]!.section === section) end++;
+    const times = song.repeats[section] ?? 1;
+    for (let pass = 1; pass <= times; pass++) {
+      for (let k = i; k <= end; k++) {
+        chords.push({ ...song.chords[k]!, written: k, pass });
+        out.push(lengths[k] ?? song.beatsPerBar);
+      }
+    }
+    i = end + 1;
+  }
+  return { song: { ...song, chords }, lengths: out };
+}
+
+/** The written chord a played one comes from. */
+export const writtenIndex = (song: AlongSong, played: number) => song.chords[played]?.written ?? played;
+
+/** "Coro" or, on its second time round, "Coro, 2nd time". */
+export function sectionLabel(song: AlongSong, at: number): string {
+  const c = song.chords[at];
+  if (!c) return '';
+  const name = song.sections[c.section] || `Section ${c.section + 1}`;
+  if (!c.pass || (song.repeats[c.section] ?? 1) < 2) return name;
+  const nth = ['1st', '2nd', '3rd'][c.pass - 1] ?? `${c.pass}th`;
+  return `${name}, ${nth} time`;
 }
 
 /** Chord name in the shapes the hands play. */

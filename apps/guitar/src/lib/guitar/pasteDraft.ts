@@ -8,6 +8,7 @@ import {
   type Chord,
   type ChordDoubt,
   type Key,
+  type NumberChart,
   type Section,
   chordDoubts,
   chordToNumber,
@@ -15,6 +16,7 @@ import {
   formatNumber,
   numberToChord,
   plainWords,
+  sliceSection,
   toNumberChart,
 } from '@wsm/theory';
 import type { GuitarSong, NewSong, SongSource } from './types';
@@ -115,7 +117,11 @@ export function keyChords(key: Key): Chord[] {
 }
 
 function clone(sections: readonly Section<Chord>[]): Section<Chord>[] {
-  return sections.map((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l, segments: l.segments.map((g) => ({ ...g })) })) }));
+  return sections.map((s) => ({
+    ...s,
+    lines: s.lines.map((l) => ({ ...l, segments: l.segments.map((g) => ({ ...g })) })),
+    ...(s.tab ? { tab: s.tab.map((t) => ({ ...t, rows: [...t.rows] })) } : {}),
+  }));
 }
 
 /**
@@ -174,7 +180,14 @@ export function matchingSpots(sections: readonly Section<Chord>[], at: Spot): Sp
 
 /** Puts `chord` at the spot (and the matching spots, with `everywhere`), marked as looked at. */
 export function setChord(sections: readonly Section<Chord>[], at: Spot, chord: Chord, everywhere = false): Section<Chord>[] {
-  const spots = [at, ...(everywhere ? matchingSpots(sections, at) : [])];
+  const first = [at, ...(everywhere ? matchingSpots(sections, at) : [])];
+  // A part played again is a copy, so a fix to the part reaches it too.
+  const copies = first.flatMap((p) => {
+    const from = sections[p.section];
+    if (!from || from.again) return [];
+    return sections.flatMap((c, i) => (c.again && c.name === from.name ? [{ ...p, section: i }] : []));
+  });
+  const spots = [...first, ...copies];
   const out = clone(sections);
   for (const s of spots) {
     const g = out[s.section]?.lines[s.line]?.segments[s.segment];
@@ -207,8 +220,11 @@ export function splitSection(sections: readonly Section<Chord>[], index: number,
   if (!at.length) return clone(sections);
   const bounds = [0, ...at, s.lines.length];
   const parts: Section<Chord>[] = bounds.slice(0, -1).map((from, k) => {
-    const lines = s.lines.slice(from, bounds[k + 1]);
-    return k === 0 ? { ...s, lines } : { name: '?', guess: 'unsure', lines };
+    // The tab goes with the lines it sits under.
+    const piece = sliceSection(s, from, bounds[k + 1]!);
+    if (k === 0) return piece;
+    const { name: _n, guess: _g, suggest: _s, repeat: _r, again: _a, ...rest } = piece;
+    return { ...rest, name: '?', guess: 'unsure' };
   });
   const out = clone(sections);
   out.splice(index, 1, ...clone(parts));
@@ -221,9 +237,28 @@ export function joinWithNext(sections: readonly Section<Chord>[], index: number)
   const a = out[index];
   const b = out[index + 1];
   if (!a || !b) return out;
+  const tab = [...(a.tab ?? []), ...(b.tab ?? []).map((t) => ({ ...t, line: t.line === null ? null : t.line + a.lines.length }))];
   a.lines = [...a.lines, ...b.lines];
+  if (tab.length) a.tab = tab;
   out.splice(index + 1, 1);
   return out;
+}
+
+/** Leaves a section's tab out, and its copies' where the part is played again. */
+export function dropTab(sections: readonly Section<Chord>[], index: number): Section<Chord>[] {
+  const out = clone(sections);
+  const name = out[index]?.name;
+  out.forEach((s, i) => {
+    if (i === index || (s.again && s.name === name)) delete s.tab;
+  });
+  return out;
+}
+
+/** The chord names over a tab block: the chord line it was played over. */
+export function tabLane(s: Section<Chord>, line: number | null): string | null {
+  if (line === null) return null;
+  const chords = s.lines[line]?.segments.filter((g) => g.chord).map((g) => formatChord(g.chord!, 'unicode'));
+  return chords?.length ? chords.join(' ') : null;
 }
 
 export function repeatText(n: number | undefined): string {
@@ -233,8 +268,9 @@ export function repeatText(n: number | undefined): string {
 
 /** The right-hand note on a section block. */
 export function sectionMeta(s: Section<Chord>): string {
+  if (s.again) return 'Played again';
   if (s.repeat && s.repeat > 1) return `Played ${repeatText(s.repeat).toLowerCase()}`;
-  if (isChordOnly(s)) return 'Chords only';
+  if (isChordOnly(s)) return s.tab?.length ? 'Chords and tab' : 'Chords only';
   return s.lines.length === 1 ? '1 line' : `${s.lines.length} lines`;
 }
 
@@ -293,12 +329,17 @@ export function draftToSong(
     capo: d.capo > 0 && d.capo <= 11 ? d.capo : 0,
     tempo: d.tempo && d.tempo >= 30 && d.tempo <= 300 ? Math.round(d.tempo) : null,
     timeSignature: /^\d{1,2}\/\d{1,2}$/.test(d.time) ? d.time : null,
-    chart: toNumberChart(namedForSaving(d.sections, d.lang), d.key),
+    chart: withTabShapes(toNumberChart(namedForSaving(d.sections, d.lang), d.key), keyName(d.key)),
     source: origin.source,
     sourceUrl: origin.sourceUrl,
     setManagerSongVersionId: origin.setManagerSongVersionId,
     kind: 'song',
   };
+}
+
+/** Notes the chord shapes the tab was written for: the chords as pasted, so it can move with the key later. */
+function withTabShapes(chart: NumberChart, shapes: string): NumberChart {
+  return { ...chart, sections: chart.sections.map((s) => (s.tab ? { ...s, tab: s.tab.map((t) => ({ ...t, shapes: t.shapes ?? shapes })) } : s)) };
 }
 
 /** Your songs with the same title, accents and punctuation aside. */

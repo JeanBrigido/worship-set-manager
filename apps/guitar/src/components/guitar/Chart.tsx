@@ -4,12 +4,21 @@ import {
   type Key,
   type NumberChart,
   type NumberChord,
+  type Section,
+  type TabBlock,
   formatChord,
+  formatNumber,
+  keyName,
+  lowestFret,
   numberParts,
   numberToChord,
+  parseKey,
+  readPastedTab,
   shapeKeyFor,
+  tabShift,
 } from '@wsm/theory';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
+import { PastedTab } from './PastedTab';
 
 export type ChartMode = 'chords' | 'numbers';
 
@@ -21,7 +30,7 @@ export function NumberLabel({ chord, className = '' }: { chord: NumberChord; cla
       {p.prefix}
       {p.degree}
       {p.quality}
-      {p.extension ? <sup className="ml-px text-[0.62em] font-bold">{p.extension}</sup> : null}
+      {p.extension ? <sup className="ml-px text-[0.62em]">{p.extension}</sup> : null}
       {p.bass ? (
         <>
           <span className="mx-px font-semibold text-gtr-muted">/</span>
@@ -78,12 +87,12 @@ export function BarRow({
   size?: 'md' | 'lg';
 }) {
   return (
-    <div className="gtr-bars" role="list">
+    <div className={`gtr-bars ${size === 'lg' ? 'gap-y-2' : ''}`} role="list">
       {chords.map((chord, i) => (
         <span
           key={i}
           role="listitem"
-          className={`gtr-bar ${i === chords.length - 1 ? 'gtr-bar-end pr-4' : ''} ${size === 'lg' ? 'min-h-[64px] text-[28px] tracking-[-1px]' : ''}`}
+          className={`gtr-bar ${i === chords.length - 1 ? 'gtr-bar-end pr-4' : ''} ${size === 'lg' ? 'min-h-[52px] pl-2.5 font-display text-[30px] leading-none' : ''}`}
           style={animate ? { animationDelay: `${0.05 + i * 0.08}s` } : undefined}
         >
           {animate ? <span aria-hidden="true" className="gtr-draw absolute -left-[2px] bottom-0 top-0 w-[2px] bg-gtr-ink" style={{ animationDelay: `${0.05 + i * 0.08}s` }} /> : null}
@@ -92,6 +101,59 @@ export function BarRow({
           </span>
         </span>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Tab that came with a pasted chart, under its section. It moves with the key
+ * the chords are shown in, or shows as pasted.
+ */
+function SectionTab({
+  section,
+  tab,
+  songKey,
+  mode,
+  capo,
+  asPasted,
+  onAsPasted,
+}: {
+  section: Section<NumberChord>;
+  tab: readonly TabBlock[];
+  songKey: Key;
+  mode: ChartMode;
+  capo: number;
+  asPasted: boolean;
+  onAsPasted: (on: boolean) => void;
+}) {
+  const fingerKey = capo ? shapeKeyFor(songKey, capo) : songKey;
+  const from = tab[0]?.shapes ? parseKey(tab[0].shapes) : null;
+  const moved = from ? tabShift(from, fingerKey, lowestFret(tab.map((t) => readPastedTab(t.rows)))) : 0;
+  const shift = asPasted ? 0 : moved;
+  // The chords over each bar: as pasted when the tab is, otherwise as shown.
+  const lanes = tab.map((t) => {
+    const chords = t.line === null ? [] : (section.lines[t.line]?.segments ?? []).flatMap((g) => (g.chord ? [g.chord] : []));
+    if (!chords.length) return null;
+    if (mode === 'numbers') return chords.map((c) => formatNumber(c, 'unicode')).join(' ');
+    return chords.map((c) => formatChord(numberToChord(c, asPasted && from ? from : fingerKey), 'unicode')).join(' ');
+  });
+  const shapes = (k: Key) => `${keyName(k, 'unicode')} shapes`;
+  const steps = Math.abs(moved);
+  return (
+    <div className="mt-1.5 rounded-tile bg-gtr-card px-4 pb-3 pt-1.5">
+      <PastedTab blocks={tab} lanes={lanes} shift={shift} label={`Tab for the ${section.name}`} />
+      <p className="mt-1.5 text-[13px] leading-snug text-gtr-muted">
+        {!from || moved === 0
+          ? `Tab from the paste${from ? `, in ${shapes(from)}` : ''}.`
+          : asPasted
+            ? `Tab as pasted, in ${shapes(from)}. `
+            : `Moved with the key: every fret ${steps} ${moved > 0 ? 'higher' : 'lower'}, in ${shapes(fingerKey)}. `}
+        {from && moved !== 0 ? (
+          <button type="button" onClick={() => onAsPasted(!asPasted)} className="font-semibold text-gtr-ink underline underline-offset-2">
+            {asPasted ? 'Move it with the key' : 'Show it as pasted'}
+          </button>
+        ) : null}
+      </p>
     </div>
   );
 }
@@ -110,11 +172,12 @@ export function ChartView({
   capo?: number;
   flip: string;
 }) {
+  const [asPasted, setAsPasted] = useState(false);
   return (
     <div className="flex flex-col gap-8">
       {chart.sections.map((section, si) => (
         <section key={si} aria-label={section.repeat && section.repeat > 1 ? `${section.name}, played ${section.repeat} times` : section.name}>
-          <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-bold text-gtr-ink">
+          <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold text-gtr-ink">
             {section.name}
             {section.repeat && section.repeat > 1 ? (
               <span aria-hidden="true" className="font-display text-[15px] font-extrabold text-gtr-muted">
@@ -153,6 +216,17 @@ export function ChartView({
               );
             })}
           </div>
+          {section.tab?.length ? (
+            <SectionTab
+              section={section}
+              tab={section.tab}
+              songKey={songKey}
+              mode={mode}
+              capo={capo}
+              asPasted={asPasted}
+              onAsPasted={setAsPasted}
+            />
+          ) : null}
         </section>
       ))}
     </div>

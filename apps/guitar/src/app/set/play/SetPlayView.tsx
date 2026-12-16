@@ -10,7 +10,7 @@ import { PicksRow } from '@/components/guitar/along/PicksRow';
 import { AlongHeader, ListenButtons, MicProblem, PRIMARY, SOFT, TextButton, TextLink } from '@/components/guitar/along/buttons';
 import { Countdown } from '@/components/guitar/survive/Countdown';
 import { SetStrip } from '@/components/guitar/survive/SetStrip';
-import { BottomAction, Page, Segmented } from '@/components/guitar/ui';
+import { BottomAction, Missing, Page, Segmented } from '@/components/guitar/ui';
 import { type AlongSong, type AlongSummary, type ChangeHeard, changeIndexes, nextPickAt, slipLine, totalBeats } from '@/lib/guitar/along/along';
 import { type RunEnd, fixIdFor, useAlongRun } from '@/lib/guitar/along/useAlongRun';
 import { usePracticeRecorder } from '@/lib/guitar/practice/log';
@@ -42,12 +42,13 @@ export function SetPlayView({ id }: { id: string }) {
   if (!loaded || (!plan && (id.startsWith('own:') ? !store.ready : status === 'loading'))) return <Page>{null}</Page>;
   if (!plan) {
     return (
-      <Page>
-        <AlongHeader title="Set not found" back="/set" />
-        <p className="mt-3 text-[17px] text-gtr-text">
-          {status === 'offline' ? 'Couldn’t reach the set manager. Are you online?' : 'It may have passed, or been deleted.'} <Link href="/set">Choose another set</Link>.
-        </p>
-      </Page>
+      <Missing
+        back="/set"
+        backLabel="Back to sets"
+        title="Set not found"
+        body={status === 'offline' ? 'Couldn’t reach the set manager. Are you online?' : 'It may have passed, or been deleted.'}
+        action={{ href: '/set', label: 'Choose another set' }}
+      />
     );
   }
   return <SetReady plan={plan} states={plan.songs.map((s) => readiness(s, library))} />;
@@ -165,7 +166,7 @@ function ReadyScreen({
         value={slower ? 'slower' : 'song'}
         onChange={(v) => onSlower(v === 'slower')}
       />
-      <div className="mt-2.5 rounded-[16px] bg-gtr-soft px-4 py-3 text-[14px] leading-[1.45] text-gtr-text">
+      <div className="mt-2.5 rounded-tile bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text">
         No stopping. Each song needs one pick (70 in 100 changes) to survive, and you get {BETWEEN_SEC} seconds between songs to move the capo.
       </div>
       {start ? <MicProblem state={start.micState} /> : null}
@@ -555,7 +556,7 @@ function SetResult({ plan, done, withMic, full, onAgain }: { plan: SetPlan; done
           </span>
         ))}
       </div>
-      <h2 className="mt-3.5 text-center font-display text-[30px] font-black leading-[1.05]">
+      <h2 className="mt-3.5 text-center font-display text-[30px] font-extrabold leading-[1.1]">
         {s.survived ? 'You survived the set' : `${s.songsSurvived} of ${s.songs} songs survived`}
       </h2>
       <p className="mt-1 text-center text-[15px] leading-[1.45] text-gtr-text">
@@ -581,7 +582,7 @@ function SetResult({ plan, done, withMic, full, onAgain }: { plan: SetPlan; done
           </div>
           <Link
             href={`/along/song?id=${fallen.song.id}`}
-            className="gtr-press mt-3 flex h-12 items-center justify-center rounded-[14px] bg-gtr-soft text-[16px] font-extrabold text-gtr-ink no-underline hover:text-gtr-ink"
+            className="gtr-press mt-3 flex h-11 items-center justify-center rounded-full border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink no-underline hover:text-gtr-ink"
           >
             Practice it alone
           </Link>

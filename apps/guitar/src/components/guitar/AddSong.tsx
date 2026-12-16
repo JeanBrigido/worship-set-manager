@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
-import { type Spot, draftToSong, isUnsure, joinWithNext, keepSection, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
+import { type Spot, draftToSong, dropTab, isUnsure, joinWithNext, keepSection, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
 import { createSong, updateSong, useOwnSongs } from '@/lib/guitar/songs';
 import type { GuitarSong, SongSource } from '@/lib/guitar/types';
 import { CheckStep } from './paste/CheckStep';
@@ -14,7 +14,7 @@ import { NameSheet } from './paste/NameSheet';
 import { type Fields, PasteStep } from './paste/PasteStep';
 import { SameTitleSheet } from './paste/SameTitleSheet';
 import { SplitStep } from './paste/SplitStep';
-import { PrimaryButton, SecondaryButton, Segmented, TextField, Tip } from './ui';
+import { PillLink, PrimaryButton, SecondaryButton, Segmented, TextField, Tip } from './ui';
 
 type Tab = 'paste' | 'link' | 'setmanager';
 type Step = { kind: 'paste' } | { kind: 'check' } | { kind: 'split'; index: number };
@@ -120,10 +120,10 @@ export function AddSong() {
         .filter(Boolean)
         .join(' ')
     : '';
-  const tabs = pasted?.tabLines ?? 0;
-  const detail = pasted
-    ? `Numbers count from ${uKey(pasted.key)}.${tabs ? ` ${tabs === 1 ? 'One tab line' : `${tabs} tab lines`} skipped.` : ''}`
-    : '';
+  // "Tab kept under the Intro.": the parts written out with tab, not their copies.
+  const withTab = Array.from(new Set(sections.filter((s) => s.tab?.length && !s.again).map((s) => s.name)));
+  const tabText = withTab.length ? ` Tab kept under the ${withTab.length === 1 ? withTab[0] : `${withTab.slice(0, -1).join(', ')} and ${withTab[withTab.length - 1]}`}.` : '';
+  const detail = pasted ? `Numbers count from ${uKey(pasted.key)}.${tabText}` : '';
 
   const song = () =>
     draftToSong(
@@ -197,6 +197,7 @@ export function AddSong() {
             doubts={doubts}
             keyNotes={keyNotes}
             onKeep={(i) => edit(keepSection(sections, i))}
+            onDropTab={(i) => edit(dropTab(sections, i))}
             onName={setNaming}
             onChord={setChordAt}
             onSave={onSave}
@@ -330,9 +331,12 @@ function LinkTab({ onLoaded, onPaste }: { onLoaded: (text: string, url: string, 
 
   if (status === 'unauthenticated') {
     return (
-      <Tip lead="Sign in to import from a link.">
-        Or copy the chart from the page and paste it. <Link href="/signin?callbackUrl=/songs/new">Sign in</Link>
-      </Tip>
+      <div>
+        <Tip lead="Sign in to import from a link.">Or copy the chart from the page and paste it.</Tip>
+        <PillLink href="/signin?callbackUrl=/songs/new" className="mt-3">
+          Sign in
+        </PillLink>
+      </div>
     );
   }
 
@@ -372,7 +376,7 @@ function LinkTab({ onLoaded, onPaste }: { onLoaded: (text: string, url: string, 
       </PrimaryButton>
       {error ? (
         <div className="flex flex-col gap-3">
-          <p className="text-[15px] font-semibold text-gtr-mistake" role="alert">
+          <p className="rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] font-semibold text-gtr-ink" role="alert">
             {error}
           </p>
           <SecondaryButton onClick={onPaste}>Paste it instead</SecondaryButton>
@@ -427,9 +431,12 @@ function SetManagerTab({ onLoaded }: { onLoaded: (text: string, song: Picked) =>
 
   if (status === 'unauthenticated') {
     return (
-      <Tip lead="Sign in to use songs from the set manager.">
-        <Link href="/signin?callbackUrl=/songs/new">Sign in</Link>
-      </Tip>
+      <div>
+        <Tip lead="Sign in to use songs from the set manager.">Your songs there show up here to practice.</Tip>
+        <PillLink href="/signin?callbackUrl=/songs/new" className="mt-3">
+          Sign in
+        </PillLink>
+      </div>
     );
   }
 
@@ -461,32 +468,32 @@ function SetManagerTab({ onLoaded }: { onLoaded: (text: string, song: Picked) =>
   return (
     <div className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-bold">Search the set manager</span>
+        <span className="text-[13px] font-semibold text-gtr-muted">Search the set manager</span>
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Song title or artist"
-          className="h-12 rounded-xl border-[1.5px] border-gtr-rule2 bg-white px-3.5 text-[17px] placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
+          className="h-12 rounded-btn border-2 border-gtr-rule bg-gtr-card px-3.5 text-[18px] font-medium placeholder:text-gtr-faint focus:border-gtr-ink focus:outline-none"
         />
       </label>
       {message ? (
-        <p className="text-[15px] font-semibold text-gtr-mistake" role="alert">
+        <p className="rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] font-semibold text-gtr-ink" role="alert">
           {message}
         </p>
       ) : null}
-      <ul>
+      <ul className={results?.length ? 'overflow-hidden rounded-tile bg-gtr-card' : ''}>
         {(results ?? []).map((s) => (
           <li key={s.id}>
             <button
               type="button"
               onClick={() => open(s)}
               disabled={opening !== null}
-              className="flex min-h-[60px] w-full items-center justify-between gap-3 border-b border-gtr-rule text-left"
+              className="gtr-press flex min-h-[60px] w-full items-center justify-between gap-3 border-b border-gtr-rule px-4 text-left"
             >
               <span>
-                <span className="block text-[17px] font-semibold">{s.title}</span>
-                {s.artist ? <span className="block text-sm text-gtr-muted">{s.artist}</span> : null}
+                <span className="block text-[15px] font-semibold">{s.title}</span>
+                {s.artist ? <span className="block text-[13px] text-gtr-muted">{s.artist}</span> : null}
               </span>
               {opening === s.id ? <span className="text-sm text-gtr-muted">Opening…</span> : null}
             </button>

@@ -25,7 +25,7 @@ export function TempoStep({ params, onUpdate }: { params: TempoParams; onUpdate:
   };
   return (
     <div>
-      <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">Tempo climb: {name}</h1>
+      <h1 className="font-display text-[30px] font-extrabold leading-[1.1]">Tempo climb: {name}</h1>
       <StepGuide
         doText={`Change from ${numberMarkup(change.from)} to ${numberMarkup(change.to)} in ${keyName(parseKey(change.key)!, 'unicode')} on [[beat 1|beat1]], for one minute at ${params.bpm} [[bpm|bpm]]. A clean minute climbs a rung.`}
         why={

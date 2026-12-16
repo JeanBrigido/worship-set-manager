@@ -1,5 +1,6 @@
 'use client';
 
+import { Tip } from '@/components/guitar/ui';
 import { FixDrill } from '@/components/guitar/coach/FixDrill';
 import type { PlanStep } from '@/lib/guitar/practice/plan';
 import { trickFor } from '@/lib/guitar/practice/tips';
@@ -17,12 +18,12 @@ export function SessionFixStep({
   const trick = trickFor(spot);
   return (
     <div>
-      <p className="text-[15px] font-semibold text-gtr-muted">Your weak spot{spot.away ? '. No guitar needed' : ''}</p>
-      <h1 className="mt-1 text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">{spot.title}</h1>
+      <p className="text-[13px] text-gtr-muted">Your weak spot{spot.away ? '. No guitar needed' : ''}</p>
+      <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.1]">{spot.title}</h1>
       <p className="mt-2 text-[15px] leading-normal text-gtr-text">{spot.why}</p>
-      <p className="mt-3 rounded-xl bg-gtr-soft px-3.5 py-3 text-[15px] leading-normal text-gtr-ink">
-        <strong>The trick:</strong> {trick[0]!.text}
-      </p>
+      <Tip lead="The trick:" className="mt-3">
+        {trick[0]!.text}
+      </Tip>
       <div className="mt-5">
         <FixDrill spot={spot} onAnswer={onAnswer} onTempo={onTempo} />
       </div>

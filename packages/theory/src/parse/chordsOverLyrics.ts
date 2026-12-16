@@ -10,7 +10,7 @@
  */
 
 import { type Chord, parseChord } from '../chords';
-import { type Line, type LineKind, type ParsedChart, type Segment, type SongMeta } from '../chart';
+import { type Line, type LineKind, type ParsedChart, type Segment, type SongMeta, type TabBlock } from '../chart';
 import { SectionBuilder, inlineHeader, isSiteCodeLine, readMetaLine, sectionHeader } from './common';
 import { solfegeToLetters } from './solfege';
 
@@ -49,6 +49,8 @@ function nearestChord(word: string): Chord | null {
  * nearest chord and marked with `typed`, so the preview can ask about it.
  */
 export function readChordLine(line: string, opts: { loose?: boolean } = {}): ChordToken[] | null {
+  // "C/E--D/F#": chords joined by dashes (a walk-down) are read as two chords, columns kept.
+  line = line.replace(/(\S)(-{2,})(?=\S)/g, (_, a: string, d: string) => a + ' '.repeat(d.length));
   const tokens: ChordToken[] = [];
   const re = /\S+/g;
   let m: RegExpExecArray | null;
@@ -189,8 +191,13 @@ export function looksLikeChordsOverLyrics(text: string): boolean {
   return chordLines >= 1 && chordLines / Math.max(1, lines.length) >= 0.15;
 }
 
-function isTabLine(line: string): boolean {
-  return /^\s*[eBGDAEbgda]?\s*[|:]?[-0-9hpbr/\\|~x()]{6,}\|?\s*$/.test(line) && /-{3,}/.test(line);
+/**
+ * A line of guitar tab: an optional string name, then frets, dashes and the
+ * marks charts use (h/H hammer, p pull, s slide, b bend, r release, x/X
+ * mute, ~ vibrato). "G-12s14-12--", "D12-----X8".
+ */
+export function isTabLine(line: string): boolean {
+  return /^\s*[eBGDAEbgda]?\s*[|:]?[-0-9hpbrstvx/\\|~()*.^ ]{6,}\|?\s*$/i.test(line) && /-{3,}/.test(line);
 }
 
 /** Lines starting a song before its first chord: title, artist, site code. Returns how many to skip. */
@@ -241,7 +248,22 @@ function metaKind(line: string): LineKind {
   return Object.keys(m).some((k) => k !== 'author' && k !== 'copyright' && k !== 'ccli') ? 'used' : 'skip';
 }
 
-export function parseChordsOverLyrics(text: string): ParsedChart {
+/** True when, from line `from`, the next lines are a chord line with words under it (tab lines and blanks skipped). */
+function wordsFollow(lines: readonly string[], from: number): boolean {
+  let j = from;
+  while (j < lines.length && (!lines[j]!.trim() || isTabLine(lines[j]!))) j++;
+  if (j >= lines.length || sectionHeader(lines[j]!)) return false;
+  if (!readChordLine(lines[j]!) && !readChordLine(lines[j]!, { loose: true })) return true;
+  const next = lines[j + 1];
+  return next !== undefined && !!next.trim() && !isTabLine(next) && !sectionHeader(next) && !readChordLine(next);
+}
+
+/**
+ * With `keepCues`, a label naming a part that isn't written out ("CORO" at
+ * the end, before the chorus has a name) stays as an empty section marked
+ * `cue`, for the importer to fill once it has named the sections.
+ */
+export function parseChordsOverLyrics(text: string, opts: { keepCues?: boolean } = {}): ParsedChart {
   const meta: SongMeta = {};
   const warnings: string[] = [];
   const builder = new SectionBuilder();
@@ -263,18 +285,29 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     }
   };
 
+  // The tab block being read, while tab lines follow one another.
+  let tab: TabBlock | null = null;
+
   for (let i = 0; i < lines.length; i++) {
     if (top.has(i)) continue;
     let line = lines[i] as string;
+    if (!isTabLine(line)) tab = null;
     if (!line.trim()) {
       flush();
       builder.breakStanza();
       continue;
     }
     if (isTabLine(line)) {
+      // Tab right under a chord line goes with that line: "C G" then the riff played over it.
+      const under = pending !== null;
       flush();
       tabLines += 1;
-      kinds[i] = 'skip';
+      kinds[i] = 'tab';
+      if (!tab) {
+        tab = { line: null, rows: [] };
+        builder.addTab(tab, under);
+      }
+      tab.rows.push(line.replace(/\s+$/, ''));
       continue;
     }
     if (isSiteCodeLine(line)) {
@@ -300,7 +333,9 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
     const header = sectionHeader(line);
     if (header) {
       flush();
-      builder.start(header.name, header.repeat);
+      // "INTRO" again mid-song, with sung lines after it: play the intro here, then go on.
+      if (builder.isInstrumental(header.name) && wordsFollow(lines, i + 1)) builder.cue(header.name, header.repeat);
+      else builder.start(header.name, header.repeat);
       kinds[i] = 'label';
       continue;
     }
@@ -339,6 +374,8 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
       closes = true;
     }
 
+    // A labeled intro or interlude ends where the singing starts.
+    if (builder.openIsInstrumental()) builder.breakStanza();
     if (pending) {
       const spread = chordsLostSpacing(pending, line);
       builder.add(spread ? spreadChordsOverLyric(pending, line) : mergeChordsAndLyric(pending, line));
@@ -350,7 +387,7 @@ export function parseChordsOverLyrics(text: string): ParsedChart {
   }
   flush();
 
-  const sections = builder.result();
+  const sections = builder.result(opts);
   if (!sections.some((s) => s.lines.some((l) => l.segments.some((g) => g.chord)))) {
     warnings.push('No chord lines were found. Put each chord line directly above its lyric line.');
   }

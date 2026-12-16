@@ -1,10 +1,10 @@
 'use client';
 
-import { type LineKind, type PastedChart, allKeys, keyName } from '@wsm/theory';
+import type { LineKind, PastedChart } from '@wsm/theory';
 import { useRef, useState } from 'react';
+import { KeySelect } from '../KeySelect';
 import { Icon, Label, Note, PASTE, Pill, Primary } from './bits';
 
-const KEYS = [...allKeys('major'), ...allKeys('minor')];
 const TIMES = ['4/4', '3/4', '6/8', '2/4', '12/8'];
 
 export interface Fields {
@@ -22,6 +22,7 @@ const lineStyle: Record<LineKind, string> = {
   used: 'font-semibold text-gtr-ink',
   words: 'text-gtr-text',
   skip: 'text-gtr-muted line-through',
+  tab: 'text-gtr-text',
   blank: '',
 };
 
@@ -160,7 +161,7 @@ export function PasteStep({
         {pasteHelp ? <p className="mt-2 text-[13px] leading-snug text-gtr-muted">Press and hold in the box, then choose Paste.</p> : null}
         {hasText && pasted?.parsed.lineKinds ? (
           <p className="mt-2 text-[13px] leading-snug text-gtr-muted">
-            Chords in bold. Struck through: lines the app skips, like the site code, AUTOR and tab.
+            Chords in bold. Struck through: lines the app skips, like the site code and AUTOR.
           </p>
         ) : null}
         {!hasText ? (
@@ -217,36 +218,25 @@ export function PasteStep({
               />
             </Row>
           </div>
-          <div className="grid grid-cols-[1.4fr_1fr] gap-4">
-            <Row label="Key" hint={keyHint}>
-              <select
-                aria-label="Key"
-                className={`${VALUE} appearance-none`}
-                value={fields.key}
-                onChange={(e) => onField({ key: e.target.value })}
-              >
-                {KEYS.map((k) => (
-                  <option key={keyName(k)} value={keyName(k)}>
-                    {keyName(k, 'unicode')}
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row label="Time" hint={timeHint}>
-              <select
-                aria-label="Time"
-                className={`${VALUE} appearance-none`}
-                value={fields.time}
-                onChange={(e) => onField({ time: e.target.value })}
-              >
-                {(TIMES.includes(fields.time) ? TIMES : [fields.time, ...TIMES]).map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </Row>
+          <div className="border-b border-gtr-rule py-3">
+            <KeySelect label="Key" hint={keyHint} value={fields.key} onChange={(key) => onField({ key })} />
           </div>
+          <Row label="Time" hint={timeHint}>
+            <div role="radiogroup" aria-label="Time" className="mt-1.5 flex flex-wrap gap-2">
+              {(TIMES.includes(fields.time) ? TIMES : [fields.time, ...TIMES]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={fields.time === t}
+                  onClick={() => onField({ time: t })}
+                  className={`h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${fields.time === t ? 'border-gtr-ink bg-gtr-ink text-white' : 'border-gtr-rule bg-gtr-card text-gtr-ink'}`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </Row>
           <Row label="Tempo" hint="Set it, or tap along to the song." last>
             <div className="flex items-center gap-2">
               <input

@@ -1,7 +1,7 @@
 import { type Key, keyName, parseKey, shapeKeyFor } from '@wsm/theory';
 import type { GuitarSong } from '../types';
 import { requestSync } from '@/lib/guitar/sync';
-import { type AlongSlip, type AlongSong, type ChangeHeard, MIN_BPM, alongSong, barsFor, picksFor } from '../along/along';
+import { type AlongSlip, type AlongSong, type ChangeHeard, MIN_BPM, alongSong, barsFor, picksFor, playOrder } from '../along/along';
 
 /**
  * Survive the set: a whole set played straight through, the way it goes on
@@ -89,7 +89,8 @@ export function readiness(ref: SetSongRef, library: readonly GuitarSong[]): Song
   if (!song) return { kind: 'chords', songId: raw.id };
   const bars = barsFor(song);
   if (song.kind === 'song' && !bars.set) return { kind: 'bars', song, songId: raw.id };
-  return { kind: 'ready', song, lengths: bars.lengths };
+  // Played as the band plays it, repeats and all.
+  return { kind: 'ready', ...playOrder(song, bars.lengths) };
 }
 
 export const setTempo = (songTempo: number, slower: boolean) => (slower ? Math.max(MIN_BPM, songTempo - SLOWER_BY) : songTempo);
