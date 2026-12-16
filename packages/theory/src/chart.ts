@@ -24,9 +24,25 @@ export interface Line<C> {
   spread?: boolean;
 }
 
+/** Tab pasted with a chart, kept as written: a guide, not something the app plays. */
+export interface TabBlock {
+  /** The chord-only line it sits under, by index in its section's lines; null when there's none. */
+  line: number | null;
+  /** The key of the chord shapes it was written for ("C" for C shapes), set when the song is saved. */
+  shapes?: string;
+  /** The tab's lines as pasted, string name first: "e|---3---", "G-12s14-12--". */
+  rows: string[];
+}
+
 export interface Section<C> {
   name: string;
   lines: Line<C>[];
+  /** Tab that came with the section. */
+  tab?: TabBlock[];
+  /** Import only: a part played again, copied from where it's written out. */
+  again?: boolean;
+  /** Import only: a label for a part played again that isn't written out here ("CORO" at the end). */
+  cue?: boolean;
   /** How many times the section is played in a row ("Coro x2"). Absent means once. */
   repeat?: number;
   /** Parse only: the name was worked out rather than read from a label. */
@@ -52,9 +68,9 @@ export interface SongMeta {
 /**
  * What each pasted line was read as, for showing the paste back: chords, words,
  * a section label, a line read into the song's details (title, capo), a line
- * left out (site code, songwriter, tab), or blank.
+ * left out (site code, songwriter), tab kept with its section, or blank.
  */
-export type LineKind = 'chords' | 'words' | 'label' | 'used' | 'skip' | 'blank';
+export type LineKind = 'chords' | 'words' | 'label' | 'used' | 'skip' | 'tab' | 'blank';
 
 export type ChartFormat = 'chordpro' | 'chords-over-lyrics';
 
@@ -63,7 +79,7 @@ export interface ParsedChart {
   meta: SongMeta;
   sections: Section<Chord>[];
   warnings: string[];
-  /** Tab lines that were left out. */
+  /** Tab lines in the paste (kept with their sections). */
   tabLines?: number;
   /** Chords over lyrics only: what each input line was read as, in order. */
   lineKinds?: LineKind[];
@@ -79,6 +95,7 @@ export function mapChart<A, B>(sections: readonly Section<A>[], fn: (chord: A) =
   return sections.map((section) => ({
     name: section.name,
     ...(section.repeat && section.repeat > 1 ? { repeat: section.repeat } : {}),
+    ...(section.tab?.length ? { tab: section.tab.map((t) => ({ ...t, rows: [...t.rows] })) } : {}),
     lines: section.lines.map((line) => ({
       segments: line.segments.map((seg) => ({
         chord: seg.chord === null ? null : fn(seg.chord),
@@ -86,6 +103,20 @@ export function mapChart<A, B>(sections: readonly Section<A>[], fn: (chord: A) =
       })),
     })),
   }));
+}
+
+/**
+ * Lines `from` to `to` of a section, with the tab under them (its line numbers
+ * moved to match). Tab under no line goes with the first piece.
+ */
+export function sliceSection<C>(section: Section<C>, from: number, to: number): Section<C> {
+  const { tab, ...rest } = section;
+  const out: Section<C> = { ...rest, lines: section.lines.slice(from, to) };
+  const kept = (tab ?? [])
+    .filter((t) => (t.line === null ? from === 0 : t.line >= from && t.line < to))
+    .map((t) => ({ ...t, line: t.line === null ? null : t.line - from }));
+  if (kept.length) out.tab = kept;
+  return out;
 }
 
 /** Every chord in order of appearance. */

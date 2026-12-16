@@ -214,3 +214,60 @@ cada día alzaré mi voz a ti
 Rem    Sol7    Do    Fa#m
 Una línea para probar
 `;
+
+/**
+ * La Cuerda layout with a tab intro, typed by hand with invented words and
+ * an invented riff: "INTR0" with a zero, tab lines with slides, hammer-ons
+ * and an X, a walk-down joined by dashes, INTRO again before verse 2 and a
+ * bare CORO at the end. Verse and chorus have no blank line between them.
+ */
+export const TAB_INTRO = `Grupo Ejemplo
+Luz del alba
+AUTOR: Ana Ejemplo
+gejm0042
+INTR0
+G Em
+E---------------------------------
+B-----------------------10--------
+G-7s9-7------7-9-----7s9----------
+D-----------9--------------------
+C G
+E----------------------12----12-----
+B----------10-10H12-12----12--------
+G---9--11-----------------------9s11-
+D9--------------------------------X5
+C G
+cuando la noche se va del valle
+C G
+canto contigo bajo el sol
+Am C D
+abro la puerta de mi casa
+Am C D
+y entra la luz del alba
+G
+sube la luz
+Em
+sube la voz
+C D C/E--D/F#
+todo despierta en ti
+G
+luz del alba
+Em
+luz de mi vida
+C D
+llena mi casa hoy
+Am Bm C
+llena mi voz
+G
+luz del alba
+INTRO
+C G
+cuando el camino se hace largo
+C G
+canto contigo bajo el sol
+Am C D
+abro la puerta de mi casa
+Am C D
+y entra la luz del alba
+CORO
+`;

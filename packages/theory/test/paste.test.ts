@@ -15,8 +15,9 @@ import {
   type Chord,
   syllables,
   sectionKeyNotes,
+  sliceSection,
 } from '../src';
-import { CLIPPED_INTRO, INLINE_INTRO, LABELS, LOST_SPACING, SANTO, SLASH_REPEAT, SOLFEGE } from './fixtures/pastes';
+import { CLIPPED_INTRO, INLINE_INTRO, TAB_INTRO, LABELS, LOST_SPACING, SANTO, SLASH_REPEAT, SOLFEGE } from './fixtures/pastes';
 
 const names = (sections: readonly Section<unknown>[]) => sections.map((s) => s.name);
 const chordsIn = (section: Section<Chord>) =>
@@ -279,7 +280,7 @@ describe('line kinds', () => {
   it('says what each pasted line was read as', () => {
     const text = ['Grupo Ejemplo', 'Canción de prueba', 'AUTOR: Ana Ejemplo', 'gejm0001', 'Capo 2', '', 'CORO', 'G     C', 'Santo es tu nombre', 'e|---0---1---3---|'].join('\n');
     const kinds = importPaste(text).parsed.lineKinds;
-    expect(kinds).toEqual(['used', 'used', 'skip', 'skip', 'used', 'blank', 'label', 'chords', 'words', 'skip']);
+    expect(kinds).toEqual(['used', 'used', 'skip', 'skip', 'used', 'blank', 'label', 'chords', 'words', 'tab']);
   });
 });
 
@@ -311,5 +312,70 @@ describe('spreading chords when spacing was lost', () => {
     const p = parseChordsOverLyrics('E B C#m A\nTú eres santo Señor\n');
     const words = p.sections[0]!.lines[0]!.segments.filter((g) => g.chord).map((g) => g.lyric.trim());
     expect(words.every((w) => w.length > 0)).toBe(true);
+  });
+});
+
+describe('a tab intro, INTR0, and parts played again', () => {
+  const p = importPaste(TAB_INTRO);
+
+  it('skips every tab line, slides, hammer-ons and X included', () => {
+    expect(p.tabLines).toBe(8);
+    const kinds = p.parsed.lineKinds!;
+    const lines = TAB_INTRO.split('\n');
+    lines.forEach((l, i) => {
+      if (/^[EBGD][-0-9]/.test(l)) expect(kinds[i]).toBe('tab');
+    });
+  });
+
+  it('reads INTR0 as the Intro and keeps the chords joined by dashes', () => {
+    expect(p.sections[0]).toMatchObject({ name: 'Intro' });
+    expect(chordsIn(p.sections[0]!)).toEqual(['G', 'Em', 'C', 'G']);
+    expect(p.sections.flatMap((s) => chordsIn(s))).toEqual(expect.arrayContaining(['C/E', 'D/F#']));
+  });
+
+  it('splits verse from chorus, plays the intro again, and the chorus at the end', () => {
+    expect(names(p.sections)).toEqual(['Intro', 'Verso 1', 'Coro', 'Intro', 'Verso 2', 'Coro']);
+    expect(chordsIn(p.sections[3]!)).toEqual(chordsIn(p.sections[0]!));
+    expect(chordsIn(p.sections[5]!)).toEqual(chordsIn(p.sections[2]!));
+  });
+
+  it('keys on the whole song when the intro sits in its key', () => {
+    expect(keyName(p.displayKey)).toBe('G');
+  });
+
+  it('marks the bare CORO only when asked to keep cues', () => {
+    expect(parseChordsOverLyrics(TAB_INTRO).sections.some((s) => s.cue)).toBe(false);
+    expect(parseChordsOverLyrics(TAB_INTRO, { keepCues: true }).sections.some((s) => s.cue && s.lines.length === 0)).toBe(true);
+  });
+});
+
+describe('tab kept with its section', () => {
+  const p = importPaste(TAB_INTRO);
+
+  it('keeps each tab block under the chord line it was played over', () => {
+    const intro = p.sections[0]!;
+    expect(intro.tab).toHaveLength(2);
+    expect(intro.tab!.map((t) => t.line)).toEqual([0, 1]);
+    expect(intro.tab![0]!.rows[0]).toMatch(/^E-+$/);
+    expect(intro.tab![1]!.rows).toHaveLength(4);
+  });
+
+  it('copies the tab with a part played again, and marks the copy', () => {
+    expect(p.sections[3]!.again).toBe(true);
+    expect(p.sections[3]!.tab).toEqual(p.sections[0]!.tab);
+    expect(p.sections[5]!.again).toBe(true);
+    expect(p.sections[0]!.again).toBeUndefined();
+  });
+
+  it('moves tab with its lines when a block is cut', () => {
+    const s = { name: 'Section 1', lines: [0, 1, 2, 3].map(() => ({ segments: [{ chord: null, lyric: 'x' }] })), tab: [{ line: 2, rows: ['e---3---'] }, { line: null, rows: ['B---1---'] }] };
+    expect(sliceSection(s, 2, 4).tab).toEqual([{ line: 0, rows: ['e---3---'] }]);
+    expect(sliceSection(s, 0, 2).tab).toEqual([{ line: null, rows: ['B---1---'] }]);
+  });
+
+  it('carries the tab into the stored chart', () => {
+    const chart = toNumberChart(p.sections, p.key);
+    expect(chart.sections[0]!.tab).toHaveLength(2);
+    expect(chart.sections[0]!.again).toBeUndefined();
   });
 });

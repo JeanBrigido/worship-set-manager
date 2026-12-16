@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useState } from 'react';
-import { type Spot, draftToSong, isUnsure, joinWithNext, keepSection, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
+import { type Spot, draftToSong, dropTab, isUnsure, joinWithNext, keepSection, openDoubts, renameSection, replacement, sameSpot, sameTitle, setChord, splitSection } from '@/lib/guitar/pasteDraft';
 import { createSong, updateSong, useOwnSongs } from '@/lib/guitar/songs';
 import type { GuitarSong, SongSource } from '@/lib/guitar/types';
 import { CheckStep } from './paste/CheckStep';
@@ -120,10 +120,10 @@ export function AddSong() {
         .filter(Boolean)
         .join(' ')
     : '';
-  const tabs = pasted?.tabLines ?? 0;
-  const detail = pasted
-    ? `Numbers count from ${uKey(pasted.key)}.${tabs ? ` ${tabs === 1 ? 'One tab line' : `${tabs} tab lines`} skipped.` : ''}`
-    : '';
+  // "Tab kept under the Intro.": the parts written out with tab, not their copies.
+  const withTab = Array.from(new Set(sections.filter((s) => s.tab?.length && !s.again).map((s) => s.name)));
+  const tabText = withTab.length ? ` Tab kept under the ${withTab.length === 1 ? withTab[0] : `${withTab.slice(0, -1).join(', ')} and ${withTab[withTab.length - 1]}`}.` : '';
+  const detail = pasted ? `Numbers count from ${uKey(pasted.key)}.${tabText}` : '';
 
   const song = () =>
     draftToSong(
@@ -197,6 +197,7 @@ export function AddSong() {
             doubts={doubts}
             keyNotes={keyNotes}
             onKeep={(i) => edit(keepSection(sections, i))}
+            onDropTab={(i) => edit(dropTab(sections, i))}
             onName={setNaming}
             onChord={setChordAt}
             onSave={onSave}
