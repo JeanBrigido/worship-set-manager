@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { PICK_PATH } from '@/lib/guitar/pick';
 import type { FretSpot } from '@/lib/guitar/spine/types';
-import { type NeckLayout, stringLetter } from './logic';
+import { ALL_STRINGS, type NeckLayout, neckLayout, spotText, stringLetter } from './logic';
 
 const INK = '#1E1B2E';
 const MUTED = '#615D77';
@@ -16,7 +16,7 @@ const LINING = '#EEEAF3';
  * nut, strings with their names, fret numbers. `marked` strings get an amber
  * band and ink line (the string a question is about). Children draw on top.
  */
-export function Neck({ layout: L, marked = [], label, children }: { layout: NeckLayout; marked?: number[]; label: string; children?: ReactNode }) {
+export function Neck({ layout: L, marked = [], label, names = true, children }: { layout: NeckLayout; marked?: number[]; label: string; names?: boolean; children?: ReactNode }) {
   return (
     <svg viewBox={`0 0 ${L.width} ${L.height}`} role="group" aria-label={label} className="mx-auto block h-auto w-full max-w-[440px] overflow-visible">
       {L.strings.filter((s) => marked.includes(s)).map((s) => (
@@ -39,9 +39,11 @@ export function Neck({ layout: L, marked = [], label, children }: { layout: Neck
         return (
           <g key={`s${s}`}>
             <line x1={16} x2={L.width} y1={y} y2={y} stroke={on ? INK : RULE} strokeWidth={1.4 + (5 - s) * 0.35} strokeLinecap="round" />
-            <text x={0} y={y + 4.5} fontFamily="Lexend Variable, Lexend, sans-serif" fontSize={13} fontWeight={on || !marked.length ? 600 : 400} fill={on || !marked.length ? INK : MUTED}>
-              {stringLetter(s)}
-            </text>
+            {names ? (
+              <text x={0} y={y + 4.5} fontFamily="Lexend Variable, Lexend, sans-serif" fontSize={13} fontWeight={on || !marked.length ? 600 : 400} fill={on || !marked.length ? INK : MUTED}>
+                {stringLetter(s)}
+              </text>
+            ) : null}
           </g>
         );
       })}
@@ -94,3 +96,38 @@ export function NeckPick({ x, y, kind, size = 28 }: { x: number; y: number; kind
 }
 
 export const NECK_COLORS = { INK, MUTED, RULE, AMBER, MINT, PEARLOID, LINING };
+
+/**
+ * The spots a question points at, on all six strings: the thing to read
+ * before answering (a note, a root, the string to name). With `hideNames`
+ * the string letters stay off, so the neck doesn't give the answer away.
+ */
+export function SpotNeck({
+  show,
+  frets,
+  hideNames,
+  className = 'mt-5',
+}: {
+  show: FretSpot[];
+  frets?: { strings: number[]; from: number; to: number; highlight?: number[] };
+  hideNames?: boolean;
+  className?: string;
+}) {
+  const lo = Math.min(...show.map((s) => s.fret));
+  const hi = Math.max(...show.map((s) => s.fret));
+  const from = frets?.from ?? Math.max(0, lo - 1);
+  const to = frets?.to ?? Math.max(hi + 2, from + 4);
+  const highlight = frets?.highlight;
+  const L = useMemo(() => neckLayout({ strings: ALL_STRINGS, from, to, highlight }), [from, to, highlight]);
+  const marked = frets?.strings ?? Array.from(new Set(show.map((s) => s.string)));
+  const label = hideNames
+    ? `Neck with ${show.length > 1 ? `${show.length} marked spots` : show[0]!.fret === 0 ? 'one string marked, played open' : `one string marked at fret ${show[0]!.fret}`}`
+    : `Neck: ${show.map((s) => spotText(s)).join(', ')}`;
+  return (
+    <section className={`${className} rounded-tile bg-gtr-card px-3 pb-3 pt-4`}>
+      <Neck layout={L} marked={marked} label={label} names={!hideNames}>
+        <ShowDots layout={L} spots={show} />
+      </Neck>
+    </section>
+  );
+}

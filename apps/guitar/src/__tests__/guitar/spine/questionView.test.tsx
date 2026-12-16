@@ -86,6 +86,38 @@ describe('QuestionView', () => {
     expect(onNext).toHaveBeenCalled();
   });
 
+  it('draws the marked string for "Name this open string" and "Which string is this?", without the string letters', () => {
+    const atom = atomById('string-names')!;
+    let seen = 0;
+    for (const rung of [1, 2] as Rung[]) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const q = generate(atom, rung, { rng: mulberry32(seed) });
+        if (!q.show?.length) continue;
+        expect(q.hideNames, q.id).toBe(true);
+        seen++;
+        const { container } = render(<QuestionView question={q} onAnswer={() => {}} guitar={false} />);
+        const neck = container.querySelector('svg[role="group"]');
+        expect(neck, q.id).toBeTruthy();
+        expect(neck!.getAttribute('aria-label')).not.toMatch(/\bE\b|\bA\b|\bD\b|\bG\b|\bB\b/);
+        expect(Array.from(neck!.querySelectorAll('text')).map((t) => t.textContent)).not.toContain('E');
+        cleanup();
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+
+  it('draws the neck for every question that points at a spot', () => {
+    for (const atom of ATOMS.filter((a) => hasTemplates(a.id))) {
+      for (const rung of atom.rungs) {
+        const q = generate(atom, rung, { rng: mulberry32(3) });
+        if (!q.show?.length || (q.kind !== 'choice' && q.kind !== 'wheel')) continue;
+        const { container } = render(<QuestionView question={q} onAnswer={() => {}} guitar={false} />);
+        expect(container.querySelector('svg[role="group"]'), q.id).toBeTruthy();
+        cleanup();
+      }
+    }
+  });
+
   it('mounts the mic and loop checks on a guitar day without opening anything', () => {
     for (const q of sample().filter((x) => x.kind === 'play' || x.kind === 'song')) {
       render(<QuestionView question={q} onAnswer={() => {}} guitar />);
