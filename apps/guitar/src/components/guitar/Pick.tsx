@@ -37,7 +37,7 @@ export function Pick({
   /** Accessible name. Without one the pick is decorative. */
   label?: string;
 }) {
-  const color = fill === 'none' || fill === undefined ? 'none' : fill === 'soft' ? '#F4F1F8' : fill === 'card' ? '#FFFFFF' : CELLULOID[fill];
+  const color = fill === 'none' || fill === undefined ? 'none' : fill === 'soft' ? '#EEEAF3' : fill === 'card' ? '#FFFFFF' : CELLULOID[fill];
   const stroke = strokeColor ?? (dashed ? MUTED : INK);
   return (
     <svg

@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { PrimaryButton, Tip } from '@/components/guitar/ui';
 import { CAPO_ITEMS, capoQuestion } from '@/lib/guitar/practice/capoDrill';
 import { KEY_ITEMS, keyQuestion } from '@/lib/guitar/practice/keyDrill';
 import { loadDrillStats, saveDrillStat, usePracticeRecorder } from '@/lib/guitar/practice/log';
 import type { QuizDrillId, QuizQuestion } from '@/lib/guitar/practice/quiz';
 import { type ItemStat, SLOW_MS, pickNext, review } from '@/lib/guitar/practice/srs';
+import { BottomZone, Feedback, HintButton, answerBase, toneClass } from './kit';
 import { Strip } from './Strip';
 
 export interface QuizResult {
@@ -38,6 +40,8 @@ export function QuizDrill({
   hintsFirst = 0,
   embedded = false,
   onResult,
+  aside,
+  footer,
 }: {
   drill: QuizDrillId;
   /** Only these items, for fixing a weak spot. */
@@ -46,6 +50,10 @@ export function QuizDrill({
   hintsFirst?: number;
   embedded?: boolean;
   onResult?: (r: QuizResult) => void;
+  /** A coach note above the thumb zone. */
+  aside?: ReactNode;
+  /** A small pill under the primary, in the thumb zone. */
+  footer?: ReactNode;
 }) {
   const def = DRILLS[drill];
   const pool = items && items.length ? items : def.items;
@@ -132,43 +140,36 @@ export function QuizDrill({
   const cols = q.choices.length === 5 ? 'grid-cols-5' : q.choices.length === 7 ? 'grid-cols-4' : 'grid-cols-3';
 
   return (
-    <div>
-      <div className="flex items-center justify-between text-sm text-gtr-muted" aria-live="polite">
+    <div className="flex flex-1 flex-col">
+      <div className="flex min-h-6 items-center justify-between gap-3 text-[13px] text-gtr-muted" aria-live="polite">
         <span>{hintsLeft > 0 ? `With hints: ${number} of ${hintsFirst}` : `${tally.correct} of ${tally.answered} right`}</span>
         {easing ? <span className="font-semibold text-gtr-ink">Slowing down</span> : null}
       </div>
 
       {easing && !answered ? (
-        <p role="status" className="gtr-caption mt-3 flex gap-2.5 rounded-xl bg-gtr-soft px-3.5 py-3 text-sm leading-snug text-gtr-ink">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="mt-px flex-none">
-            <path d="M4 12h16M4 6h10M4 18h6" />
-          </svg>
-          <span>
-            <strong>Slowing down.</strong> Two misses close together, so hints stay on and the questions stick to ones you’ve had before. Three in a row and
-            it picks up again.
-          </span>
-        </p>
+        <div role="status" className="gtr-caption mt-3">
+          <Tip lead="Slowing down.">
+            Two misses close together, so hints stay on and the questions stick to ones you’ve had before. Three in a row and it picks up again.
+          </Tip>
+        </div>
       ) : null}
 
-      <div key={q.id} className="gtr-caption">
-        <p className="mt-6 text-center text-xl font-bold text-gtr-text">{q.prompt}</p>
-        <p className="mt-1 text-center text-[88px] font-black leading-none tracking-[-4px] text-gtr-ink">{q.big}</p>
-        {q.sub ? <p className="mt-2 text-center text-lg font-bold text-gtr-ink">{q.sub}</p> : null}
+      <div key={q.id} className="gtr-caption mt-3 rounded-tile bg-gtr-card px-4 pb-5 pt-4 text-center">
+        <p className="text-[18px] font-medium leading-[1.4]">{q.prompt}</p>
+        <p className="mt-1 font-display text-[104px] font-black leading-none tabular-nums">{q.big}</p>
+        {q.sub ? <p className="mt-2 text-[18px] font-medium leading-[1.4]">{q.sub}</p> : null}
       </div>
 
-      <div className={`mt-6 grid gap-2 ${cols}`}>
+      <div className={`mt-3 grid gap-2 ${cols}`}>
         {q.choices.map((c) => {
-          const isAnswer = answered && c === q.answer;
-          const wrongPick = answered && c === picked && !right;
+          const tone = answered && c === q.answer ? 'answer' : answered && c === picked && !right ? 'wrong' : 'idle';
           return (
             <button
               key={c}
               type="button"
               onClick={() => choose(c)}
               aria-disabled={answered}
-              className={`gtr-press h-16 rounded-xl border-2 text-2xl font-extrabold tracking-[-0.5px] transition-colors motion-reduce:transition-none ${
-                isAnswer ? 'border-gtr-ink bg-gtr-ink text-white' : wrongPick ? 'border-gtr-mistake text-gtr-mistake' : answered ? 'border-gtr-rule text-gtr-faint' : 'border-gtr-rule2 bg-white text-gtr-ink'
-              }`}
+              className={`${answerBase} h-16 whitespace-nowrap font-display text-[22px] font-extrabold ${toneClass(tone)}`}
             >
               {c}
             </button>
@@ -177,41 +178,43 @@ export function QuizDrill({
       </div>
 
       {!answered ? (
-        <div className="mt-3 min-h-[76px]">
+        <div className="mt-3 min-h-[64px]">
           {hint ? (
-            <p className="gtr-caption mt-2 text-[15px] leading-normal text-gtr-ink">
-              <strong>Hint:</strong> {q.hint}
-            </p>
+            <Feedback lead="Hint:" className="gtr-caption">
+              {q.hint}
+            </Feedback>
           ) : (
-            <button
-              type="button"
+            <HintButton
               onClick={() => {
                 setHint(true);
                 setUsedHint(true);
               }}
-              className="flex h-11 items-center gap-2 text-[15px] font-bold text-gtr-ink"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
-              </svg>
-              Show a hint
-            </button>
+            />
           )}
         </div>
       ) : (
-        <div role="status" className="gtr-caption mt-4">
-          <p className={`text-[17px] font-extrabold ${right ? 'text-gtr-ink' : 'text-gtr-mistake'}`}>
-            {right ? `Right: ${q.answer}${usedHint ? ', with a hint' : ''}.` : `Not quite. It’s ${q.answer}.`}
-          </p>
-          <p className="mt-1 text-[15px] leading-normal text-gtr-ink">{q.explain(picked)}</p>
-          <div className="mt-3">
+        <div className="gtr-caption mt-3">
+          <Feedback mark={right ? 'hit' : 'miss'} lead={right ? `Right: ${q.answer}${usedHint ? ', with a hint' : ''}.` : `Not quite. It’s ${q.answer}.`} className="">
+            {q.explain(picked)}
+          </Feedback>
+          <div className="mt-3 rounded-tile bg-gtr-card p-4">
             <Strip cells={q.strip} hit={q.stripHit} walked />
           </div>
-          <button type="button" onClick={() => next()} className="gtr-press mt-4 h-14 w-full rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white">
-            Next question
-          </button>
         </div>
       )}
+
+      {aside ? <div className="mt-6">{aside}</div> : null}
+
+      {answered || footer ? (
+        <BottomZone>
+          {answered ? (
+            <PrimaryButton onClick={() => next()} className="self-stretch">
+              Next question
+            </PrimaryButton>
+          ) : null}
+          {footer}
+        </BottomZone>
+      ) : null}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Pick } from '@/components/guitar/Pick';
 import { PRIMARY_BTN } from '@/components/guitar/parts/PartBits';
 import { Card, PartHeader } from '@/components/guitar/parts/PartLook';
 import { Ring } from '@/components/guitar/roads/parts';
-import { Page } from '@/components/guitar/ui';
+import { GroupLabel, Page, PillLink } from '@/components/guitar/ui';
 import { type PartState, type SongPart, stateLine } from '@/lib/guitar/parts/parts';
 import { type SundayPartsSong, useSundayParts } from '@/lib/guitar/parts/useSundayParts';
 import { useParts } from '@/lib/guitar/parts/store';
@@ -60,20 +60,20 @@ export function PartsView() {
         back="/"
         backLabel="Back to Today"
         title={plan?.date ? weekday(plan.date) : 'Song parts'}
-        right={plan?.date ? <span className="text-[14px] font-bold text-gtr-muted">{dayText(plan.date)}</span> : null}
+        right={plan?.date ? <span className="text-[13px] text-gtr-muted">{dayText(plan.date)}</span> : null}
       />
 
       {plan ? (
         <section aria-label="Sunday’s set">
           <Card className="mt-2 flex items-center gap-4 px-4 py-4">
             <Ring value={total ? ready / total : 0} color={CELLULOID.mint} size={72} stroke={9}>
-              <span className="font-display text-[18px] font-black">{total ? `${ready}/${total}` : '0'}</span>
+              <span className="font-display text-[18px] font-extrabold">{total ? `${ready}/${total}` : '0'}</span>
             </Ring>
             <span className="min-w-0 flex-1">
-              <span className="block font-display text-[21px] font-extrabold leading-tight">
+              <span className="block font-display text-[22px] font-extrabold leading-tight">
                 {total ? `${ready} of ${total} part${total === 1 ? '' : 's'} ready` : 'No parts yet'}
               </span>
-              <span className="mt-1 block text-[14.5px] leading-snug text-gtr-text">
+              <span className="mt-1 block text-[13px] leading-snug text-gtr-muted">
                 {total
                   ? 'Ready: clean at Sunday’s tempo, inside the song, in the last 3 days.'
                   : `${setTitle(plan)}. Add your intros and fills to its songs below.`}
@@ -95,11 +95,11 @@ export function PartsView() {
                 <li key={i}>
                   <Link
                     href={addHref(s.song!.id, s.ref.key)}
-                    className="gtr-press flex min-h-[60px] items-center gap-3 rounded-[22px] bg-gtr-card/60 px-4 py-2 text-gtr-ink no-underline hover:text-gtr-ink"
+                    className="gtr-press flex min-h-[60px] items-center gap-3 rounded-tile bg-gtr-card px-4 py-2 text-gtr-ink no-underline hover:text-gtr-ink"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15.5px] font-bold">{s.ref.title}</span>
-                      <span className="block text-[13.5px] text-gtr-muted">
+                      <span className="block truncate text-[15px] font-semibold">{s.ref.title}</span>
+                      <span className="block text-[13px] text-gtr-muted">
                         {keyText(s.ref.key ?? s.song!.key)}, {s.tempo} bpm. No parts: chords only.
                       </span>
                     </span>
@@ -114,11 +114,15 @@ export function PartsView() {
           ) : null}
 
           {missing.length ? (
-            <p className="mt-3 px-1 text-[14px] leading-normal text-gtr-muted">
-              {missing.map((s) => s.ref.title).join(', ')} {missing.length === 1 ? 'isn’t' : 'aren’t'} in your songs yet.{' '}
-              <Link href="/songs/new">Add {missing.length === 1 ? 'it' : 'them'}</Link> to give {missing.length === 1 ? 'it' : 'them'}{' '}
-              parts.
-            </p>
+            <div className="mt-3 px-1">
+              <p className="text-[13px] leading-normal text-gtr-muted">
+                {missing.map((s) => s.ref.title).join(', ')} {missing.length === 1 ? 'isn’t' : 'aren’t'} in your songs yet. Add {missing.length === 1 ? 'it' : 'them'} to give{' '}
+                {missing.length === 1 ? 'it' : 'them'} parts.
+              </p>
+              <PillLink href="/songs/new" className="mt-2">
+                Add a song
+              </PillLink>
+            </div>
           ) : null}
         </section>
       ) : (
@@ -131,7 +135,10 @@ export function PartsView() {
               'Looking for the next set…'
             ) : status === 'signed-out' ? (
               <>
-                <Link href="/signin?callbackUrl=/parts">Sign in</Link> to see the next set’s songs here. Parts for any song work without it.
+                <p>Sign in to see the next set’s songs here. Parts for any song work without it.</p>
+                <PillLink href="/signin?callbackUrl=/parts" className="mt-3">
+                  Sign in
+                </PillLink>
               </>
             ) : status === 'offline' ? (
               'Couldn’t reach the set manager. Your parts are still here.'
@@ -144,8 +151,8 @@ export function PartsView() {
 
       {others.length ? (
         <section aria-label="Parts for other songs" className="mt-6">
-          <h2 className="px-1 font-display text-[18px] font-extrabold">{plan ? 'Other songs’ parts' : 'Your parts'}</h2>
-          <Card className="mt-2 px-4 py-1">
+          <GroupLabel>{plan ? 'Other songs’ parts' : 'Your parts'}</GroupLabel>
+          <Card className="px-4 py-1">
             <ul>
               {others.map((p) => {
                 const song = library.find((x) => x.id === p.songId);
@@ -171,7 +178,7 @@ export function PartsView() {
           type="button"
           aria-expanded={picking}
           onClick={() => setPicking((v) => !v)}
-          className="flex min-h-[52px] items-center gap-2.5 px-1 text-[16px] font-bold text-gtr-ink"
+          className="gtr-press mb-2 flex h-11 items-center gap-1.5 rounded-full border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink"
         >
           {PLUS}
           Add a part to {plan ? 'another' : 'a'} song
@@ -185,7 +192,7 @@ export function PartsView() {
                   <li key={x.id}>
                     <Link
                       href={addHref(x.id, null)}
-                      className="flex min-h-[52px] items-center justify-between border-b border-gtr-rule text-[15.5px] text-gtr-ink no-underline last:border-b-0 hover:text-gtr-ink"
+                      className="flex min-h-[52px] items-center justify-between border-b border-gtr-rule text-[15px] text-gtr-ink no-underline last:border-b-0 hover:text-gtr-ink"
                     >
                       <span className="truncate font-semibold">{x.title}</span>
                       <span className="text-[13px] text-gtr-muted">{keyText(x.key)}</span>
@@ -202,10 +209,10 @@ export function PartsView() {
           <Link href={nextHref(first.part, first.state, first.key)} className={PRIMARY_BTN}>
             {notReady.length === 1 ? 'Practice the one not ready' : `Practice the ${notReady.length} not ready`}
           </Link>
-          <p className="mt-2.5 text-center text-[15px] font-bold text-gtr-ink">About {notReady.length * 5} minutes</p>
+          <p className="mt-2.5 text-center text-[13px] text-gtr-muted">About {notReady.length * 5} minutes</p>
         </div>
       ) : total ? (
-        <p className="mt-auto px-2 pt-8 text-center text-[15px] font-bold leading-snug text-gtr-ink">
+        <p className="mt-auto px-2 pt-8 text-center text-[15px] leading-normal text-gtr-text">
           All ready. A run inside each song keeps them that way.
         </p>
       ) : null}
@@ -219,8 +226,8 @@ function SongCard({ s }: { s: SundayPartsSong }) {
     <li>
       <Card className="px-4 pb-1.5 pt-3.5">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="min-w-0 truncate font-display text-[18px] font-extrabold">{s.ref.title}</h2>
-          <span className="flex-none text-[14px] font-bold text-gtr-muted">
+          <h2 className="min-w-0 truncate text-[15px] font-semibold">{s.ref.title}</h2>
+          <span className="flex-none text-[13px] text-gtr-muted">
             {keyText(key)}, {s.tempo} bpm
           </span>
         </div>
@@ -233,7 +240,7 @@ function SongCard({ s }: { s: SundayPartsSong }) {
         </ul>
         <Link
           href={addHref(s.song!.id, s.ref.key)}
-          className="flex min-h-[46px] items-center gap-2 text-[15px] font-bold text-gtr-ink no-underline hover:text-gtr-ink"
+          className="flex min-h-[48px] items-center gap-2 text-[15px] font-semibold text-gtr-ink no-underline hover:text-gtr-ink"
         >
           {PLUS}
           Add a part
@@ -253,10 +260,10 @@ function PartRow({ part, sub, state, href }: { part: SongPart; sub: string; stat
     >
       <Pick size={30} fill={ready ? 'mint' : warm ? 'amber' : 'none'} dashed={!ready && !warm} mark={ready ? 'check' : undefined} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16.5px] font-extrabold">{part.name}</span>
-        <span className="block truncate text-[14px] text-gtr-muted">{sub}</span>
+        <span className="block truncate text-[15px] font-semibold">{part.name}</span>
+        <span className="block truncate text-[13px] text-gtr-muted">{sub}</span>
       </span>
-      <span className="flex-none text-gtr-faint">{CHEVRON}</span>
+      <span className="flex-none text-gtr-muted">{CHEVRON}</span>
     </Link>
   );
 }

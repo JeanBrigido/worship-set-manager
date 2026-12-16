@@ -9,10 +9,10 @@ export function SetStrip({ picks, current }: { picks: ReadonlyArray<number | nul
         return (
           <span
             key={i}
-            className={`flex h-[30px] flex-1 items-center justify-center rounded-[10px] ${on ? 'bg-gtr-tint shadow-[inset_0_0_0_2px_#E0942F]' : 'bg-gtr-card'}`}
+            className={`flex h-[30px] flex-1 items-center justify-center rounded-[10px] ${on ? 'bg-gtr-card shadow-[inset_0_0_0_3px_#E0942F]' : 'bg-gtr-card'}`}
           >
             {p === null ? (
-              <span className={`text-[12px] font-extrabold ${on ? 'text-gtr-ink' : 'text-gtr-faint'}`}>{i + 1}</span>
+              <span className={`text-[13px] font-semibold ${on ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{i + 1}</span>
             ) : p === 0 ? (
               <Pick size={14} dashed />
             ) : (

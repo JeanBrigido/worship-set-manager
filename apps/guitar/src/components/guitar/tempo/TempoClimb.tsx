@@ -33,11 +33,14 @@ export function TempoClimb({
     const next = eased ? 'Next time the ladder tries its next rung again.' : `Next time it starts at ${bpm + RUNG}.`;
     if (!h) {
       return (
-        <div className="gtr-fill rounded-2xl border-[1.5px] border-gtr-ink p-4" role="status">
-          <p className="text-[20px] font-extrabold">{title}</p>
-          <p className="mt-1 text-[15px] leading-normal text-gtr-text">
-            {eased ? `That’s the change built back up. ${next}` : `${row.name} is clean at ${bpm}. ${next}`}
-          </p>
+        <div className="flex items-start gap-3 rounded-tile bg-gtr-card p-4" role="status">
+          <Pick size={40} fill="mint" mark="check" className="gtr-flick" />
+          <div className="min-w-0">
+            <p className="font-display text-[22px] font-extrabold leading-[1.15]">{title}</p>
+            <p className="mt-1 text-[15px] leading-normal text-gtr-text">
+              {eased ? `That’s the change built back up. ${next}` : `${row.name} is clean at ${bpm}. ${next}`}
+            </p>
+          </div>
         </div>
       );
     }
@@ -46,24 +49,24 @@ export function TempoClimb({
     return (
       <div role="status">
         <div className="flex items-start gap-3">
-          <Pick size={34} fill="mint" mark="check" className="gtr-flick" />
-          <div>
-            <div className="font-display text-[26px] font-extrabold leading-[1.05]">{title}</div>
-            <div className="mt-1 text-[15px] leading-[1.4] text-gtr-text">
+          <Pick size={40} fill="mint" mark="check" className="gtr-flick" />
+          <div className="min-w-0">
+            <div className="font-display text-[30px] font-extrabold leading-[1.1]">{title}</div>
+            <div className="mt-1 text-[15px] leading-[1.45] text-gtr-text">
               {s.ok === s.bars ? `All ${s.bars} changes landed.` : `${s.ok} of ${s.bars} changes landed.`} {next}
             </div>
           </div>
         </div>
-        <div className="mt-3.5">
+        <div className="mt-4">
           <ChangeStrip marks={h.marks} chords={h.chords} title={`Minute at ${bpm} bpm`} sub={`${s.ok} of ${s.bars}`} label={`${s.ok} of ${s.bars} changes landed`} stagger />
         </div>
         {h.offsets.length >= 3 ? (
-          <div className="mt-3 rounded-tile bg-gtr-card px-3 pb-2.5 pt-3.5">
-            <div className="text-[13px] font-bold">Where your changes landed</div>
+          <div className="mt-3 rounded-tile bg-gtr-card p-4">
+            <div className="text-[13px] font-semibold text-gtr-muted">Where your changes landed</div>
             <div className="mt-2.5">
               <LandingRuler offsets={h.offsets} windowMs={ON_TIME_MS} />
             </div>
-            <p className="mt-2 text-sm leading-[1.4] text-gtr-text">{landingNote(median)}</p>
+            <p className="mt-2 text-[15px] leading-[1.45] text-gtr-text">{landingNote(median)}</p>
           </div>
         ) : null}
       </div>

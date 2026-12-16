@@ -2,11 +2,10 @@
 
 import { chordsUsed, formatNumber, keyName } from '@wsm/theory';
 import { raiseExtensions } from '@/lib/guitar/pasteDraft';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ChartView } from '@/components/guitar/Chart';
-import { BackLink, BottomAction, Chip, Page, PageTitle, PrimaryLink, Segmented, Tip } from '@/components/guitar/ui';
+import { BackLink, BottomAction, Chip, Missing, Page, PageTitle, PillButton, PillLink, PrimaryLink, Segmented, Tip } from '@/components/guitar/ui';
 import { progressionNote } from '@/lib/guitar/seeds';
 import { deleteSong, markOpened, updateSong, useSong } from '@/lib/guitar/songs';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
@@ -40,13 +39,7 @@ export function SongView({ id }: { id: string }) {
   if (!loaded) return <Page>{null}</Page>;
   if (!song) {
     return (
-      <Page>
-        <BackLink href="/songs" label="Back to songs" />
-        <PageTitle>Song not found</PageTitle>
-        <p className="mt-4 text-[17px] text-gtr-text">
-          It may have been deleted on another device. <Link href="/songs">Go to your songs</Link>.
-        </p>
-      </Page>
+      <Missing back="/songs" backLabel="Back to songs" title="Song not found" body="It may have been deleted on another device." action={{ href: '/songs', label: 'Go to your songs' }} />
     );
   }
 
@@ -89,7 +82,7 @@ export function SongView({ id }: { id: string }) {
       <PageTitle sub={sub || undefined}>{song.title}</PageTitle>
 
       <div className="mt-6 flex items-center gap-3">
-        <div className="flex h-[52px] items-center rounded-btn border-[1.5px] border-gtr-rule2">
+        <div className="flex h-[52px] items-center rounded-btn border-2 border-gtr-rule bg-gtr-card">
           <button type="button" onClick={() => transpose(-1)} aria-label="Transpose down a half step" className="h-full w-12 text-[22px]">
             −
           </button>
@@ -148,24 +141,16 @@ export function SongView({ id }: { id: string }) {
         </div>
       ) : null}
 
-      <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-gtr-rule pt-5 text-[15px] font-semibold">
+      <div className="mt-8 flex flex-wrap gap-2">
         {changedKey ? (
-          <button type="button" disabled={busy} onClick={keepKey} className="text-gtr-ink hover:text-gtr-ink">
+          <PillButton disabled={busy} onClick={keepKey}>
             {song.builtIn ? 'Save a copy' : 'Keep'} in {keyName(viewKey, 'unicode')}
             {activeCapo ? `, capo ${activeCapo}` : ''}
-          </button>
+          </PillButton>
         ) : null}
-        <Link href={`/along/song?id=${song.id}`} className="text-gtr-ink hover:text-gtr-ink">
-          Play along with the band
-        </Link>
-        <Link href={`/song/edit?id=${song.id}`} className="text-gtr-ink hover:text-gtr-ink">
-          {song.builtIn ? 'Edit a copy' : 'Edit'}
-        </Link>
-        {!song.builtIn ? (
-          <button type="button" onClick={remove} className="text-gtr-mistake">
-            Delete
-          </button>
-        ) : null}
+        <PillLink href={`/along/song?id=${song.id}`}>Play along with the band</PillLink>
+        <PillLink href={`/song/edit?id=${song.id}`}>{song.builtIn ? 'Edit a copy' : 'Edit'}</PillLink>
+        {!song.builtIn ? <PillButton onClick={remove}>Delete</PillButton> : null}
       </div>
 
       <BottomAction>

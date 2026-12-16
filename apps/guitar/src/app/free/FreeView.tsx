@@ -1,11 +1,10 @@
 'use client';
 
 import { chordPitchClasses, keyName, loopChords, noteToPc, parseKey, parseProgression, transposeKey } from '@wsm/theory';
-import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LoopStage } from '@/components/guitar/LoopStage';
 import { TabView } from '@/components/guitar/roads/TabView';
-import { BackLink, Chip, Page, Stepper } from '@/components/guitar/ui';
+import { Chip, GroupLabel, Header, Page, PillButton, PrimaryButton, PrimaryLink, SecondaryButton, StepHeader, Stepper } from '@/components/guitar/ui';
 import { playSteps, stopAllSound } from '@/lib/guitar/audio/engine';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import type { TabExercise } from '@/lib/guitar/roads/roads';
@@ -159,18 +158,16 @@ export function FreeView() {
   if (prefs === null) return <Page className="pt-3">{null}</Page>;
   if (!prefs.on) {
     return (
-      <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Path" />
-        <h1 className="mt-3 font-display text-[28px] font-black">Free play</h1>
-        <p className="mt-2 text-[16px] leading-normal">
-          Play anything over a loop, and the app writes it down as tab and numbers. It needs detailed listening, which is off on this phone.
-        </p>
-        <Link
-          href="/you/listening"
-          className="gtr-press mt-5 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white no-underline hover:text-white"
-        >
+      <Page className="min-h-[100dvh] pb-5">
+        <StepHeader
+          back="/learn"
+          backLabel="Back to Path"
+          title="Free play"
+          sub="Play anything over a loop, and the app writes it down as tab and numbers. It needs detailed listening, which is off on this phone."
+        />
+        <PrimaryLink href="/you/listening" className="mt-auto">
           Set up detailed listening
-        </Link>
+        </PrimaryLink>
       </Page>
     );
   }
@@ -199,53 +196,50 @@ export function FreeView() {
 
   const playing = state === 'playing';
   return (
-    <Page className="pb-10 pt-3">
-      <div className="flex min-h-[52px] items-center justify-between">
-        <BackLink href="/learn" label="Back to Path" />
-        <h1 className="font-display text-[20px] font-extrabold">Free play</h1>
-        <span className="w-9" />
-      </div>
-      <p className="text-[15px] leading-normal text-gtr-text">
+    <Page className="pb-10">
+      <Header back="/learn" backLabel="Back to Path" title="Free play" />
+      <p className="mt-2 text-[15px] leading-normal text-gtr-text">
         Play a fill or a run over the loop. When you like what you played, write down the last {WRITE_BARS} bars.
       </p>
       <div className="mt-4">
         <LoopStage chords={chords} shape={shape} beat={loop.beat} bpm={bpm} size="md" />
       </div>
       {state === 'nomic' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-card px-3.5 py-3 text-[14px] leading-normal" role="status">
-          <strong>The mic didn’t open.</strong> Allow the microphone for this site, then try again.
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
+          <strong className="font-semibold text-gtr-ink">The mic didn’t open.</strong> Allow the microphone for this site, then try again.
         </p>
       ) : state === 'empty' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-card px-3.5 py-3 text-[14px] leading-normal" role="status">
-          <strong>No notes heard in those bars.</strong> Put the phone closer to the guitar, then play and write down again.
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
+          <strong className="font-semibold text-gtr-ink">No notes heard in those bars.</strong> Put the phone closer to the guitar, then play and write down again.
         </p>
       ) : state === 'failed' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-card px-3.5 py-3 text-[14px] leading-normal" role="status">
-          <strong>That couldn’t be written down.</strong> Play a few bars, then try again.
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
+          <strong className="font-semibold text-gtr-ink">That couldn’t be written down.</strong> Play a few bars, then try again.
         </p>
       ) : null}
       {playing ? (
-        <button
-          type="button"
-          disabled={bars < 1}
-          onClick={() => void writeDown()}
-          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-amber font-display text-[18px] font-extrabold text-gtr-ink disabled:opacity-50"
-        >
+        <PrimaryButton disabled={bars < 1} onClick={() => void writeDown()} className="mt-4 w-full">
           {bars < 1
             ? 'Play a bar first'
             : bars < WRITE_BARS
               ? `Write down ${bars === 1 ? 'the last bar' : `the last ${bars} bars`}`
               : `Write down the last ${WRITE_BARS} bars`}
-        </button>
+        </PrimaryButton>
       ) : null}
-      <button
-        type="button"
-        onClick={() => (playing ? stop() : void play())}
-        className={`gtr-press mt-3 flex h-14 w-full items-center justify-center rounded-btn font-display text-[18px] font-extrabold ${playing ? 'bg-gtr-soft text-gtr-ink' : 'bg-gtr-ink text-white'}`}
-      >
-        {playing ? 'Stop' : 'Start the loop'}
-      </button>
-      {loop.error ? <p className="mt-2 text-[14px] text-gtr-mistake">{loop.error}</p> : null}
+      {playing ? (
+        <SecondaryButton onClick={stop} className="mt-3 w-full">
+          Stop
+        </SecondaryButton>
+      ) : (
+        <PrimaryButton onClick={() => void play()} className="mt-4 w-full">
+          Start the loop
+        </PrimaryButton>
+      )}
+      {loop.error ? (
+        <p className="mt-2 text-[13px] text-gtr-ink" role="alert">
+          {loop.error}
+        </p>
+      ) : null}
       <div className="mt-5 grid grid-cols-2 gap-3">
         <Stepper
           label="Key"
@@ -329,39 +323,41 @@ function WrittenView({
   ];
   return (
     <Page className="flex min-h-[100dvh] flex-col pb-8 pt-3">
-      <div className="flex min-h-[52px] items-center justify-between">
-        <button type="button" onClick={onDone} className="text-[14px] font-bold text-gtr-ink">
-          Back
+      <div className="grid min-h-12 grid-cols-[48px_1fr_48px] items-center gap-2">
+        <button type="button" onClick={onDone} aria-label="Back to free play" className="-ml-3 flex h-12 w-12 items-center justify-center rounded-full text-gtr-ink">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
         </button>
-        <h1 className="font-display text-[20px] font-extrabold">Free play</h1>
-        <span className="w-9" />
+        <h1 className="text-center font-display text-[22px] font-extrabold">Free play</h1>
+        <span />
       </div>
-      <p className="text-[14px] text-gtr-muted">
+      <p className="mt-2 text-[13px] text-gtr-muted">
         {NUMBERS} in {w.key}, {w.bpm} bpm
       </p>
-      <h2 className="mt-1 font-display text-[28px] font-black leading-tight">You played this fill</h2>
-      <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
+      <h2 className="mt-0.5 font-display text-[30px] font-extrabold leading-[1.1]">You played this fill</h2>
+      <div className="mt-3 rounded-tile bg-gtr-card px-2.5 pb-2 pt-3">
         <TabView ex={ex} numbers={w.notes.map((n) => n.number)} lanes={w.lanes} label="What you played, as tab with numbers" />
       </div>
-      <dl className="mt-3 rounded-[22px] bg-gtr-card px-3.5">
+      <dl className="mt-3 rounded-tile bg-gtr-card px-4">
         {rows.map(([dt, dd], i) => (
           <div
             key={dt}
-            className={`flex min-h-[48px] items-center justify-between gap-3 py-2 text-[14.5px] ${i < rows.length - 1 ? 'border-b border-gtr-rule' : ''}`}
+            className={`flex min-h-[48px] items-center justify-between gap-3 py-2 text-[15px] ${i < rows.length - 1 ? 'border-b border-gtr-rule' : ''}`}
           >
             <dt className="text-gtr-muted">{dt}</dt>
-            <dd className="m-0 text-right font-bold">{dd}</dd>
+            <dd className="m-0 text-right font-semibold">{dd}</dd>
           </div>
         ))}
       </dl>
-      <button type="button" onClick={() => void hear()} className="mt-2 py-2.5 text-[14px] font-bold text-gtr-ink">
+      <PillButton onClick={() => void hear()} className="mt-3 self-start">
         {hearing ? 'Stop' : 'Hear it played back'}
-      </button>
-      <p className="text-center text-[13px] text-gtr-muted">Free play isn’t graded. It’s yours to keep or let go.</p>
+      </PillButton>
+      <p className="mt-3 text-center text-[13px] text-gtr-muted">Free play isn’t graded. It’s yours to keep or let go.</p>
       <div className="mt-auto pt-6">
-        <button
-          type="button"
+        <PrimaryButton
           disabled={saved}
+          className="w-full"
           onClick={() => {
             saveFill({
               id: `${Date.now()}`,
@@ -375,13 +371,12 @@ function WrittenView({
             });
             onSave();
           }}
-          className="gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white disabled:bg-gtr-mint disabled:text-gtr-ink"
         >
           {saved ? 'Saved to my fills' : 'Save to my fills'}
-        </button>
-        <button type="button" onClick={onAgain} className="mt-1 block w-full py-2.5 text-center text-[14px] font-bold text-gtr-ink">
+        </PrimaryButton>
+        <SecondaryButton onClick={onAgain} className="mt-2 w-full">
           Keep playing
-        </button>
+        </SecondaryButton>
       </div>
     </Page>
   );
@@ -406,10 +401,9 @@ function Fills() {
     setHearing((h) => (h === f.id ? null : h));
   };
   return (
-    <section className="mt-7">
-      <h2 className="mx-0.5 font-display text-[19px] font-extrabold">My fills</h2>
-      <p className="mx-0.5 text-[13px] text-gtr-muted">Kept on this phone.</p>
-      <ul className="mt-2 rounded-[22px] bg-gtr-card px-3.5">
+    <section>
+      <GroupLabel note="Kept on this phone">My fills</GroupLabel>
+      <ul className="rounded-tile bg-gtr-card px-4">
         {list.map((f, i) => (
           <li key={f.id} className={i < list.length - 1 ? 'border-b border-gtr-rule' : ''}>
             <div className="flex min-h-[56px] items-center gap-3">
@@ -417,7 +411,7 @@ function Fills() {
                 type="button"
                 onClick={() => void hear(f)}
                 aria-label={hearing === f.id ? 'Stop' : 'Play this fill'}
-                className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gtr-amber text-gtr-ink"
+                className="gtr-press flex h-11 w-11 flex-none items-center justify-center rounded-full bg-gtr-lining text-gtr-ink"
               >
                 <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   {hearing === f.id ? <rect x="6" y="6" width="12" height="12" rx="2" /> : <path d="M7 4.5v15l12-7.5z" />}
@@ -429,8 +423,8 @@ function Fills() {
                 onClick={() => setOpen((o) => (o === f.id ? null : f.id))}
                 className="min-w-0 flex-1 text-left"
               >
-                <span className="block text-[15px] font-extrabold">{f.notes.map((n) => n.number).join(' ')}</span>
-                <span className="block text-[12.5px] text-gtr-muted">
+                <span className="block text-[15px] font-semibold">{f.notes.map((n) => n.number).join(' ')}</span>
+                <span className="block text-[13px] text-gtr-muted">
                   {f.key}, {f.bpm} bpm, {new Date(f.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </span>
               </button>
@@ -443,9 +437,9 @@ function Fills() {
                   lanes={f.lanes}
                   label="This fill, as tab with numbers"
                 />
-                <button type="button" onClick={() => deleteFill(f.id)} className="mt-1 h-11 text-[14px] font-extrabold text-gtr-mistake">
+                <PillButton onClick={() => deleteFill(f.id)} className="mt-2">
                   Delete this fill
-                </button>
+                </PillButton>
               </div>
             ) : null}
           </li>
