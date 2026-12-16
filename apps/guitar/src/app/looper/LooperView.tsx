@@ -15,11 +15,12 @@ import {
   transposeKey,
 } from '@wsm/theory';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { NumberLabel } from '@/components/guitar/Chart';
 import { LoopStage } from '@/components/guitar/LoopStage';
 import { ImprovPanel } from '@/components/guitar/ImprovPanel';
-import { BackLink, Chip, Page, SectionHeading, Stepper, Tip } from '@/components/guitar/ui';
+import { Pick } from '@/components/guitar/Pick';
+import { Chip, GroupLabel, Header, Page, PillButton, PrimaryButton, SecondaryButton, Segmented, Stepper } from '@/components/guitar/ui';
 import type { LoopMix } from '@/lib/guitar/audio/engine';
 import { useLoopPlayer } from '@/lib/guitar/audio/useLoopPlayer';
 import { usePracticeRecorder } from '@/lib/guitar/practice/log';
@@ -118,160 +119,148 @@ export function LooperView() {
   const capo = suggestCapo(key);
   const presetId = COMMON_PROGRESSIONS.find((p) => p.numbers.join(' ') === settings.numbers)?.id;
 
+  const nowChord = chords[loop.beat === null ? 0 : loopPosition(loop.beat, shape).chord]!;
+
   return (
-    <div className="pb-[calc(104px+env(safe-area-inset-bottom))]">
-      <Page className="pt-5">
-        <div className="flex items-center justify-between">
-          <BackLink href="/" label="Back to today" />
-          <h1 className="text-[17px] font-bold">Looper</h1>
-          <span className="w-11" />
-        </div>
-        {from ? <p className="mt-1 text-center text-sm text-gtr-muted">From {from}</p> : null}
+    <Page className="min-h-[100dvh] !pb-0">
+      <Header back="/" backLabel="Back to today" title="Looper" />
+      {from ? <p className="mt-1 text-center text-[13px] text-gtr-muted">From {from}</p> : null}
 
-        <div className="mt-5">
-          <LoopStage chords={chords} shape={shape} beat={loop.beat} bpm={settings.bpm} showNames={settings.names} />
-        </div>
+      <section aria-label="Loop" className="mt-3 rounded-tile bg-gtr-card p-4">
+        <LoopStage chords={chords} shape={shape} beat={loop.beat} bpm={settings.bpm} showNames={settings.names} />
+      </section>
 
-        <button
-          type="button"
-          aria-expanded={improv}
-          onClick={() => setImprov((v) => !v)}
-          className={`gtr-press mt-5 h-12 w-full rounded-[12px] text-[15px] font-display font-extrabold ${improv ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
-        >
-          {improv ? 'Hide the scale' : 'Show the scale to improvise'}
-        </button>
-        {improv ? (
-          <ImprovPanel
-            songKey={key}
-            chord={chords[loop.beat === null ? 0 : loopPosition(loop.beat, shape).chord]!.chord}
-            chordLabel={(() => {
-              const c = chords[loop.beat === null ? 0 : loopPosition(loop.beat, shape).chord]!;
-              return `${c.numberText} (${c.name})`;
-            })()}
-          />
-        ) : null}
+      <SecondaryButton aria-expanded={improv} onClick={() => setImprov((v) => !v)} className="mt-3 w-full">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={improv ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+        </svg>
+        {improv ? 'Hide the scale' : 'Show the scale to improvise'}
+      </SecondaryButton>
+      {improv ? <ImprovPanel songKey={key} chord={nowChord.chord} chordLabel={`${nowChord.numberText} (${nowChord.name})`} /> : null}
 
-        <div className="mt-7 grid grid-cols-2 gap-3">
-          <Stepper
-            label="Key"
-            value={keyName(key, 'unicode')}
-            downLabel="Key down a half step"
-            upLabel="Key up a half step"
-            onDown={() => setSettings((s) => ({ ...s, key: keyName(transposeKey(parseKey(s.key)!, -1)) }))}
-            onUp={() => setSettings((s) => ({ ...s, key: keyName(transposeKey(parseKey(s.key)!, 1)) }))}
-          />
-          <Stepper
-            label="bpm"
-            value={settings.bpm}
-            downLabel="Slower"
-            upLabel="Faster"
-            onDown={() => setSettings((s) => ({ ...s, bpm: Math.max(40, s.bpm - 2) }))}
-            onUp={() => setSettings((s) => ({ ...s, bpm: Math.min(200, s.bpm + 2) }))}
-          />
-        </div>
-        {capo.capo > 0 ? (
-          <p className="mt-3 text-sm text-gtr-muted">
-            Capo {capo.capo} and play {keyName(capo.shapeKey, 'unicode')} shapes.
-          </p>
-        ) : null}
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <Stepper
+          label="Key"
+          value={keyName(key, 'unicode')}
+          downLabel="Key down a half step"
+          upLabel="Key up a half step"
+          onDown={() => setSettings((s) => ({ ...s, key: keyName(transposeKey(parseKey(s.key)!, -1)) }))}
+          onUp={() => setSettings((s) => ({ ...s, key: keyName(transposeKey(parseKey(s.key)!, 1)) }))}
+        />
+        <Stepper
+          label="bpm"
+          value={settings.bpm}
+          downLabel="Slower"
+          upLabel="Faster"
+          onDown={() => setSettings((s) => ({ ...s, bpm: Math.max(40, s.bpm - 2) }))}
+          onUp={() => setSettings((s) => ({ ...s, bpm: Math.min(200, s.bpm + 2) }))}
+        />
+      </div>
+      {capo.capo > 0 ? (
+        <p className="mt-2 text-[13px] text-gtr-muted">
+          Capo {capo.capo} and play {keyName(capo.shapeKey, 'unicode')} shapes.
+        </p>
+      ) : null}
 
-        <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Sounds">
+      <div className="mt-3 rounded-tile bg-gtr-card px-4 pb-4 pt-3.5">
+        <div className="text-[13px] font-semibold text-gtr-muted">Sounds</div>
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Sounds">
           {(['pad', 'bass', 'drums', 'click'] as const).map((part) => (
-            <Chip key={part} on={settings.mix[part]} onClick={() => set({ mix: { ...settings.mix, [part]: !settings.mix[part] } })}>
+            <Chip key={part} on={settings.mix[part]} onClick={() => set({ mix: { ...settings.mix, [part]: !settings.mix[part] } })} className="gtr-press">
               {part[0]!.toUpperCase() + part.slice(1)}
             </Chip>
           ))}
-          <Chip on={!settings.names} onClick={() => set({ names: !settings.names })}>
+          <Chip on={!settings.names} onClick={() => set({ names: !settings.names })} className="gtr-press">
             Hide names
           </Chip>
         </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Chip on={settings.sig === 4} onClick={() => set({ sig: 4 })}>
-            4/4
-          </Chip>
-          <Chip on={settings.sig === 3} onClick={() => set({ sig: 3 })}>
-            3/4
-          </Chip>
-          <Chip on={settings.bars === 1} onClick={() => set({ bars: 1 })}>
-            1 bar each
-          </Chip>
-          <Chip on={settings.bars === 2} onClick={() => set({ bars: 2 })}>
-            2 bars each
-          </Chip>
+        <div className="mt-4 text-[13px] font-semibold text-gtr-muted">Meter and bars</div>
+        <div className="mt-2 grid gap-2">
+          <Segmented label="Meter" options={METERS} value={String(settings.sig) as '3' | '4'} onChange={(v) => set({ sig: v === '3' ? 3 : 4 })} />
+          <Segmented label="Bars per chord" options={BARS} value={String(settings.bars) as '1' | '2'} onChange={(v) => set({ bars: v === '2' ? 2 : 1 })} />
         </div>
+      </div>
 
-        <SectionHeading className="mt-8">Progression</SectionHeading>
-        <div role="radiogroup" aria-label="Progression">
-          {COMMON_PROGRESSIONS.map((p) => {
-            const on = !custom && presetId === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => {
+      <GroupLabel>Progression</GroupLabel>
+      <ul role="radiogroup" aria-label="Progression" className="overflow-hidden rounded-tile bg-gtr-card">
+        {COMMON_PROGRESSIONS.map((p) => {
+          const on = !custom && presetId === p.id;
+          return (
+            <li key={p.id} className="border-b border-gtr-rule">
+              <ProgressionRow
+                on={on}
+                onPick={() => {
                   setCustom(false);
                   set({ numbers: p.numbers.join(' ') });
                 }}
-                className="flex min-h-14 w-full items-center gap-3.5 border-b border-gtr-rule py-2 text-left"
-              >
-                <span className={`h-5 w-5 flex-none rounded-full ${on ? 'border-[6px] border-gtr-ink' : 'border-2 border-gtr-faint'}`} />
-                <span className="w-[120px] flex-none text-lg font-extrabold tracking-wide">
-                  {progressionNumbers(p).map((n, i) => (
-                    <span key={i} className="mr-2">
-                      <NumberLabel chord={n} />
-                    </span>
-                  ))}
-                </span>
-                <span className="text-sm text-gtr-muted">{p.name}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={custom || !presetId}
-            onClick={() => setCustom(true)}
-            className="flex min-h-14 w-full items-center gap-3.5 border-b border-gtr-rule py-2 text-left"
-          >
-            <span className={`h-5 w-5 flex-none rounded-full ${custom || !presetId ? 'border-[6px] border-gtr-ink' : 'border-2 border-gtr-faint'}`} />
-            <span className="text-lg font-extrabold">Your own</span>
-          </button>
-        </div>
-        {custom || !presetId ? <CustomBuilder numbers={numbers} onChange={(text) => set({ numbers: text })} /> : null}
+                title={
+                  <span className="[word-spacing:6px]">
+                    {progressionNumbers(p).map((n, i) => (
+                      <span key={i}>
+                        {i ? ' ' : null}
+                        <NumberLabel chord={n} />
+                      </span>
+                    ))}
+                  </span>
+                }
+                sub={p.name}
+              />
+            </li>
+          );
+        })}
+        <li>
+          <ProgressionRow on={custom || !presetId} onPick={() => setCustom(true)} title="Your own" />
+        </li>
+      </ul>
+      {custom || !presetId ? <CustomBuilder numbers={numbers} onChange={(text) => set({ numbers: text })} /> : null}
 
-        <div className="mt-8 space-y-3">
-          <Tip lead="Say the numbers out loud.">When you can call the next number before it comes, you can follow any band in any key.</Tip>
-          <Tip lead="Lost?">Listen for the bass. The lowest note usually tells you which number you’re on.</Tip>
+      <dl className="mt-6 rounded-tile bg-gtr-card px-4 py-1">
+        <div className="border-b border-gtr-rule py-2.5">
+          <dt className="text-[13px] font-semibold text-gtr-muted">Say the numbers out loud</dt>
+          <dd className="mt-0.5 text-[15px] leading-[1.45] text-gtr-text">When you can call the next number before it comes, you can follow any band in any key.</dd>
         </div>
-      </Page>
+        <div className="py-2.5">
+          <dt className="text-[13px] font-semibold text-gtr-muted">Lost?</dt>
+          <dd className="mt-0.5 text-[15px] leading-[1.45] text-gtr-text">Listen for the bass. The lowest note usually tells you which number you’re on.</dd>
+        </div>
+      </dl>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gtr-rule bg-gtr-lining pb-[calc(20px+env(safe-area-inset-bottom))] pt-4">
-        <div className="mx-auto max-w-2xl px-6">
-          {loop.error ? <p className="mb-2 text-sm text-gtr-mistake">{loop.error}</p> : null}
-          <button
-            type="button"
-            onClick={loop.toggle}
-            className={`gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn text-lg font-bold text-white transition-colors ${
-              loop.playing ? 'bg-gtr-text' : 'bg-gtr-ink hover:bg-gtr-text'
-            }`}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              {loop.playing ? (
-                <>
-                  <rect x="6" y="5" width="4" height="14" rx="1" />
-                  <rect x="14" y="5" width="4" height="14" rx="1" />
-                </>
-              ) : (
-                <path d="M7 4.5v15l12-7.5z" />
-              )}
-            </svg>
-            {loop.playing ? 'Stop' : 'Play loop'}
-          </button>
-        </div>
+      <div className="sticky bottom-0 z-10 -mx-5 mt-auto bg-gtr-lining px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-6">
+        {loop.error ? (
+          <p role="alert" className="mb-3 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
+            {loop.error}
+          </p>
+        ) : null}
+        <PrimaryButton onClick={loop.toggle} className="w-full">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={loop.playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12-7.5z'} />
+          </svg>
+          {loop.playing ? 'Stop' : 'Play loop'}
+        </PrimaryButton>
       </div>
-    </div>
+    </Page>
+  );
+}
+
+const METERS = [
+  { value: '4', label: '4/4' },
+  { value: '3', label: '3/4' },
+] as const;
+const BARS = [
+  { value: '1', label: '1 bar each' },
+  { value: '2', label: '2 bars each' },
+] as const;
+
+/** A progression to loop: an Amber pick when it's the one playing, an open one otherwise. */
+function ProgressionRow({ on, onPick, title, sub }: { on: boolean; onPick: () => void; title: ReactNode; sub?: string }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onPick} className="flex min-h-14 w-full items-center gap-3 px-4 py-1.5 text-left">
+      <Pick size={22} fill={on ? 'amber' : 'card'} stroke={on ? undefined : '#DAD5E3'} className={on ? 'gtr-flick' : ''} />
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-[18px] font-extrabold leading-[1.25] tabular-nums">{title}</span>
+        {sub ? <span className="block text-[13px] leading-[1.35] text-gtr-muted">{sub}</span> : null}
+      </span>
+    </button>
   );
 }
 
@@ -282,33 +271,30 @@ function CustomBuilder({ numbers, onChange }: { numbers: NumberChord[]; onChange
     if (n && numbers.length < 8) onChange(text([...numbers, n]));
   };
   return (
-    <div className="mt-4">
-      <p className="text-sm text-gtr-muted">Tap numbers to build a loop of up to 8 chords.</p>
-      <div className="mt-3 flex min-h-12 flex-wrap items-center gap-2 text-2xl font-extrabold">
+    <div className="mt-3 rounded-tile bg-gtr-card px-4 pb-4 pt-3.5">
+      <p className="text-[13px] text-gtr-muted">Tap numbers to build a loop of up to 8 chords.</p>
+      <div className="mt-1.5 flex min-h-10 flex-wrap items-center gap-x-3 font-display text-[30px] font-extrabold">
         {numbers.map((n, i) => (
           <span key={i}>
             <NumberLabel chord={n} />
           </span>
         ))}
       </div>
-      <div className="mt-3 grid grid-cols-5 gap-2">
+      <div className="mt-2 grid grid-cols-5 gap-2">
         {CUSTOM_PALETTE.map((t) => (
-          <button key={t} type="button" onClick={() => add(t)} className="gtr-press h-12 rounded-xl border-[1.5px] border-gtr-rule2 text-[17px] font-bold">
+          <button
+            key={t}
+            type="button"
+            onClick={() => add(t)}
+            className="gtr-press h-12 rounded-btn border-2 border-gtr-rule bg-gtr-card font-display text-[18px] font-extrabold text-gtr-ink"
+          >
             {t}
           </button>
         ))}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => numbers.length > 1 && onChange(text(numbers.slice(0, -1)))}
-          className="h-12 rounded-xl bg-gtr-soft text-[15px] font-semibold"
-        >
-          Remove last
-        </button>
-        <button type="button" onClick={() => onChange('1')} className="h-12 rounded-xl bg-gtr-soft text-[15px] font-semibold">
-          Start over
-        </button>
+        <PillButton onClick={() => numbers.length > 1 && onChange(text(numbers.slice(0, -1)))}>Remove last</PillButton>
+        <PillButton onClick={() => onChange('1')}>Start over</PillButton>
       </div>
     </div>
   );

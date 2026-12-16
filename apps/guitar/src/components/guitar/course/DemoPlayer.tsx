@@ -25,7 +25,7 @@ export function DemoPlayer({ demo, title, onFinish }: { demo: DemoSpec; title?: 
 function PlayIcon({ playing }: { playing: boolean }) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {playing ? <path d="M6 5h4v14H6zM14 5h4v14h-4z" /> : <path d="M7 4.5v15l12-7.5z" />}
+      {playing ? <path d="M6 5h4v14H6zM14 5h4v14h-4z" /> : <path d="M7 4l13 8-13 8z" />}
     </svg>
   );
 }
@@ -54,13 +54,13 @@ function Shell({
   error?: string | null;
 }) {
   return (
-    <section aria-label="Demo" className="rounded-[18px] bg-gtr-soft px-4 pb-4 pt-3.5">
+    <section aria-label="Demo" className="rounded-tile bg-gtr-card px-4 pb-4 pt-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[15px] font-bold">{heading}</span>
-        <span className="text-sm tabular-nums text-gtr-muted">{time}</span>
+        <span className="text-[15px] font-semibold">{heading}</span>
+        <span className="flex-none text-[13px] tabular-nums text-gtr-muted">{time}</span>
       </div>
       <div className="mt-3">{children}</div>
-      <p key={chapter} aria-live="polite" className="gtr-caption mt-4 min-h-[72px] text-[17px] font-medium leading-[1.4] text-gtr-ink">
+      <p key={chapter} aria-live="polite" className="gtr-caption mt-4 min-h-[72px] text-[18px] font-medium leading-[1.4] text-gtr-ink">
         <RichText text={caption} />
       </p>
       <div className="mt-3 flex items-center gap-3">
@@ -68,7 +68,7 @@ function Shell({
           type="button"
           onClick={onToggle}
           aria-label={playing ? 'Pause demo' : 'Play demo'}
-          className={`gtr-press flex h-14 w-14 flex-none items-center justify-center rounded-full bg-gtr-ink text-white`}
+          className="gtr-press flex h-14 w-14 flex-none items-center justify-center rounded-full bg-gtr-ink text-white"
         >
           <PlayIcon playing={playing} />
         </button>
@@ -83,12 +83,16 @@ function Shell({
               aria-current={i === chapter ? 'step' : undefined}
               className="flex h-11 flex-1 items-center"
             >
-              <span className={`block h-1.5 w-full rounded-sm ${i < chapter ? 'bg-gtr-ink' : i === chapter ? 'bg-gtr-amber' : 'bg-gtr-rule2'}`} />
+              <span className={`block h-1.5 w-full rounded-full ${i < chapter ? 'bg-gtr-ink' : i === chapter ? 'bg-gtr-amber' : 'bg-gtr-rule'}`} />
             </button>
           ))}
         </div>
       </div>
-      {error ? <p className="mt-2 text-sm font-semibold text-gtr-mistake">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-lining px-4 py-3 text-[15px] leading-normal text-gtr-ink">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -160,7 +164,6 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
   };
 
   const chapter = captionAt(tl.captionStarts, bar);
-  const homeOn = demo.homeFrom !== undefined && chapter >= demo.homeFrom;
   const loopStart = Math.floor(bar / L) * L;
   const shown = tl.bars.slice(loopStart, loopStart + L);
   const cur = tl.bars[bar]!;
@@ -179,29 +182,28 @@ function LoopDemoPlayer({ demo, title, onFinish }: { demo: LoopDemo; title?: str
       caption={demo.captions[finished ? demo.captions.length - 1 : chapter]!}
       error={loop.error}
     >
-      <div className="grid border-r-4 border-gtr-ink" style={{ gridTemplateColumns: `repeat(${L}, minmax(0, 1fr))` }} role="list" aria-label="Chart">
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${L}, minmax(0, 1fr))` }} role="list" aria-label="Chart">
         {shown.map((b, i) => {
           const active = loopStart + i === bar && (loop.playing || finished);
-          const blue = homeOn && b.isOne;
           return (
             <div
               key={i}
               role="listitem"
               aria-current={active ? 'true' : undefined}
-              className={`border-l-2 border-gtr-ink px-2.5 py-2 transition-colors duration-150 ${active ? 'bg-gtr-tint' : ''}`}
+              className={`rounded-btn px-2.5 py-2 transition-colors duration-150 ${active ? 'bg-gtr-amber' : 'bg-gtr-lining'}`}
             >
-              <div className={`text-[30px] font-black leading-none tracking-[-1px] ${blue ? 'text-gtr-ink' : 'text-gtr-ink'}`}>{b.numberText}</div>
-              <div className="mt-1 text-[14px] font-bold text-gtr-muted">{b.name}</div>
-              {b.sounds ? <div className="text-xs text-gtr-faint">sounds {b.sounds}</div> : null}
+              <div className="font-display text-[30px] font-extrabold leading-none text-gtr-ink">{b.numberText}</div>
+              <div className={`mt-1 text-[13px] font-semibold ${active ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{b.name}</div>
+              {b.sounds ? <div className={`text-[13px] ${active ? 'text-gtr-ink' : 'text-gtr-muted'}`}>sounds {b.sounds}</div> : null}
             </div>
           );
         })}
       </div>
       <div aria-hidden="true" className="mt-2 flex gap-1.5 pl-0.5">
         {Array.from({ length: B }, (_, i) => i).map((i) => (
-          <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === beatInBar ? (i === 0 ? 'bg-gtr-amber' : 'bg-gtr-ink') : 'bg-gtr-rule2'}`} />
+          <span key={i} className={`h-2 w-2 rounded-full ${i === beatInBar ? (i === 0 ? 'bg-gtr-amber' : 'bg-gtr-ink') : 'bg-gtr-rule'}`} />
         ))}
-        <span className="ml-1.5 text-xs text-gtr-muted">{beatInBar >= 0 ? `beat ${beatInBar + 1}` : `${demo.bpm} bpm`}</span>
+        <span className="ml-1.5 text-[13px] text-gtr-muted">{beatInBar >= 0 ? `beat ${beatInBar + 1}` : `${demo.bpm} bpm`}</span>
       </div>
     </Shell>
   );
@@ -264,7 +266,7 @@ function TabDemoPlayer({ demo, title, onFinish }: { demo: TabDemo; title?: strin
       chapter={chapter}
       caption={demo.captions[chapter]!}
     >
-      <div className="overflow-x-auto rounded-xl bg-gtr-lining px-2 py-2">
+      <div>
         <Tab steps={part.steps} active={active} label={part.title} />
       </div>
     </Shell>
@@ -329,7 +331,7 @@ function RunDemoPlayer({ demo, title, onFinish }: { demo: RunDemo; title?: strin
       chapter={chapter}
       caption={demo.captions[chapter]!}
     >
-      <div className="rounded-xl bg-gtr-card px-1 pt-2">
+      <div className="pt-1">
         <RunNeck run={notes} home={home} current={active} label={`The run in ${demo.run.key}, ${notes.length} notes`} />
       </div>
     </Shell>

@@ -71,7 +71,7 @@ export function CourseLessonView() {
       <p className="mt-2 text-[15px] font-semibold text-gtr-muted">
         Level {place.level.n}: {place.level.title}, lesson {place.index} of {place.count}
       </p>
-      <h1 className="mt-1 font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.5px]">{lesson.title}</h1>
+      <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.1]">{lesson.title}</h1>
 
       {lesson.demo ? (
         <div className="mt-5">
@@ -137,7 +137,7 @@ export function CourseLessonView() {
         ) : !course.ready ? null : open ? (
           <CheckRunner key={lesson.id} lesson={lesson} onPass={pass} />
         ) : (
-          <div className="flex items-start gap-3.5 rounded-tile bg-gtr-soft p-4">
+          <div className="flex items-start gap-3.5 rounded-tile bg-gtr-card p-4">
             <Pick size={36} fill="none" dashed className="flex-none" />
             <div>
             <p className="font-display text-[18px] font-extrabold">The check opens with Level {lesson.level}</p>

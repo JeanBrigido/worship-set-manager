@@ -1,11 +1,12 @@
 'use client';
 
+import { PICK_PATH, PICK_VIEWBOX } from '@/lib/guitar/pick';
 import type { StripCell } from '@/lib/guitar/practice/quiz';
 
 /**
- * A row of measure boxes, like a Nashville chart: the scale or the half steps
- * walked to reach an answer. Cells fill in as they're shown, the answer turns
- * ink, and the cells walked on the way are tinted.
+ * A row of boxes, like a Nashville chart: the scale or the half steps walked
+ * to reach an answer. Names fill in as they're shown, the answer turns Ink,
+ * and the boxes walked on the way get an Ink ring. The 1 sits on an Amber pick.
  */
 export function Strip({
   cells,
@@ -18,27 +19,31 @@ export function Strip({
   cells: StripCell[];
   shown?: number;
   hit?: number;
-  /** Tint the cells before the hit. */
+  /** Ring the cells before the hit. */
   walked?: boolean;
   tint?: number[];
   size?: 'md' | 'lg';
 }) {
+  const cols = { gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` };
+  const many = cells.length > 5;
+  const height = size === 'lg' ? (many ? 'h-14' : 'h-16') : many ? 'h-12' : 'h-14';
+  const font = (name: string) => (size === 'lg' ? (many ? (name.length > 2 ? 'text-[16px]' : 'text-[18px]') : 'text-[22px]') : name.length > 2 ? 'text-[14px]' : 'text-[16px]');
   return (
     <div aria-hidden="true">
-      <div className="grid border-l-2 border-r-4 border-double border-gtr-ink" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+      <div className="grid overflow-hidden rounded-btn border-2 border-gtr-rule" style={cols}>
         {cells.map((c, i) => {
           const on = i < shown;
           const isHit = hit === i && on;
-          const tinted = on && !isHit && ((walked && hit !== undefined && i < hit) || tint.includes(i));
+          const ringed = on && !isHit && ((walked && hit !== undefined && i < hit) || tint.includes(i));
           return (
             <span
               key={i}
-              className={`flex items-center justify-center border-y border-gtr-rule2 transition-colors duration-300 motion-reduce:transition-none ${i < cells.length - 1 ? 'border-r' : ''} ${
-                size === 'lg' ? 'h-16' : 'h-12'
-              } ${isHit ? 'bg-gtr-ink text-white' : tinted ? (tint.includes(i) ? 'bg-gtr-tint' : 'bg-gtr-soft') : 'bg-white text-gtr-ink'}`}
+              className={`flex items-center justify-center whitespace-nowrap font-display font-extrabold tabular-nums transition-colors duration-[260ms] motion-reduce:transition-none ${height} ${font(c.name)} ${
+                i < cells.length - 1 ? 'border-r border-gtr-rule' : ''
+              } ${isHit ? 'bg-gtr-ink text-white' : 'bg-gtr-card text-gtr-ink'} ${ringed ? 'rounded-[10px] ring-2 ring-inset ring-gtr-ink' : ''}`}
             >
               <span
-                className={`font-black tracking-[-0.4px] transition-[opacity,transform] duration-300 motion-reduce:transition-none ${size === 'lg' ? 'text-[20px]' : 'text-[15px]'}`}
+                className="transition-[opacity,transform] duration-[260ms] ease-flick motion-reduce:transition-none"
                 style={{ opacity: on ? 1 : 0, transform: on ? 'none' : 'translateY(6px)' }}
               >
                 {c.name}
@@ -47,12 +52,23 @@ export function Strip({
           );
         })}
       </div>
-      <div className="mt-1 grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
-        {cells.map((c, i) => (
-          <span key={i} className={`text-center text-xs font-extrabold ${hit === i && i < shown ? 'text-gtr-ink' : i < shown ? 'text-gtr-ink' : 'text-gtr-faint'}`}>
-            {c.num}
-          </span>
-        ))}
+      <div className="mt-1.5 grid h-[26px] items-center justify-items-center" style={cols}>
+        {cells.map((c, i) => {
+          const home = i === 0 && c.num === '1';
+          return (
+            <span
+              key={i}
+              className={`relative flex h-[26px] min-w-6 items-center justify-center whitespace-nowrap pb-[3px] font-display text-[13px] font-extrabold tabular-nums ${i < shown ? 'text-gtr-ink' : 'text-gtr-muted'}`}
+            >
+              {home ? (
+                <svg width="24" height="26" viewBox={PICK_VIEWBOX} className="absolute left-1/2 top-0 -translate-x-1/2">
+                  <path d={PICK_PATH} fill="#E0942F" stroke="#1E1B2E" strokeWidth={7} />
+                </svg>
+              ) : null}
+              <span className="relative">{c.num}</span>
+            </span>
+          );
+        })}
       </div>
     </div>
   );

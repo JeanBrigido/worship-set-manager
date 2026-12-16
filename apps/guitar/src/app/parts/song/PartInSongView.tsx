@@ -8,7 +8,7 @@ import { ListeningPill } from '@/components/guitar/ListeningPill';
 import { Pick } from '@/components/guitar/Pick';
 import { BandChip, PRIMARY_BTN, QUIET_BTN, partNumbers, useBand } from '@/components/guitar/parts/PartBits';
 import { BpmBadge, Card, PartHeader, PartTab, SongCells, laneLabels, marksOf } from '@/components/guitar/parts/PartLook';
-import { BackLink, Page, Stepper } from '@/components/guitar/ui';
+import { Missing, Page, Stepper } from '@/components/guitar/ui';
 import { type AlongSong, type AlongSummary, chordStarts, playOrder, sectionLabel, writtenIndex } from '@/lib/guitar/along/along';
 import { type RunEnd, useAlongRun } from '@/lib/guitar/along/useAlongRun';
 import { type SongPart, partNeed, partState, partTab } from '@/lib/guitar/parts/parts';
@@ -43,12 +43,13 @@ export function PartInSongView() {
   if (!ready || (part && !loaded)) return <Page className="pt-3">{null}</Page>;
   if (!part || !song) {
     return (
-      <Page className="pt-3">
-        <BackLink href="/parts" label="Back to song parts" />
-        <p className="mt-4 text-[17px]">
-          {part ? `${part.songTitle} isn’t on this phone.` : 'That part isn’t here.'} <Link href="/parts">Back to song parts</Link>
-        </p>
-      </Page>
+      <Missing
+        back="/parts"
+        backLabel="Back to song parts"
+        title={part ? 'That song isn’t here' : 'That part isn’t here'}
+        body={part ? `${part.songTitle} isn’t on this phone.` : 'It may have been deleted on another phone.'}
+        action={{ href: '/parts', label: 'Back to song parts' }}
+      />
     );
   }
   return <InSong key={part.id} part={part} song={song} lengths={lengths} setKey={setKey} />;
@@ -221,7 +222,7 @@ function InSong({
       <Page className="min-h-[100dvh] pb-3 pt-2">
         {header()}
         <div className="gtr-pop mt-1 text-center" role="status">
-          <p className="font-display text-[48px] font-black leading-none tracking-[-1px]">
+          <p className="font-display text-[44px] font-extrabold leading-none">
             {ran.score} of {ran.of}
           </p>
           <p className="mt-2 text-[15px] text-gtr-muted">
@@ -234,7 +235,7 @@ function InSong({
         <Card className="mt-3 flex items-center justify-between px-4 py-3.5">
           <span className="text-[15px] font-extrabold">Chord changes</span>
           <span className="text-[15px] text-gtr-muted">
-            <strong className="font-display text-[20px] font-black text-gtr-ink">
+            <strong className="font-display text-[22px] font-extrabold text-gtr-ink">
               {ran.changes.landed} of {ran.changes.total}
             </strong>{' '}
             on time
@@ -262,11 +263,11 @@ function InSong({
         come ({part.where}).
       </p>
       {phase === 'quiet' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
           <strong>The app couldn’t hear you.</strong> Put the phone closer to the guitar, then run it through again.
         </p>
       ) : phase === 'nomic' ? (
-        <p className="mt-3 rounded-[18px] bg-gtr-tint px-3.5 py-3 text-[14px] leading-normal" role="status">
+        <p className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-text" role="status">
           <strong>The mic didn’t open.</strong> Allow the microphone for this site, then try again.
         </p>
       ) : null}

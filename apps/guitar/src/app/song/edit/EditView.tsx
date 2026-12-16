@@ -2,9 +2,9 @@
 
 import { chartChords, chartToChordPro, importChart, keyName, parseKey, toChordChart } from '@wsm/theory';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { KeySelect } from '@/components/guitar/KeySelect';
-import { BackLink, Page, PageTitle, PrimaryButton, TextField, Tip } from '@/components/guitar/ui';
+import { BackLink, Missing, Page, PrimaryButton, Tip } from '@/components/guitar/ui';
 import { updateSong, useSong } from '@/lib/guitar/songs';
 import { songKeyOf } from '@/lib/guitar/viewPrefs';
 
@@ -44,10 +44,13 @@ export function EditView({ id }: { id: string }) {
   if (!loaded || (song && !form)) return <Page>{null}</Page>;
   if (!song || !form) {
     return (
-      <Page>
-        <BackLink href="/songs" label="Back to songs" />
-        <PageTitle>Song not found</PageTitle>
-      </Page>
+      <Missing
+        back="/songs"
+        backLabel="Back to songs"
+        title="Song not found"
+        body="It may have been deleted on another phone."
+        action={{ href: '/songs', label: 'Back to songs' }}
+      />
     );
   }
 
@@ -83,66 +86,164 @@ export function EditView({ id }: { id: string }) {
     }
   };
 
+  const sectionCount = parsed.chart.sections.length;
+  const stepTempo = (by: number) => {
+    // Below 30 clears the tempo: it's optional.
+    if (tempo === null) return setForm({ ...form, tempo: '80' });
+    const next = Math.min(300, tempo + by);
+    setForm({ ...form, tempo: next < 30 ? '' : String(next) });
+  };
+
   return (
-    <Page className="pb-16">
-      <BackLink href={`/song?id=${song.id}`} label={`Back to ${song.title}`} />
-      <PageTitle>{song.builtIn ? 'Edit a copy' : 'Edit song'}</PageTitle>
+    <Page className="min-h-[100dvh] pb-5">
+      <div className="flex min-h-12 items-center gap-2.5">
+        <BackLink href={`/song?id=${song.id}`} label={`Back to ${song.title}`} />
+        <span className="min-w-0 flex-1 truncate text-[13px] text-gtr-muted">{song.title}</span>
+      </div>
+      <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.1]">{song.builtIn ? 'Edit a copy' : 'Edit song'}</h1>
       {song.builtIn ? (
-        <p className="mt-3 text-[15px] text-gtr-text">Built-in songs stay as they are. Saving makes your own copy.</p>
+        <p className="mt-2 text-[15px] leading-normal text-gtr-text">Built-in songs stay as they are. Saving makes your own copy.</p>
       ) : null}
 
-      <div className="mt-6 flex flex-col gap-5">
-        <TextField label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-        <TextField label="Artist" value={form.artist} onChange={(e) => setForm({ ...form, artist: e.target.value })} placeholder="Optional" />
-        <div className="grid grid-cols-2 gap-3">
-          <KeySelect label="Key" value={form.key} onChange={changeKey} />
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-bold">Capo</span>
-            <select
-              value={form.capo}
-              onChange={(e) => setForm({ ...form, capo: Number(e.target.value) })}
-              className="h-12 rounded-xl border-[1.5px] border-gtr-rule2 bg-white px-3 text-[17px] font-bold focus:border-gtr-ink focus:outline-none"
-            >
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i} value={i}>
-                  {i === 0 ? 'No capo' : `Capo ${i}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <TextField
-            label="Tempo"
-            inputMode="numeric"
-            value={form.tempo}
-            onChange={(e) => setForm({ ...form, tempo: e.target.value.replace(/\D/g, '') })}
-            placeholder="bpm"
-            hint={tempoOk ? undefined : '30 to 300'}
-          />
-          <TextField label="Time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} placeholder="4/4" hint={timeOk ? undefined : 'Like 4/4 or 6/8'} />
-        </div>
+      <div className="mt-6 rounded-tile bg-gtr-card px-4 py-1">
+        <InlineField label="Title" value={form.title} onChange={(v) => setForm({ ...form, title: v })} />
+        <InlineField label="Artist" value={form.artist} onChange={(v) => setForm({ ...form, artist: v })} placeholder="Optional" last />
+      </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[15px] font-bold">Chart in {keyName(songKeyOf(form.key), 'unicode')}</span>
-          <textarea
-            value={form.text}
-            onChange={(e) => setForm({ ...form, text: e.target.value })}
-            rows={16}
-            spellCheck={false}
-            autoCapitalize="off"
-            className="rounded-btn border-[1.5px] border-gtr-rule2 bg-white p-3.5 font-mono text-[15px] leading-snug focus:border-gtr-ink focus:outline-none"
-          />
-          <span className="text-sm text-gtr-muted">
-            {parsed.chart.sections.length} sections, {chordCount} chords.
+      <div className="mt-6 rounded-tile bg-gtr-card px-4 py-1">
+        <div className="border-b border-gtr-rule py-3">
+          <KeySelect label="Key" value={form.key} onChange={changeKey} />
+        </div>
+        <StepRow
+          label="Capo"
+          value={form.capo === 0 ? 'No capo' : `Capo ${form.capo}`}
+          downLabel="Capo down a fret"
+          upLabel="Capo up a fret"
+          onDown={() => setForm({ ...form, capo: Math.max(0, form.capo - 1) })}
+          onUp={() => setForm({ ...form, capo: Math.min(11, form.capo + 1) })}
+        />
+        <StepRow
+          label="Tempo"
+          value={
+            tempo === null ? (
+              <span className="text-[15px] font-semibold">No tempo</span>
+            ) : (
+              <>
+                {tempo} <span className="font-gtr text-[13px] font-normal text-gtr-muted">bpm</span>
+              </>
+            )
+          }
+          downLabel="Slower"
+          upLabel="Faster"
+          onDown={() => stepTempo(-1)}
+          onUp={() => stepTempo(1)}
+          hint={tempoOk ? undefined : '30 to 300'}
+        />
+        <label className="flex items-center gap-3 pb-3.5 pt-3">
+          <span className="flex-1">
+            <span className="block text-[13px] font-semibold text-gtr-muted">Time</span>
+            <span className="block text-[13px] text-gtr-muted">Like 4/4 or 6/8</span>
           </span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={form.time}
+            onChange={(e) => setForm({ ...form, time: e.target.value })}
+            placeholder="4/4"
+            aria-invalid={!timeOk}
+            className={`mr-14 h-12 w-[92px] rounded-btn border-2 bg-gtr-card px-3 text-center font-display text-[22px] font-extrabold text-gtr-ink placeholder:text-gtr-muted focus:border-gtr-ink focus:outline-none ${timeOk ? 'border-gtr-rule' : 'border-gtr-amber'}`}
+          />
         </label>
-        <Tip>
-          Chords go in square brackets just before the syllable they land on, like [G]Amazing. A line like {'{c: Chorus}'}
-          starts a section.
-        </Tip>
-        <PrimaryButton onClick={save} disabled={!canSave}>
+      </div>
+
+      <label htmlFor="chart-text" className="mt-6 block text-[13px] font-semibold text-gtr-muted">
+        Chart in {keyName(songKeyOf(form.key), 'unicode')}
+      </label>
+      <div className="mt-2 rounded-tile bg-gtr-card px-4 pb-3 pt-3.5">
+        <textarea
+          id="chart-text"
+          value={form.text}
+          onChange={(e) => setForm({ ...form, text: e.target.value })}
+          rows={14}
+          spellCheck={false}
+          autoCapitalize="off"
+          className="block min-h-[300px] w-full resize-y border-0 bg-transparent p-0 font-gtr text-[15px] leading-[1.6] text-gtr-ink focus:outline-none"
+        />
+        <p className="mt-2.5 border-t border-gtr-rule pt-2.5 text-[13px] tabular-nums text-gtr-muted">
+          {sectionCount} {sectionCount === 1 ? 'section' : 'sections'}, {chordCount} {chordCount === 1 ? 'chord' : 'chords'}
+        </p>
+      </div>
+      <Tip lead="Chords go in square brackets" className="mt-3">
+        just before the syllable they land on, like [G]Amazing. A line like {'{c: Chorus}'} starts a section.
+      </Tip>
+
+      <div className="mt-auto pt-6">
+        <PrimaryButton onClick={save} disabled={!canSave} className="w-full">
           {song.builtIn ? 'Save my copy' : 'Save changes'}
         </PrimaryButton>
       </div>
     </Page>
+  );
+}
+
+/** A label over a borderless 18 value, one row of a card. */
+function InlineField({ label, value, onChange, placeholder, last }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; last?: boolean }) {
+  return (
+    <label className={`block pb-3 pt-2.5 ${last ? '' : 'border-b border-gtr-rule'}`}>
+      <span className="block text-[13px] font-semibold text-gtr-muted">{label}</span>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="mt-0.5 block w-full border-0 bg-transparent p-0 text-[18px] font-medium leading-[1.4] text-gtr-ink placeholder:text-gtr-muted focus:outline-none"
+      />
+    </label>
+  );
+}
+
+/** A card row: 13 label, then − value + with round Lining buttons. */
+function StepRow({
+  label,
+  value,
+  downLabel,
+  upLabel,
+  onDown,
+  onUp,
+  hint,
+}: {
+  label: string;
+  value: ReactNode;
+  downLabel: string;
+  upLabel: string;
+  onDown: () => void;
+  onUp: () => void;
+  hint?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2 border-b border-gtr-rule py-3">
+      <span className="flex-1">
+        <span id={id} className="block text-[13px] font-semibold text-gtr-muted">
+          {label}
+        </span>
+        {hint ? <span className="block text-[13px] text-gtr-muted">{hint}</span> : null}
+      </span>
+      <RoundStep label={downLabel} onClick={onDown} />
+      <output aria-labelledby={id} aria-live="polite" className="w-[92px] whitespace-nowrap text-center font-display text-[22px] font-extrabold tabular-nums">
+        {value}
+      </output>
+      <RoundStep label={upLabel} plus onClick={onUp} />
+    </div>
+  );
+}
+
+function RoundStep({ label, plus, onClick }: { label: string; plus?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="gtr-press flex h-12 w-12 flex-none items-center justify-center rounded-full bg-gtr-lining text-gtr-ink">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+        <path d={plus ? 'M6 12h12M12 6v12' : 'M6 12h12'} />
+      </svg>
+    </button>
   );
 }

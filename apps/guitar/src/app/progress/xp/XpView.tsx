@@ -1,7 +1,6 @@
 'use client';
 
-import { ProgressHeader, Section } from '@/components/guitar/progress/parts';
-import { Page } from '@/components/guitar/ui';
+import { Header, Page } from '@/components/guitar/ui';
 import { XP, xpLines } from '@/lib/guitar/practice/report';
 import { useReport, weekStartMs } from '@/lib/guitar/practice/useReport';
 
@@ -20,42 +19,46 @@ export function XpView() {
   const week = lines.reduce((n, l) => n + l.xp, 0);
 
   return (
-    <Page className="pb-10 pt-3">
-      <ProgressHeader title="How XP works" back="/progress" />
-      <p className="text-[15px] leading-normal text-gtr-text">
-        XP comes from playing that the app <b className="text-gtr-ink">heard</b>, not from time on the screen. Ticking a box or leaving a loop running
-        earns nothing.
+    <Page className="pb-5">
+      <Header back="/progress" backLabel="Back to your progress" title="How XP works" />
+      <p className="mt-3 text-[15px] leading-normal text-gtr-text">
+        XP comes from playing that the app <b className="font-semibold text-gtr-ink">heard</b>, not from time on the screen. Ticking a box or leaving a
+        loop running earns nothing.
       </p>
-      <div className="mt-3 rounded-[22px] bg-gtr-card px-3.5">
+      <ul aria-label="What earns XP" className="mt-4 rounded-tile bg-gtr-card py-1">
         {RULES.map((r, i) => (
-          <div key={r.what} className={`flex min-h-[58px] items-center gap-3 ${i === RULES.length - 1 ? '' : 'border-b border-gtr-rule'}`}>
-            <span className="flex h-[34px] min-w-[56px] flex-none items-center justify-center rounded-xl bg-gtr-tint px-2 font-display text-[15px] font-black">
-              +{r.xp}
+          <li key={r.what} className={`flex min-h-14 items-center gap-3 px-4 py-2 ${i === RULES.length - 1 ? '' : 'border-b border-gtr-rule'}`}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold leading-[1.3]">{r.what}</span>
+              <span className="block text-[13px] leading-[1.35] text-gtr-muted">{r.sub}</span>
             </span>
-            <span>
-              <span className="block text-[15px] font-extrabold">{r.what}</span>
-              <span className="block text-[12.5px] text-gtr-muted">{r.sub}</span>
-            </span>
-          </div>
+            <span className="min-w-16 flex-none text-right font-display text-[22px] font-extrabold tabular-nums">+{r.xp}</span>
+          </li>
         ))}
-      </div>
+      </ul>
       {report.ready ? (
-        <Section title="This week" note={`+${week.toLocaleString()} XP`}>
+        <section aria-labelledby="week-h" className="mt-6">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 id="week-h" className="font-display text-[20px] font-extrabold">
+              This week
+            </h2>
+            <span className="text-[13px] tabular-nums text-gtr-muted">+{week.toLocaleString()} XP</span>
+          </div>
           {lines.length ? (
-            <div className="rounded-[22px] bg-gtr-card px-3.5 py-1">
+            <ul className="rounded-tile bg-gtr-card py-1">
               {lines.map((l, i) => (
-                <div key={l.kind} className={`flex min-h-10 items-center justify-between gap-3 text-[14px] ${i === lines.length - 1 ? '' : 'border-b border-gtr-rule'}`}>
-                  <span>
+                <li key={l.kind} className={`flex min-h-12 items-center gap-3 px-4 ${i === lines.length - 1 ? '' : 'border-b border-gtr-rule'}`}>
+                  <span className="flex-1 text-[15px] text-gtr-text">
                     {l.text}: {l.count}
                   </span>
-                  <b>+{l.xp.toLocaleString()}</b>
-                </div>
+                  <span className="text-[15px] font-semibold tabular-nums">+{l.xp.toLocaleString()}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <p className="rounded-[22px] bg-gtr-card px-3.5 py-3 text-[14px] text-gtr-text">Nothing heard yet this week.</p>
+            <p className="rounded-tile bg-gtr-card px-4 py-3 text-[15px] text-gtr-text">Nothing heard yet this week.</p>
           )}
-        </Section>
+        </section>
       ) : null}
       <p className="mt-3 text-[13px] leading-normal text-gtr-muted">Picks still mark the levels. XP shows how much you really played each week.</p>
     </Page>

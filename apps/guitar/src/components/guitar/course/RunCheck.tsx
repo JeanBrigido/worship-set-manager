@@ -22,7 +22,7 @@ type Phase = 'find' | 'ready' | 'playing' | 'graded' | 'passed';
 const COUNT_IN = 4;
 const BEATS = 4;
 
-const TONE_BG = { ok: 'bg-gtr-mint', late: 'bg-gtr-amber', miss: 'border-[1.5px] border-dashed border-gtr-faint bg-white' } as const;
+const TONE_BG = { ok: 'bg-gtr-mint', late: 'bg-gtr-amber', miss: 'border-2 border-dashed border-gtr-muted bg-gtr-lining' } as const;
 
 export function runTitle(spec: RunSpec): string {
   if (spec.segment) return 'The spot that slipped';
@@ -199,8 +199,8 @@ export function RunCheck({
     const r = rootFret(spec.key);
     return (
       <div>
-        <p className="text-[15px] font-semibold text-gtr-muted">{label}</p>
-        <h3 className="mt-1 font-display text-[24px] font-extrabold leading-tight">Where’s {spec.key} on the low E string?</h3>
+        <p className="text-[13px] text-gtr-muted">{label}</p>
+        <h3 className="mt-1 font-display text-[22px] font-extrabold leading-[1.15]">Where’s {spec.key} on the low E string?</h3>
         <p className="mt-1 text-[15px] leading-normal text-gtr-text">The box hangs off the 1 on the low E. Find it first, and the rest of the box comes with it.</p>
         <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Frets">
           {fretChoices(r).map((f) => (
@@ -209,12 +209,12 @@ export function RunCheck({
               type="button"
               disabled={picked !== null}
               onClick={() => setPicked(f)}
-              className={`gtr-press flex h-16 flex-col items-center justify-center rounded-tile text-center ${
-                picked === null ? 'bg-gtr-card' : f === r ? 'bg-gtr-mint' : f === picked ? 'bg-gtr-tint ring-2 ring-inset ring-gtr-amber' : 'bg-gtr-card text-gtr-faint'
+              className={`gtr-press flex h-16 flex-col items-center justify-center rounded-btn text-center text-gtr-ink ${
+                picked === null ? 'bg-gtr-card' : f === r ? 'bg-gtr-mint' : f === picked ? 'bg-gtr-amber' : 'bg-gtr-card opacity-40'
               }`}
             >
-              <span className="text-[12px] font-semibold">Fret</span>
-              <span className="font-display text-[22px] font-black leading-none">{f}</span>
+              <span className="text-[13px] font-semibold">Fret</span>
+              <span className="font-display text-[22px] font-extrabold leading-none">{f}</span>
             </button>
           ))}
         </div>
@@ -229,7 +229,7 @@ export function RunCheck({
                 setFound((cur) => [...cur, idx]);
                 setPhase('ready');
               }}
-              className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[17px] font-extrabold text-white"
+              className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink px-4 font-display text-[22px] font-extrabold text-white"
             >
               Show me the box
             </button>
@@ -258,10 +258,10 @@ export function RunCheck({
     return (
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-semibold text-gtr-muted">{at < 0 ? 'Count in' : `Note ${cur + 1} of ${run.length}`}</span>
+          <span className="text-[13px] text-gtr-muted">{at < 0 ? 'Count in' : `Note ${cur + 1} of ${run.length}`}</span>
           <ListeningPill on={mic.state === 'listening'} level={mic.level} />
         </div>
-        <h3 className="mt-1 font-display text-[22px] font-extrabold leading-tight">{label}</h3>
+        <h3 className="mt-1 font-display text-[22px] font-extrabold leading-[1.15]">{label}</h3>
         <div className="mt-3 rounded-tile bg-gtr-card px-1 pt-2">
           <RunNeck run={run} home={home} current={at >= 0 ? cur : null} results={live} label={`${label}, note ${cur + 1} of ${run.length}`} />
         </div>
@@ -269,11 +269,11 @@ export function RunCheck({
           {upcoming.map((n, k) => (
             <span
               key={`${cur + k}`}
-              className={`flex h-[66px] min-w-0 flex-1 flex-col items-center justify-center gap-px rounded-xl text-center ${k === 0 && at >= 0 ? 'bg-gtr-tint ring-2 ring-inset ring-gtr-amber' : 'bg-gtr-card'}`}
+              className={`flex h-[66px] min-w-0 flex-1 flex-col items-center justify-center gap-px rounded-btn text-center ${k === 0 && at >= 0 ? 'bg-gtr-amber' : 'bg-gtr-card'}`}
             >
-              <span className="font-display text-[20px] font-black leading-none">{n.degree}</span>
-              <span className="whitespace-nowrap text-[11px] leading-tight text-gtr-muted">{stringName(n.string)}</span>
-              <span className="whitespace-nowrap text-[11px] leading-tight text-gtr-muted">{n.slide ? 'slide' : `fret ${n.fret}`}</span>
+              <span className="font-display text-[22px] font-extrabold leading-none">{n.degree}</span>
+              <span className={`whitespace-nowrap text-[13px] leading-tight ${k === 0 && at >= 0 ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{stringName(n.string)}</span>
+              <span className={`whitespace-nowrap text-[13px] leading-tight ${k === 0 && at >= 0 ? 'text-gtr-ink' : 'text-gtr-muted'}`}>{n.slide ? 'slide' : `fret ${n.fret}`}</span>
             </span>
           ))}
         </div>
@@ -282,32 +282,32 @@ export function RunCheck({
           {last ? noteText(run[lastI]!, last) : `Get ready on ${noteLine(run[0]!)}.`}
         </p>
         {chord ? (
-          <p className="text-[14px] font-semibold text-gtr-muted">
+          <p className="text-[13px] font-semibold text-gtr-muted">
             The band is on the {chord}
             {chord === '6m' ? ': home is the 6' : ''}
           </p>
         ) : null}
-        <div className="mt-3 grid grid-cols-4 overflow-hidden rounded-tile bg-gtr-card" aria-hidden="true">
+        <div className="mt-3 grid grid-cols-4 gap-1.5" aria-hidden="true">
           {[0, 1, 2, 3].map((b) => (
-            <span key={b} className={`flex h-12 items-center justify-center font-display text-[20px] font-black ${b === beatInBar ? 'bg-gtr-ink text-white' : ''}`}>
+            <span key={b} className={`flex h-12 items-center justify-center rounded-btn font-display text-[22px] font-extrabold ${b === beatInBar ? 'bg-gtr-ink text-white' : 'bg-gtr-card'}`}>
               {b + 1}
             </span>
           ))}
         </div>
         <div className="mt-3 flex items-center gap-3 rounded-tile bg-gtr-card px-4 py-3">
-          <span className="text-[14px] text-gtr-text">
+          <span className="text-[13px] text-gtr-text">
             {practice ? (
               'In time so far'
             ) : (
               <>
-                <strong className="text-gtr-ink">Clears at</strong> {need} of {of} in time
+                <strong className="font-semibold text-gtr-ink">Clears at</strong> {need} of {of} in time
               </>
             )}
           </span>
-          <span className="h-2 flex-1 overflow-hidden rounded-full bg-gtr-soft">
+          <span className="h-2 flex-1 overflow-hidden rounded-full bg-gtr-rule">
             <span className="block h-full rounded-full bg-gtr-amber transition-[width]" style={{ width: `${Math.min(100, (okSoFar / Math.max(1, practice ? gradedCount(run) : need)) * 100)}%` }} />
           </span>
-          <span className="w-6 text-right font-display text-[15px] font-black tabular-nums">{okSoFar}</span>
+          <span className="w-8 text-right font-display text-[22px] font-extrabold tabular-nums">{okSoFar}</span>
         </div>
         <button
           type="button"
@@ -315,7 +315,7 @@ export function RunCheck({
             loopStop();
             setPhase('ready');
           }}
-          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-soft text-[17px] font-bold"
+          className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink"
         >
           Stop
         </button>
@@ -334,10 +334,10 @@ export function RunCheck({
     return (
       <div>
         <div className="rounded-tile bg-gtr-card p-4" role="status">
-          <p className="font-display text-[22px] font-extrabold leading-tight">
+          <p className="font-display text-[22px] font-extrabold leading-[1.15]">
             {phase === 'passed' ? 'Passed' : final && !practice && go ? 'Not yet' : runTitle(spec)}
           </p>
-          <p className="mt-0.5 text-[15px] text-gtr-text">
+          <p className="mt-0.5 text-[15px] leading-normal text-gtr-text">
             {final && go && check.runs.length > 1
               ? `${go.score} of ${go.of} notes in time across both runs. ${go.score >= go.need ? '' : `Clean needs ${go.need}.`}`
               : `${ok} of ${graded} notes in time, heard by the app.${final && !practice && phase !== 'passed' ? ` Clean needs ${need}.` : ''}`}
@@ -353,27 +353,25 @@ export function RunCheck({
         </div>
         <Strip run={run} results={res} />
         {ok * 2 < graded ? (
-          <div className="mt-3 flex gap-2.5 rounded-tile bg-gtr-tint px-4 py-3">
-            <span className="mt-1 h-2.5 w-2.5 flex-none rounded-full bg-gtr-amber" />
-            <p className="text-[15px] leading-normal text-gtr-ink">
-              <strong>The app heard only {ok} in time.</strong> If you played them all, put the phone closer to the guitar, or use headphones so the click doesn’t cover your notes.
+          <div className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3">
+            <p className="text-[15px] leading-normal text-gtr-text">
+              <strong className="font-semibold text-gtr-ink">The app heard only {ok} in time.</strong> If you played them all, put the phone closer to the guitar, or use headphones so the click doesn’t cover your notes.
             </p>
           </div>
         ) : null}
         {spot && spot.run === idx ? (
-          <div className="mt-3 flex gap-2.5 rounded-tile bg-gtr-tint px-4 py-3">
-            <span className="mt-1 h-2.5 w-2.5 flex-none rounded-full bg-gtr-amber" />
-            <p className="text-[15px] leading-normal text-gtr-ink">
-              <strong>{spotText({ ...spot })}</strong> {fixHint}
+          <div className="mt-3 rounded-tile border-l-[6px] border-gtr-amber bg-gtr-card px-4 py-3">
+            <p className="text-[15px] leading-normal text-gtr-text">
+              <strong className="font-semibold text-gtr-ink">{spotText({ ...spot })}</strong> {fixHint}
             </p>
           </div>
         ) : null}
         {phase === 'passed' ? null : nextSpec && !practice ? (
-          <button type="button" onClick={() => goTo(idx + 1)} className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[17px] font-extrabold text-white">
+          <button type="button" onClick={() => goTo(idx + 1)} className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink px-4 font-display text-[22px] font-extrabold text-white">
             Next: {lowerFirst(runTitle(nextSpec))}
           </button>
         ) : (
-          <button type="button" onClick={() => goTo(0)} className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-card font-display text-[17px] font-extrabold ring-[1.5px] ring-inset ring-gtr-ink">
+          <button type="button" onClick={() => goTo(0)} className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink">
             {practice ? 'Play it again' : 'Go again'}
           </button>
         )}
@@ -384,7 +382,7 @@ export function RunCheck({
   // ---------------------------------------------------------------- ready
   return (
     <div>
-      <p className="text-[15px] font-semibold text-gtr-muted">{label}</p>
+      <p className="text-[13px] text-gtr-muted">{label}</p>
       <div className="mt-2 rounded-tile bg-gtr-card px-1 pt-2">
         <RunNeck run={run} home={home} label={`${runTitle(spec)}: ${run.length} notes`} />
       </div>
@@ -394,7 +392,7 @@ export function RunCheck({
         {run.some((n) => n.slide) ? ' The slide is free: the app listens for the picked notes.' : ''}
       </p>
       {!canListen || micProblem ? (
-        <div className="mt-4 rounded-tile bg-gtr-tint p-4">
+        <div className="mt-4 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3">
           <p className="text-[15px] leading-normal text-gtr-ink">{micProblem ? MIC_TEXT[mic.state as keyof typeof MIC_TEXT] : MIC_TEXT.unsupported}</p>
           {practice ? null : (
             <button
@@ -403,7 +401,7 @@ export function RunCheck({
                 setPhase('passed');
                 onPass?.('On your word: the app couldn’t hear this time.');
               }}
-              className="gtr-press mt-3 flex h-12 w-full items-center justify-center rounded-btn bg-gtr-card text-[15px] font-bold"
+              className="gtr-press mt-3 flex min-h-11 w-full items-center justify-center rounded-full border-2 border-gtr-rule bg-gtr-card px-4 py-2 text-[15px] font-semibold text-gtr-ink"
             >
               I played it with no wrong notes, count it
             </button>
@@ -414,11 +412,15 @@ export function RunCheck({
         type="button"
         disabled={mic.state === 'starting' || !canListen}
         onClick={() => void begin()}
-        className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
+        className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn bg-gtr-ink px-4 font-display text-[22px] font-extrabold text-white disabled:opacity-40"
       >
         {mic.state === 'starting' ? 'Opening the mic…' : 'Start, and listen'}
       </button>
-      {loop.error ? <p className="mt-2 text-sm font-semibold text-gtr-mistake">{loop.error}</p> : null}
+      {loop.error ? (
+        <p role="alert" className="mt-2 rounded-tile border-l-[6px] border-gtr-cherry bg-gtr-card px-4 py-3 text-[15px] leading-normal text-gtr-ink">
+          {loop.error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -428,7 +430,7 @@ const noteLine = (n: RunNote) => `the ${n.degree} on the ${stringName(n.string)}
 function Legend({ tone, text }: { tone: keyof typeof TONE_BG; text: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span className={`h-3 w-3 rounded-full ring-[1.5px] ring-inset ring-gtr-ink/70 ${TONE_BG[tone]}`} />
+      <span className={`h-3 w-3 rounded-full ${TONE_BG[tone]}`} />
       {text}
     </span>
   );
@@ -448,7 +450,7 @@ function Strip({ run, results }: { run: readonly RunNote[]; results: readonly No
       <div className="mt-2 flex gap-[3px]" role="img" aria-label={`${inTime(results)} of ${gradedCount(run)} notes in time`}>
         {results.map((r, i) => {
           const tone = markTone(r) as keyof typeof TONE_BG;
-          return <span key={i} className={`aspect-square min-w-0 max-w-[14px] flex-1 rounded-full ${TONE_BG[tone] ?? 'bg-gtr-mint'} ${r.mark === 'slide' ? 'opacity-50' : ''}`} />;
+          return <span key={i} className={`aspect-square min-w-0 max-w-[14px] flex-1 rounded-full ${TONE_BG[tone] ?? 'bg-gtr-mint'} ${r.mark === 'slide' ? 'opacity-40' : ''}`} />;
         })}
       </div>
     </div>

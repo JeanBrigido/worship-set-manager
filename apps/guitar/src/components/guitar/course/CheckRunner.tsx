@@ -36,17 +36,17 @@ export function CheckRunner({
 }) {
   return (
     <section aria-labelledby="check-h">
-      <h2 id="check-h" className="font-display text-[20px] font-extrabold">
+      <h2 id="check-h" className="font-display text-[22px] font-extrabold leading-[1.15]">
         {title}
       </h2>
-      <p className="mt-1 text-base leading-[1.55] text-gtr-text">
+      <p className="mt-1.5 text-[15px] leading-normal text-gtr-text">
         {check.kind === 'clean' || check.kind === 'run' ? (
           <>
-            <strong className="text-gtr-ink">{checkSummary(check)}.</strong> <RichText text={check.play} />
+            <strong className="font-semibold text-gtr-ink">{checkSummary(check)}.</strong> <RichText text={check.play} />
           </>
         ) : check.kind === 'quiz' ? (
           <>
-            <strong className="text-gtr-ink">{checkSummary(check)}.</strong> Every round counts, and you can keep going until you pass.
+            <strong className="font-semibold text-gtr-ink">{checkSummary(check)}.</strong> Every round counts, and you can keep going until you pass.
           </>
         ) : (
           'Tick each one once you’ve really done it. Nobody’s checking but you, and that’s what makes it count.'
@@ -103,15 +103,15 @@ function QuizCheck({ check, onPass, onTry }: { check: Extract<CheckSpec, { kind:
 
   return (
     <div>
-      <div className="flex items-baseline justify-between border-y border-gtr-rule py-3" role="status">
-        <span className="text-[17px] font-bold">
+      <div className="flex items-baseline justify-between gap-3 rounded-tile bg-gtr-card px-4 py-3" role="status">
+        <span className="text-[15px] font-semibold">
           {passed ? 'Passed' : `${tally.answered} of ${check.of} answered`}
         </span>
-        <span className="text-[15px] text-gtr-muted">
+        <span className="text-[13px] tabular-nums text-gtr-muted">
           {tally.correct} right, need {check.need}
         </span>
       </div>
-      {last && !passed ? <p className="mt-2 text-[15px] text-gtr-text">{last}</p> : null}
+      {last && !passed ? <p className="mt-2 text-[15px] leading-normal text-gtr-text">{last}</p> : null}
       <div className="mt-4">
         {check.drill === 'find1' ? (
           <Find1Drill startKey={key} onAnswer={(c) => onAnswer(c)} />
@@ -139,14 +139,14 @@ function SelfCheck({ items, onPass }: { items: string[]; onPass: () => void }) {
               aria-pressed={ticked[i]}
               disabled={passed}
               onClick={() => setTicked((cur) => cur.map((t, j) => (j === i ? !t : t)))}
-              className="flex min-h-[60px] w-full items-center gap-3.5 border-b border-gtr-rule py-3 text-left"
+              className="gtr-press flex min-h-[56px] w-full items-center gap-3 border-b border-gtr-rule py-2.5 text-left"
             >
               {ticked[i] ? (
                 <Pick size={28} fill="mint" mark="check" className="gtr-flick flex-none" />
               ) : (
-                <Pick size={28} fill="card" stroke="#C9C2D6" className="flex-none" />
+                <Pick size={28} fill="card" stroke="#DAD5E3" className="flex-none" />
               )}
-              <span className="text-base leading-snug text-gtr-ink">{item}</span>
+              <span className="text-[15px] font-semibold leading-[1.3] text-gtr-ink">{item}</span>
             </button>
           </li>
         ))}
@@ -159,7 +159,7 @@ function SelfCheck({ items, onPass }: { items: string[]; onPass: () => void }) {
             setPassed(true);
             onPass();
           }}
-          className="gtr-press mt-4 flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink text-[17px] font-display font-extrabold text-white disabled:bg-gtr-soft disabled:text-gtr-muted"
+          className="gtr-press mt-4 flex h-16 w-full items-center justify-center rounded-btn border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink disabled:opacity-40"
         >
           {all ? 'I’ve done all of these' : `Tick all ${items.length} to pass`}
         </button>

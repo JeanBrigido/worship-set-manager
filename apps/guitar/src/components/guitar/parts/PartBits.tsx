@@ -2,6 +2,7 @@
 
 import { STANDARD_TUNING, keyName, noteToPc, pcNames } from '@wsm/theory';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { NumberLabel } from '@/components/guitar/Chart';
 import { PartTab } from '@/components/guitar/parts/PartLook';
 import { TabView } from '@/components/guitar/roads/TabView';
 import { Chip } from '@/components/guitar/ui';
@@ -14,9 +15,18 @@ import { degreeOf } from '@/lib/listen/freeWrite';
 export const STRING_NAMES = ['low E', 'A', 'D', 'G', 'B', 'high E'];
 const STRING_SHORT = ['E', 'A', 'D', 'G', 'B', 'e'];
 
+/** The one primary action: 64 tall, Ink, Gabarito 22. */
 export const PRIMARY_BTN =
-  'gtr-press flex h-14 w-full items-center justify-center rounded-btn bg-gtr-ink font-display text-[18px] font-extrabold text-white no-underline hover:text-white disabled:bg-gtr-soft disabled:text-gtr-muted';
-export const QUIET_BTN = 'mt-1 block w-full py-2.5 text-center text-[14.5px] font-bold text-gtr-ink no-underline hover:text-gtr-ink';
+  'gtr-press flex h-16 w-full items-center justify-center gap-2.5 rounded-btn bg-gtr-ink px-6 font-display text-[22px] font-extrabold text-white no-underline hover:bg-gtr-text hover:text-white disabled:opacity-40';
+/** A lesser action: a 44 pill, centered. */
+export const QUIET_BTN =
+  'gtr-press mx-auto mt-3 flex h-11 w-fit items-center justify-center rounded-full border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink no-underline hover:border-gtr-ink hover:text-gtr-ink';
+/** A secondary action: 64 tall, Card with a 2 px Rule border. */
+const SECONDARY_BTN =
+  'gtr-press flex h-16 items-center justify-center gap-2 rounded-btn border-2 bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink disabled:opacity-40';
+/** A small action on the lining: a 44 pill. */
+const PILL_BTN =
+  'gtr-press inline-flex h-11 items-center justify-center gap-1.5 rounded-full border-2 border-gtr-rule bg-gtr-card px-4 text-[15px] font-semibold text-gtr-ink hover:border-gtr-ink';
 
 // ---------------------------------------------------------------- the band under a part
 
@@ -89,11 +99,11 @@ export function WhereStrip({
   });
   return (
     <div>
-      <div className="flex flex-wrap gap-x-4 gap-y-3">
+      <div className="flex flex-col gap-3.5">
         {sections.map((sec, k) => (
           <div key={k} className="min-w-0">
-            <p className="text-[13px] font-bold text-gtr-muted">{sec.name}</p>
-            <div className="mt-1 flex flex-wrap gap-1">
+            <p className="text-[13px] font-semibold text-gtr-muted">{sec.name}</p>
+            <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-2">
               {sec.chords.map((i) => {
                 const on = i === at;
                 const covered = !on && starts[i]! >= from && starts[i]! < to;
@@ -104,11 +114,11 @@ export function WhereStrip({
                     aria-pressed={on}
                     aria-label={`${sec.name}, ${song.chords[i]!.numberText}`}
                     onClick={() => onPick(i)}
-                    className={`gtr-press h-9 min-w-[30px] rounded-[8px] px-1.5 font-display text-[15px] font-black ${
-                      on ? 'bg-gtr-amber text-gtr-ink' : covered ? 'bg-gtr-amber/35 text-gtr-ink' : 'bg-gtr-lining text-gtr-ink'
+                    className={`gtr-press h-11 min-w-11 rounded-btn px-1.5 font-display text-[18px] font-extrabold text-gtr-ink ${
+                      on ? 'bg-gtr-amber shadow-[inset_0_0_0_2px_#1E1B2E]' : covered ? 'bg-gtr-card shadow-[inset_0_0_0_2px_#E0942F]' : 'bg-gtr-lining'
                     }`}
                   >
-                    {song.chords[i]!.numberText}
+                    <NumberLabel chord={song.chords[i]!.number} />
                   </button>
                 );
               })}
@@ -116,12 +126,14 @@ export function WhereStrip({
           </div>
         ))}
       </div>
-      <p className="mt-2.5 flex items-center gap-2 text-[14.5px] font-bold text-gtr-ink">
-        <svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M2 1v9h17M15 6l4 4-4 4" />
+      <p className="mt-3.5 flex items-center gap-2 border-t border-gtr-rule pt-3 text-[15px] font-semibold text-gtr-ink">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
+          <path d="M4 4v9h15M15 9l4 4-4 4" />
         </svg>
-        {whereText(song, lengths, at)}, {bars === 1 ? 'one bar' : `${bars} bars`}
-        {into ? `, into the ${into.toLowerCase()}` : ''}
+        <span aria-live="polite">
+          {whereText(song, lengths, at)}, {bars === 1 ? 'one bar' : `${bars} bars`}
+          {into ? `, into the ${into.toLowerCase()}` : ''}
+        </span>
       </p>
     </div>
   );
@@ -236,33 +248,36 @@ export function PartReview({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="mt-3 rounded-[26px] bg-gtr-card px-3 pb-1.5 pt-3.5">
+      <div className="mt-3 rounded-tile bg-gtr-card px-3 pb-1.5 pt-3.5">
         <PartTab ex={ex} numbers={partNumbers(draft.notes, draft.song)} lanes={draft.lanes} ask={asked ?? []} focus={now} label={title} />
       </div>
-      <p className="mt-2.5 px-1 text-[14.5px] leading-[1.45] text-gtr-muted">
+      <p className="mt-2 px-1 text-[13px] leading-[1.4] text-gtr-muted">
         {lead}
         {asked?.length ? ` ${asked.length === 1 ? 'One' : asked.length} could sit in two places on the neck.` : ''}
         {part.capo ? ` Capo ${part.capo}: frets count from the capo.` : ''}
       </p>
-      <div className="mt-1 flex flex-wrap gap-x-5 px-1">
-        <button type="button" onClick={() => demo.toggle(tabSteps({ ...ex, capo: part.capo }), bpm)} className="min-h-11 text-[14.5px] font-bold">
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={demo.playing} onClick={() => demo.toggle(tabSteps({ ...ex, capo: part.capo }), bpm)} className={PILL_BTN}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={demo.playing ? 'M7 7h10v10H7z' : 'M8 5.5v13l10.5-6.5z'} />
+          </svg>
           {demo.playing ? 'Stop' : `Hear it at ${bpm}`}
         </button>
         {draft.notes.length > 1 ? (
-          <button type="button" aria-expanded={trimming} onClick={() => setTrimming((v) => !v)} className="min-h-11 text-[14.5px] font-bold">
+          <button type="button" aria-expanded={trimming} onClick={() => setTrimming((v) => !v)} className={PILL_BTN}>
             {trimming ? 'Done removing' : 'Remove a note'}
           </button>
         ) : null}
       </div>
       {trimming ? (
-        <ul className="mt-1 flex flex-wrap gap-2">
+        <ul className="mt-3 flex flex-wrap gap-2">
           {ex.notes.map((n, i) => (
             <li key={i}>
               <button
                 type="button"
                 onClick={() => remove(i)}
                 aria-label={`Remove note ${i + 1}`}
-                className="flex h-11 items-center gap-1.5 rounded-full bg-gtr-card px-3.5 text-[14px] font-semibold ring-1 ring-inset ring-gtr-rule"
+                className={PILL_BTN}
               >
                 {i + 1}: {STRING_SHORT[n.string]} {n.fret}, {degreeOf(draft.notes[i]!.midi, tonic)}
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
@@ -274,15 +289,15 @@ export function PartReview({
         </ul>
       ) : null}
 
-      <div className="gtr-sheet sticky bottom-0 -mx-2 mt-auto rounded-[26px_26px_22px_22px] bg-gtr-card px-4 pb-3.5 pt-3 shadow-[0_-2px_18px_rgba(30,27,46,0.10)]">
-        <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-gtr-rule" aria-hidden="true" />
+      <div className="gtr-sheet sticky bottom-0 -mx-5 mt-auto rounded-t-tile bg-gtr-card px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
+        <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-gtr-rule" aria-hidden="true" />
         {now !== null ? (
           <div>
-            <p className="font-display text-[19px] font-extrabold leading-tight">Where did you play note {now + 1}?</p>
-            <p className="mt-1 text-[14.5px] leading-[1.4] text-gtr-text">
+            <p className="font-display text-[22px] font-extrabold leading-tight">Where did you play note {now + 1}?</p>
+            <p className="mt-1 text-[15px] leading-normal text-gtr-text">
               The app hears the pitch, not the string, and this note sits in two easy places. The tab shows the one you pick.
             </p>
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-3 space-y-2">
               {twoPlaces(draft.notes[now]!.midi, part.capo, ex.notes[now]!.string).map((p) => {
                   const on = p.string === ex.notes[now]!.string;
                   return (
@@ -291,20 +306,20 @@ export function PartReview({
                       type="button"
                       aria-pressed={on}
                       onClick={() => choose(now, p.string)}
-                      className={`flex min-h-[58px] w-full items-center gap-3 rounded-[16px] px-3.5 text-left ${
-                        on ? 'bg-gtr-ink text-white' : 'bg-gtr-card text-gtr-ink shadow-[inset_0_0_0_2px_#DAD5E3]'
+                      className={`gtr-press flex min-h-[60px] w-full items-center gap-3 rounded-btn border-2 px-4 text-left ${
+                        on ? 'border-gtr-ink bg-gtr-ink text-white' : 'border-gtr-rule bg-gtr-card text-gtr-ink'
                       }`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[16px] font-extrabold">
+                        <span className="block text-[15px] font-semibold">
                           {STRING_TITLE[p.string]} string, fret {p.fret}
                         </span>
-                        <span className={`block text-[13.5px] ${on ? 'text-white/70' : 'text-gtr-muted'}`}>
+                        <span className={`block text-[13px] ${on ? 'text-white' : 'text-gtr-muted'}`}>
                           {placeSub(draft.notes[now]!.midi, p.fret, draft.song)}
                         </span>
                       </span>
                       {on ? (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M5 12.5l4.5 4.5L19 7.5" />
                         </svg>
                       ) : null}
@@ -316,14 +331,14 @@ export function PartReview({
               <button
                 type="button"
                 onClick={() => setQ((x) => (x + 1) % asked!.length)}
-                className="mt-1 min-h-11 text-[14px] font-bold text-gtr-ink"
+                className={`${PILL_BTN} mt-3`}
               >
                 Next question ({q + 1} of {asked!.length})
               </button>
             ) : null}
           </div>
         ) : null}
-        <div className={now !== null ? 'mt-2.5' : ''}>{actions}</div>
+        <div className={now !== null ? 'mt-4' : ''}>{actions}</div>
       </div>
     </div>
   );
@@ -381,21 +396,21 @@ export function TabTyper({ song, onDone }: { song: AlongSong; onDone: (notes: Pa
 
   return (
     <div>
-      <div className="mt-3 rounded-[24px] bg-gtr-card px-2.5 pb-2 pt-3">
+      <div className="mt-4 rounded-tile bg-gtr-card px-2.5 pb-2 pt-3">
         <TabView
           ex={{ ...ex, bars: Math.max(bars, Math.ceil((total + 0.001) / song.beatsPerBar)) }}
           numbers={partNumbers(notes, song)}
           label="The tab so far"
         />
       </div>
-      <p className="mt-1.5 text-center text-[13px] text-gtr-muted">
+      <p className="mt-2 text-center text-[13px] tabular-nums text-gtr-muted">
         {steps.length ? `${notes.length} notes, ${total} beats` : 'Add the first note.'}
         {song.capo ? ` Capo ${song.capo}: frets count from the capo.` : ''}
       </p>
 
-      <fieldset className="mt-3">
-        <legend className="text-[13px] font-bold text-gtr-muted">String</legend>
-        <div className="mt-1 grid grid-cols-6 gap-1.5">
+      <fieldset className="mt-6">
+        <legend className="text-[13px] font-semibold text-gtr-muted">String</legend>
+        <div className="mt-2 grid grid-cols-6 gap-2">
           {[5, 4, 3, 2, 1, 0].map((s) => (
             <button
               key={s}
@@ -403,7 +418,7 @@ export function TabTyper({ song, onDone }: { song: AlongSong; onDone: (notes: Pa
               aria-pressed={string === s}
               aria-label={`${STRING_NAMES[s]} string`}
               onClick={() => setString(s)}
-              className={`h-11 rounded-[12px] font-display text-[16px] font-extrabold ${string === s ? 'bg-gtr-ink text-white' : 'bg-gtr-card ring-1 ring-inset ring-gtr-rule'}`}
+              className={`gtr-press h-12 rounded-btn border-2 font-display text-[18px] font-extrabold ${string === s ? 'border-gtr-ink bg-gtr-ink text-white' : 'border-gtr-rule bg-gtr-card text-gtr-ink'}`}
             >
               {STRING_SHORT[s]}
             </button>
@@ -411,53 +426,52 @@ export function TabTyper({ song, onDone }: { song: AlongSong; onDone: (notes: Pa
         </div>
       </fieldset>
 
-      <div className="mt-3 flex items-center gap-3">
-        <span className="text-[13px] font-bold text-gtr-muted">Fret</span>
+      <div className="mt-4 flex items-center gap-2 rounded-tile bg-gtr-card px-4 py-3">
+        <span className="flex-1 text-[13px] font-semibold text-gtr-muted">Fret</span>
         <button
           type="button"
           aria-label="Fret down"
           onClick={() => setFret((f) => Math.max(0, f - 1))}
-          className="h-11 w-11 rounded-full bg-gtr-card text-[20px] font-bold ring-1 ring-inset ring-gtr-rule"
+          className="gtr-press flex h-12 w-12 flex-none items-center justify-center rounded-full bg-gtr-lining text-gtr-ink"
         >
-          −
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 12h12" />
+          </svg>
         </button>
-        <span className="w-10 text-center font-display text-[26px] font-black" aria-live="polite">
+        <span className="w-16 text-center font-display text-[30px] font-extrabold tabular-nums" aria-live="polite">
           {fret}
         </span>
         <button
           type="button"
           aria-label="Fret up"
           onClick={() => setFret((f) => Math.min(17, f + 1))}
-          className="h-11 w-11 rounded-full bg-gtr-card text-[20px] font-bold ring-1 ring-inset ring-gtr-rule"
+          className="gtr-press flex h-12 w-12 flex-none items-center justify-center rounded-full bg-gtr-lining text-gtr-ink"
         >
-          +
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 12h12M12 6v12" />
+          </svg>
         </button>
       </div>
 
-      <fieldset className="mt-3">
-        <legend className="text-[13px] font-bold text-gtr-muted">How long</legend>
-        <div className="mt-1 flex flex-wrap gap-1.5">
+      <fieldset className="mt-6">
+        <legend className="text-[13px] font-semibold text-gtr-muted">How long</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
           {LENGTHS.map((l) => (
-            <Chip key={l.beats} on={beats === l.beats} onClick={() => setBeats(l.beats)} className="h-10 px-3">
+            <Chip key={l.beats} on={beats === l.beats} onClick={() => setBeats(l.beats)} className="gtr-press">
               {l.label}
             </Chip>
           ))}
         </div>
       </fieldset>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => add({ string, fret, beats })}
-          className="gtr-press col-span-2 h-12 rounded-[14px] bg-gtr-ink text-[15px] font-extrabold text-white"
-        >
+      <div className="mt-6 grid grid-cols-3 gap-3">
+        <button type="button" onClick={() => add({ string, fret, beats })} className={`${SECONDARY_BTN} col-span-2 border-gtr-ink`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 12h12M12 6v12" />
+          </svg>
           Add {STRING_SHORT[string]} {fret}
         </button>
-        <button
-          type="button"
-          onClick={() => add({ string: null, fret: 0, beats })}
-          className="h-12 rounded-[14px] bg-gtr-card text-[15px] font-bold ring-1 ring-inset ring-gtr-rule"
-        >
+        <button type="button" onClick={() => add({ string: null, fret: 0, beats })} className={`${SECONDARY_BTN} border-gtr-rule`}>
           Add a rest
         </button>
       </div>
@@ -466,7 +480,7 @@ export function TabTyper({ song, onDone }: { song: AlongSong; onDone: (notes: Pa
           Take back the last one
         </button>
       ) : null}
-      <button type="button" disabled={!notes.length} onClick={() => onDone(notes, bars)} className={`${PRIMARY_BTN} mt-3`}>
+      <button type="button" disabled={!notes.length} onClick={() => onDone(notes, bars)} className={`${PRIMARY_BTN} mt-6`}>
         Done typing
       </button>
     </div>

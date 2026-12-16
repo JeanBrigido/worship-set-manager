@@ -18,11 +18,11 @@ import {
   shapeMidi,
   shapesFor,
 } from '@wsm/theory';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ChordDiagram } from '@/components/guitar/ChordDiagram';
-import { BackLink, Page, Segmented } from '@/components/guitar/ui';
+import { Pick } from '@/components/guitar/Pick';
+import { Chip, GroupLabel, Header, ListCard, ListRow, Page, PillButton, PrimaryButton, Segmented } from '@/components/guitar/ui';
 import { strum } from '@/lib/guitar/audio/engine';
 import { useLibrary } from '@/lib/guitar/songs';
 import type { GuitarSong } from '@/lib/guitar/types';
@@ -108,83 +108,83 @@ export function ChordsView() {
   const other = all.length > 1 ? all.map((s, i) => ({ s, i })).filter(({ i }) => i !== Math.min(variant, all.length - 1)) : [];
 
   return (
-    <Page className="pb-12">
-      <BackLink href="/tools" label="Back to tools" />
-      <h1 className="mt-2 text-[44px] font-extrabold leading-none tracking-[-1.5px]">Chords</h1>
+    <Page className="min-h-[100dvh] !pb-0">
+      <Header back="/tools" backLabel="Back to tools" title="Chords" />
 
-      <Segmented label="Chord family" options={TABS} value={tab} onChange={pickTab} className="mt-5" />
+      <Segmented label="Chord family" options={TABS} value={tab} onChange={pickTab} className="mt-3" />
 
-      <div className="mt-3.5 flex flex-wrap gap-1.5" role="group" aria-label="Chord">
-        {chips.map((n) => {
-          const on = same(parseChord(n)!, chord);
-          return (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={on}
-              onClick={() => pickChord(n)}
-              className={`gtr-press h-11 min-w-[56px] rounded-[10px] px-3.5 text-[17px] font-extrabold ${on ? 'bg-gtr-ink text-white' : 'bg-gtr-soft text-gtr-ink'}`}
-            >
-              {pretty(n)}
-            </button>
-          );
-        })}
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Chord">
+        {chips.map((n) => (
+          <Chip key={n} on={same(parseChord(n)!, chord)} onClick={() => pickChord(n)} className="gtr-press min-w-[56px]">
+            {pretty(n)}
+          </Chip>
+        ))}
       </div>
 
-      <div className="mt-7 flex items-start gap-[22px]">
-        <ChordDiagram key={shape.id} shape={shape} />
-        <div className="min-w-0 flex-1">
-          <div className="text-[44px] font-black leading-[0.95] tracking-[-1.5px]">{pretty(name)}</div>
-          <div className="mt-1.5 text-sm font-semibold text-gtr-muted">{shape.kind}</div>
-          <div className="mt-2.5 text-sm leading-[1.45] text-gtr-text">
-            {tones.join(', ')}.{roles.length ? ` The ${roles.map((r) => `${r.number} in ${keyName(r.key, 'unicode')}`).join(', the ')}.` : ''}
+      <section aria-label={pretty(name)} className="mt-6 rounded-tile bg-gtr-card p-4">
+        <div className="flex items-start gap-4">
+          <ChordDiagram key={shape.id} shape={shape} />
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-[44px] font-extrabold leading-none">{pretty(name)}</div>
+            <div className="mt-1.5 text-[13px] font-semibold text-gtr-muted">{shape.kind}</div>
+            <p className="mt-2 text-[15px] leading-[1.45] text-gtr-text">
+              {tones.join(', ')}.{roles.length ? ` The ${roles.map((r) => `${r.number} in ${keyName(r.key, 'unicode')}`).join(', the ')}.` : ''}
+            </p>
+            {tones[0] ? (
+              <div className="mt-2.5 flex items-center gap-2 text-[13px] text-gtr-muted">
+                <Pick size={16} fill="amber" />
+                {tones[0]}, the root
+              </div>
+            ) : null}
           </div>
-          <button
-            type="button"
-            onClick={() => void strum(shapeMidi(shape))}
-            className="gtr-press mt-3.5 flex h-[52px] w-full items-center justify-center gap-2 rounded-btn bg-gtr-ink text-base font-display font-extrabold text-white"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M7 4.5v15l12-7.5z" />
-            </svg>
-            Strum it
-          </button>
         </div>
-      </div>
+        {other.length ? (
+          <div className="mt-4 border-t border-gtr-rule pt-3">
+            <div className="text-[13px] font-semibold text-gtr-muted">Also</div>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Other ways to play it">
+              {other.map(({ s, i }) => (
+                <PillButton key={s.id} onClick={() => setVariant(i)}>
+                  {s.kind}
+                </PillButton>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
 
-      {other.length ? (
-        <div className="mt-5 flex flex-wrap gap-1.5" role="group" aria-label="Other ways to play it">
-          <span className="mr-1 self-center text-sm font-semibold text-gtr-muted">Also:</span>
-          {other.map(({ s, i }) => (
-            <button key={s.id} type="button" onClick={() => setVariant(i)} className="gtr-press h-10 rounded-[10px] bg-gtr-soft px-3 text-sm font-bold text-gtr-ink">
-              {s.kind}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <dl className="mt-6 rounded-tile bg-gtr-card px-4 py-3">
+        <dt className="text-[13px] font-semibold text-gtr-muted">How to play it</dt>
+        <dd className="mt-1 text-[15px] leading-[1.45] text-gtr-text">{shape.tip}</dd>
+      </dl>
 
-      <p className="mt-6 text-base leading-normal text-gtr-text">
-        <strong className="text-gtr-ink">How to play it.</strong> {shape.tip}
-      </p>
-
-      <h2 className="mb-1 mt-7 text-[15px] font-bold">Songs that use it</h2>
+      <GroupLabel>Songs that use it</GroupLabel>
       {songs.length ? (
-        <ul>
-          {songs.map(({ song, capo }) => (
-            <li key={song.id} className="border-b border-gtr-rule">
-              <Link href={`/song?id=${song.id}`} className="flex min-h-[48px] items-center justify-between gap-3 text-[15px] font-semibold text-gtr-ink">
-                {song.title}
-                <span className="text-sm font-medium text-gtr-muted">{capo ? `as a shape, capo ${capo}` : `in ${keyName(parseKey(song.key) ?? songKeyOf(song.key), 'unicode')}`}</span>
-              </Link>
-            </li>
+        <ListCard>
+          {songs.map(({ song, capo }, i) => (
+            <ListRow
+              key={song.id}
+              href={`/song?id=${song.id}`}
+              title={song.title}
+              meta={capo ? `as a shape, capo ${capo}` : `in ${keyName(parseKey(song.key) ?? songKeyOf(song.key), 'unicode')}`}
+              last={i === songs.length - 1}
+            />
           ))}
-        </ul>
+        </ListCard>
       ) : (
-        <p className="text-[15px] leading-normal text-gtr-muted">
+        <p className="rounded-tile bg-gtr-card p-4 text-[15px] leading-[1.45] text-gtr-text">
           None of your songs yet.
           {tab === 'diminished' && roles[0] ? ` Try it as a passing chord: play the 1, then this, then the next chord up.` : ''}
         </p>
       )}
+
+      <div className="sticky bottom-0 -mx-5 mt-auto bg-gtr-lining px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-6">
+        <PrimaryButton onClick={() => void strum(shapeMidi(shape))} className="w-full">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4.5v15l12-7.5z" />
+          </svg>
+          Strum it
+        </PrimaryButton>
+      </div>
     </Page>
   );
 }

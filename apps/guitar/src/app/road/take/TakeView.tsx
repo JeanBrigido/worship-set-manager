@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TabView } from '@/components/guitar/roads/TabView';
-import { BackLink, Page, Segmented } from '@/components/guitar/ui';
+import { BackLink, Missing, Page, Segmented } from '@/components/guitar/ui';
 import { skillById } from '@/lib/guitar/roads/roads';
 import { tabSteps } from '@/lib/guitar/roads/tabGrade';
 import { type ListenTo, type TakePlayback, peaks, playTake } from '@/lib/listen/takePlayer';
@@ -83,12 +83,13 @@ export function TakeView() {
   if (take === undefined) return <Page className="pt-3">{null}</Page>;
   if (!take || !skill || !ex) {
     return (
-      <Page className="pt-3">
-        <BackLink href="/learn" label="Back to Path" />
-        <p className="mt-4 text-[17px] leading-normal">
-          That take isn’t on this phone any more. The app keeps the last 5. <Link href="/learn">See every road</Link>
-        </p>
-      </Page>
+      <Missing
+        back="/learn"
+        backLabel="Back to Path"
+        title="That take isn’t here"
+        body="It isn’t on this phone any more. The app keeps the last 5."
+        action={{ href: '/learn', label: 'See every road' }}
+      />
     );
   }
 
@@ -154,7 +155,7 @@ export function TakeView() {
           </svg>
         </button>
         <div className="flex-1">
-          <p className="mb-1 text-[12.5px] text-gtr-muted">Speed</p>
+          <p className="mb-1 text-[13px] text-gtr-muted">Speed</p>
           <Segmented
             label="Speed"
             options={RATES}
@@ -166,7 +167,7 @@ export function TakeView() {
           />
         </div>
       </div>
-      <p className="mb-1 mt-3 text-[12.5px] text-gtr-muted">Listen to</p>
+      <p className="mb-1 mt-3 text-[13px] text-gtr-muted">Listen to</p>
       <Segmented
         label="Listen to"
         options={LISTEN}

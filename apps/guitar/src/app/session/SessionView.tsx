@@ -11,7 +11,8 @@ import { QuizWithIntro } from '@/components/guitar/quiz/QuizWithIntro';
 import { EarStep } from '@/components/guitar/session/EarStep';
 import { LooperStep } from '@/components/guitar/session/LooperStep';
 import { TempoStep } from '@/components/guitar/session/TempoStep';
-import { BackLink, Chip, Page, PrimaryButton, PrimaryLink, Segmented, Tip } from '@/components/guitar/ui';
+import { Pick } from '@/components/guitar/Pick';
+import { Chip, ListCard, ListRow, Page, PrimaryButton, PrimaryLink, SecondaryLink, Segmented, StepHeader, Tip } from '@/components/guitar/ui';
 import { weakSpots } from '@/lib/guitar/practice/coach';
 import { type Debrief, debrief } from '@/lib/guitar/practice/debrief';
 import { loadDrillStats, practiceSince, usePracticeRecorder } from '@/lib/guitar/practice/log';
@@ -39,6 +40,7 @@ import { markLessonDone, useCourse } from '@/lib/guitar/course/progress';
 import { type StepResult, formatDuration, keysByUse, planSignals } from '@/lib/guitar/practice/signals';
 import { listOwnSongs } from '@/lib/guitar/songs';
 import { useWakeLock } from '@/lib/guitar/useWakeLock';
+import { NumberPick } from './NumberPick';
 import { StopSession } from './StopSession';
 
 const LENGTH_PREF = 'wsm-guitar-session-minutes';
@@ -94,8 +96,6 @@ function makePlan(minutes: number, s: Parameters<typeof planSession>[1], lesson:
   if (away) return planAway(minutes, s);
   return lesson ? planSessionWithLesson(minutes, s, lesson) : planSession(minutes, s);
 }
-
-const AWAY_TINT = '#8FD9C6';
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -241,20 +241,23 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
 
   if (phase === 'plan') {
     return (
-      <Page className="pb-10 pt-5">
-        <BackLink href="/" label="Back to today" />
-        <h1 className="mt-2 text-[34px] font-extrabold leading-tight tracking-[-1px]">{away ? 'No-guitar session' : 'Today’s session'}</h1>
-        <p className="mt-2 text-base leading-normal text-gtr-text">
-          {away
-            ? 'Your weak spots and the theory under the charts. Every step works without a guitar.'
-            : plan[0]?.kind === 'lesson'
-              ? 'The next lesson and its check, a tempo climb, then a weak spot and a no-guitar drill. Each step shows you what to do and why.'
-              : 'Short steps, so you never have to decide what to practice. Your weak spots get their own step.'}
-        </p>
+      <Page className="min-h-[100dvh] pb-5">
+        <StepHeader
+          back="/"
+          backLabel="Back to today"
+          title={away ? 'No-guitar session' : 'Today’s session'}
+          sub={
+            away
+              ? 'Your weak spots and the theory under the charts. Every step works without a guitar.'
+              : plan[0]?.kind === 'lesson'
+                ? 'The next lesson and its check, a tempo climb, then a weak spot and a no-guitar drill. Each step shows you what to do and why.'
+                : 'Short steps, so you never have to decide what to practice. Your weak spots get their own step.'
+          }
+        />
 
         <Segmented
           label="Is your guitar nearby?"
-          className="mt-5"
+          className="mt-4"
           value={away ? 'away' : 'guitar'}
           onChange={(v) => chooseAway(v === 'away')}
           options={[
@@ -263,7 +266,7 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
           ]}
         />
 
-        <div className="mt-3 flex gap-2" role="group" aria-label="Session length">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Session length">
           {SESSION_LENGTHS.map((m) => (
             <Chip key={m} on={m === minutes} onClick={() => choose(m)}>
               {m} min
@@ -272,62 +275,73 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
         </div>
 
         <div className="mt-6" aria-hidden="true">
-          <div className="flex h-3 gap-[3px]">
+          <div className="flex h-2 gap-1">
             {plan.map((step, i) => (
               <span
                 key={i}
-                className="rounded-[3px] transition-[flex-grow,background-color] duration-300 motion-reduce:transition-none"
-                style={{ flexGrow: step.minutes, flexBasis: 0, background: stepIsAway(step) ? AWAY_TINT : '#E0942F' }}
+                className={`rounded-full transition-[flex-grow] duration-300 motion-reduce:transition-none ${stepIsAway(step) ? 'bg-gtr-mint' : 'bg-gtr-amber'}`}
+                style={{ flexGrow: step.minutes, flexBasis: 0 }}
               />
             ))}
           </div>
-          <div className="mt-2 flex gap-4 text-[13px] text-gtr-text">
+          <div className="mt-2 flex gap-4 text-[13px] text-gtr-muted">
             {away ? null : (
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-gtr-amber" />
+                <span className="h-2.5 w-2.5 rounded-full bg-gtr-amber" />
                 Guitar
               </span>
             )}
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: AWAY_TINT }} />
+              <span className="h-2.5 w-2.5 rounded-full bg-gtr-mint" />
               No guitar needed
             </span>
           </div>
         </div>
 
-        <ol className="mt-3">
+        <ol className="mt-3 rounded-tile bg-gtr-card py-1">
           {plan.map((step, i) => (
-            <li key={i} className="flex items-baseline gap-4 border-b border-gtr-rule py-4">
-              <span className="w-6 flex-none text-[22px] font-black">{i + 1}</span>
+            <li key={i} className={`flex items-center gap-3 px-4 py-2.5 ${i < plan.length - 1 ? 'border-b border-gtr-rule' : ''}`}>
+              <NumberPick n={i + 1} amber={step.kind === 'lesson'} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-[17px] font-bold">{sentence(STEP_TITLES[step.kind])}</span>
-                  {!away && stepIsAway(step) ? <span className="rounded-[5px] bg-gtr-tint px-1.5 py-0.5 text-xs font-bold text-gtr-ink">No guitar</span> : null}
+                  <span className="text-[15px] font-semibold leading-[1.3]">{sentence(STEP_TITLES[step.kind])}</span>
+                  {!away && stepIsAway(step) ? (
+                    <span className="flex items-center gap-1 text-[13px] text-gtr-muted">
+                      <span aria-hidden="true" className="h-2 w-2 rounded-full bg-gtr-mint" />
+                      No guitar
+                    </span>
+                  ) : null}
                 </span>
-                <span className="block text-[15px] text-gtr-ink">{stepSummary(step)}</span>
-                <span className="mt-0.5 block text-sm leading-snug text-gtr-muted">{whyLine(step)}</span>
+                <span className="block text-[13px] leading-[1.35] text-gtr-text">{stepSummary(step)}</span>
+                <span className="block text-[13px] leading-[1.35] text-gtr-muted">{whyLine(step)}</span>
               </span>
-              <span className="flex-none text-[15px] font-semibold tabular-nums">{step.minutes} min</span>
+              <span className="flex-none whitespace-nowrap text-[13px] tabular-nums text-gtr-muted">{step.minutes} min</span>
             </li>
           ))}
         </ol>
 
-        <PrimaryButton
-          className="mt-8"
-          onClick={() => {
-            setPhase('running');
-            recorder.setRunning(true);
-            recorder.setDetails({ minutes, steps: [] });
-          }}
-        >
-          Start
-        </PrimaryButton>
-        <div className="mt-6">
+        <div className="mt-3">
           {away ? (
             <Tip lead="Nothing to set up.">Taps only, so it works on the couch, in a waiting room or on the bus. Headphones help for the ear step.</Tip>
           ) : (
             <Tip lead="Have your guitar in hand.">The screen stays on while you practice, and everything works offline. The no-guitar steps are a breather for your fingers.</Tip>
           )}
+        </div>
+
+        <div className="mt-auto pt-6">
+          <PrimaryButton
+            className="w-full"
+            onClick={() => {
+              setPhase('running');
+              recorder.setRunning(true);
+              recorder.setDetails({ minutes, steps: [] });
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M7 4l13 8-13 8z" />
+            </svg>
+            Start
+          </PrimaryButton>
         </div>
       </Page>
     );
@@ -341,62 +355,63 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
   if (phase === 'done') {
     const done = results.current.filter((r) => r && r.seconds > 0);
     return (
-      <Page className="pb-10 pt-8">
-        <h1 className="text-[40px] font-extrabold leading-none tracking-[-1.2px]">Session done.</h1>
-        <p className="mt-3 text-[17px] text-gtr-text">{formatDuration(spent)} of practice, saved to your log.</p>
+      <Page className="min-h-[100dvh] pb-5">
+        <Pick size={56} fill="mint" mark="check" className="gtr-flick mt-8" />
+        <h1 className="mt-3 font-display text-[30px] font-extrabold leading-[1.1]">Session done.</h1>
+        <p className="mt-2 text-[15px] leading-normal text-gtr-text">{formatDuration(spent)} of practice, saved to your log.</p>
         {wrap ? (
           <div className="gtr-caption">
             {wrap.debrief.well.length ? (
-              <section className="mt-7">
-                <h2 className="text-[17px] font-extrabold">Went well</h2>
-                <ul className="mt-2 space-y-1.5">
-                  {wrap.debrief.well.map((l) => (
-                    <li key={l} className="flex gap-2.5 text-[15px] leading-snug text-gtr-ink">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-px flex-none">
-                        <path d="M5 12.5l4.5 4.5L19 7" />
-                      </svg>
-                      {l}
-                    </li>
-                  ))}
-                </ul>
+              <section className="mt-6">
+                <h2 className="mb-2 text-[15px] font-semibold">Went well</h2>
+                <ListCard>
+                  <ul>
+                    {wrap.debrief.well.map((l, i) => (
+                      <li key={l}>
+                        <ListRow lead={<Pick size={22} fill="mint" mark="check" />} title={<span className="font-normal">{l}</span>} last={i === wrap.debrief.well.length - 1} />
+                      </li>
+                    ))}
+                  </ul>
+                </ListCard>
               </section>
             ) : null}
             {wrap.debrief.tripping.length ? (
               <section className="mt-6">
-                <h2 className="text-[17px] font-extrabold">Still tripping you</h2>
-                <ul className="mt-2 space-y-1.5">
-                  {wrap.debrief.tripping.map((l) => (
-                    <li key={l} className="flex gap-2.5 text-[15px] leading-snug text-gtr-ink">
-                      <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-gtr-mistake" />
-                      {l}
-                    </li>
-                  ))}
-                </ul>
+                <h2 className="mb-2 text-[15px] font-semibold">Still tripping you</h2>
+                <ListCard>
+                  <ul>
+                    {wrap.debrief.tripping.map((l, i) => (
+                      <li key={l}>
+                        <ListRow lead={<Pick size={22} fill="amber" tilt="right" />} title={<span className="font-normal">{l}</span>} last={i === wrap.debrief.tripping.length - 1} />
+                      </li>
+                    ))}
+                  </ul>
+                </ListCard>
               </section>
             ) : null}
             {wrap.debrief.tip ? (
-              <section className="mt-6 rounded-btn bg-gtr-soft px-4 py-3.5">
-                <h2 className="text-[15px] font-extrabold">Tip for next time</h2>
-                <p className="mt-1 text-[15px] leading-normal text-gtr-ink">{wrap.debrief.tip}</p>
-              </section>
+              <Tip lead="Tip for next time." className="mt-6">
+                {wrap.debrief.tip}
+              </Tip>
             ) : null}
-            <p className="mt-6 text-[15px] text-gtr-text">{wrap.week}</p>
+            <p className="mt-6 text-[15px] leading-normal text-gtr-text">{wrap.week}</p>
           </div>
         ) : null}
-        <ul className="mt-6">
-          {done.map((r, i) => (
-            <li key={i} className="flex items-baseline justify-between gap-4 border-b border-gtr-rule py-3">
-              <span className="text-[15px] font-bold">{sentence((STEP_TITLES as Record<string, string>)[r.kind] ?? r.kind)}</span>
-              <span className="text-right text-sm text-gtr-muted">{formatDuration(r.seconds)}</span>
-            </li>
-          ))}
-        </ul>
-        <PrimaryLink href="/" className="mt-8">
-          Back to today
-        </PrimaryLink>
-        <Link href="/log" className="mt-4 block text-center text-[15px] font-semibold">
-          See your practice log
-        </Link>
+        {done.length ? (
+          <ListCard className="mt-6">
+            <ul>
+              {done.map((r, i) => (
+                <li key={i}>
+                  <ListRow title={sentence((STEP_TITLES as Record<string, string>)[r.kind] ?? r.kind)} meta={formatDuration(r.seconds)} last={i === done.length - 1} />
+                </li>
+              ))}
+            </ul>
+          </ListCard>
+        ) : null}
+        <div className="mt-auto flex flex-col gap-3 pt-6">
+          <SecondaryLink href="/log">See your practice log</SecondaryLink>
+          <PrimaryLink href="/">Back to today</PrimaryLink>
+        </div>
       </Page>
     );
   }
@@ -407,17 +422,17 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
   const last = index === plan.length - 1;
 
   return (
-    <Page className="pb-10 pt-5">
-      <div className="flex items-center justify-between">
-        <button type="button" onClick={finish} aria-label="End session" className="-ml-2.5 flex h-11 w-11 items-center justify-center">
+    <Page className="min-h-[100dvh] pb-5">
+      <div className="flex min-h-12 items-center justify-between gap-2">
+        <button type="button" onClick={finish} aria-label="End session" className="gtr-press -ml-3 flex h-12 w-12 flex-none items-center justify-center rounded-full">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <span className="text-[15px] font-bold">
+        <span className="text-center text-[15px] font-semibold">
           Step {index + 1} of {plan.length}: {STEP_TITLES[step.kind]}
         </span>
-        <span className="text-sm tabular-nums text-gtr-muted">{clock(Math.max(0, total - spent))} left</span>
+        <span className="flex-none text-[13px] tabular-nums text-gtr-muted">{clock(Math.max(0, total - spent))} left</span>
       </div>
 
       <div
@@ -426,13 +441,13 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round((Math.min(spent, total) / total) * 100)}
-        className="mt-3.5 grid h-[22px] border-r-4 border-gtr-ink"
+        className="mt-3 grid gap-1.5"
         style={{ gridTemplateColumns: plan.map((s) => `${s.minutes}fr`).join(' ') }}
       >
         {plan.map((s, i) => (
-          <span key={i} className="flex items-end border-l-2 border-gtr-ink px-1.5 pb-1">
+          <span key={i} className="h-1.5 overflow-hidden rounded-full bg-gtr-rule">
             <span
-              className="h-1 rounded-sm bg-gtr-amber transition-[width] duration-1000 ease-linear"
+              className="block h-full rounded-full bg-gtr-amber transition-[width] duration-1000 ease-linear"
               style={{ width: `${i < index ? 100 : i > index ? 0 : Math.min(100, ((elapsed[i] ?? 0) / (s.minutes * 60)) * 100)}%` }}
             />
           </span>
@@ -446,7 +461,7 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
           <TempoStep key="tempo" params={step.params} onUpdate={(r) => report(index, r)} />
         ) : step.kind === 'fretboard' ? (
           <>
-            <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">Notes on the neck</h1>
+            <h1 className="font-display text-[30px] font-extrabold leading-[1.1]">Notes on the neck</h1>
             <StepGuide
               doText="Find the note it asks for on the neck. Go for right answers first; speed comes on its own."
               why="Knowing where the notes are lets you find any chord’s root, and play fills and [[three-note chords|triad]] up the neck."
@@ -469,8 +484,8 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
           <SessionFixStep key={index} spot={step.params.spot} onAnswer={(a) => answer(index, a)} onTempo={(t) => report(index, t)} />
         ) : (
           <div key={index}>
-            <p className="text-[15px] font-semibold text-gtr-muted">No guitar needed</p>
-            <h1 className="mt-1 text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">{sentence(STEP_TITLES[step.kind])}</h1>
+            <p className="text-[13px] text-gtr-muted">No guitar needed</p>
+            <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.1]">{sentence(STEP_TITLES[step.kind])}</h1>
             <div className="mt-5">
               <QuizWithIntro drill={step.kind} embedded onResult={(r) => answer(index, r)} />
             </div>
@@ -478,18 +493,16 @@ function MixedSession({ hasStop }: { hasStop: boolean }) {
         )}
       </div>
 
-      <div className="mt-8">
-        {timeUp ? <p className="mb-2 text-center text-sm font-semibold text-gtr-ink">Time’s up for this step. Move on when you’re ready.</p> : null}
-        <button
-          type="button"
-          onClick={() => (last ? finish() : setIndex(index + 1))}
-          className={`gtr-press flex h-16 w-full items-center justify-center rounded-btn text-lg font-bold text-white ${
-            timeUp ? 'bg-gtr-ink' : 'bg-gtr-ink/90'
-          }`}
-        >
+      <div className="mt-auto pt-8">
+        {timeUp ? (
+          <p role="status" className="mb-2 text-center text-[15px] font-semibold text-gtr-ink">
+            Time’s up for this step. Move on when you’re ready.
+          </p>
+        ) : null}
+        <PrimaryButton className="w-full" onClick={() => (last ? finish() : setIndex(index + 1))}>
           {last ? 'Finish' : `Next: ${STEP_TITLES[plan[index + 1]!.kind]}`}
-        </button>
-        <p className="mt-2.5 text-center text-[13px] text-gtr-muted">Screen stays on while you practice</p>
+        </PrimaryButton>
+        <p className="mt-2 text-center text-[13px] text-gtr-muted">Screen stays on while you practice</p>
       </div>
     </Page>
   );
@@ -515,29 +528,30 @@ function SessionLessonStep({ id, onPass }: { id: string; onPass: () => void }) {
   const done = passed || course.done.has(lesson.id);
   return (
     <div>
-      <p className="text-[15px] font-semibold text-gtr-muted">{placeText(lesson.id)}</p>
-      <h1 className="mt-1 text-[30px] font-extrabold leading-[1.05] tracking-[-0.8px]">{lesson.title}</h1>
+      <p className="text-[13px] text-gtr-muted">{placeText(lesson.id)}</p>
+      <h1 className="mt-1 font-display text-[30px] font-extrabold leading-[1.1]">{lesson.title}</h1>
       {lesson.demo ? (
         <div className="mt-4">
           <DemoPlayer demo={lesson.demo} />
         </div>
       ) : null}
-      <h2 className="mt-6 text-lg font-extrabold">Why it matters</h2>
-      <p className="mt-1 text-base leading-[1.55] text-gtr-text">
+      <h2 className="mt-6 font-display text-[22px] font-extrabold leading-[1.15]">Why it matters</h2>
+      <p className="mt-1.5 text-[15px] leading-normal text-gtr-text">
         <RichText text={lesson.why} />
       </p>
-      <h2 className="mt-5 text-lg font-extrabold">You’ve got it when</h2>
-      <p className="mt-1 text-base leading-[1.55] text-gtr-text">
+      <h2 className="mt-5 font-display text-[22px] font-extrabold leading-[1.15]">You’ve got it when</h2>
+      <p className="mt-1.5 text-[15px] leading-normal text-gtr-text">
         <RichText text={lesson.gotIt} />
       </p>
       {lesson.tryIt ? (
-        <p className="mt-3 text-[15px]">
+        <p className="mt-3 text-[15px] leading-normal text-gtr-text">
           Want to practice first? <Link href={lesson.tryIt.href}>{lesson.tryIt.label}</Link> (this ends the session).
         </p>
       ) : null}
       <div className="mt-6 border-t border-gtr-rule pt-5">
         {done ? (
-          <p role="status" className="gtr-fill text-[17px] font-bold text-gtr-ink">
+          <p role="status" className="gtr-fill flex items-center gap-3 rounded-tile bg-gtr-card p-4 text-[15px] font-semibold text-gtr-ink">
+            <Pick size={32} fill="mint" mark="check" className="gtr-flick" />
             Passed. It’s checked off under Learn.
           </p>
         ) : (
@@ -553,7 +567,7 @@ function SessionLessonStep({ id, onPass }: { id: string; onPass: () => void }) {
         )}
       </div>
       {done ? null : (
-        <p className="mt-3 text-sm text-gtr-muted">Not passed yet? That’s fine. It stays on Today until you pass it, and you can come back any time under Learn.</p>
+        <p className="mt-3 text-[13px] leading-[1.35] text-gtr-muted">Not passed yet? That’s fine. It stays on Today until you pass it, and you can come back any time under Learn.</p>
       )}
     </div>
   );
