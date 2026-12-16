@@ -182,7 +182,7 @@ export function PartTab({
           return (
             <g key={`lane${b}`}>
               <rect x={x0} y={2} width={bpb * px - 6} height={20} rx={7} fill={dark ? CARD : LINING} stroke={dark ? RULE : 'none'} strokeWidth={dark ? 1.5 : 0} />
-              <text x={x0 + 10} y={16} fontFamily="Gabarito, sans-serif" fontWeight={800} fontSize={13} fill={INK}>
+              <text x={x0 + 10} y={16} fontFamily="Gabarito Variable, Gabarito, sans-serif" fontWeight={800} fontSize={13} fill={INK}>
                 {l}
               </text>
             </g>
@@ -225,13 +225,13 @@ export function PartTab({
                 strokeWidth={unsure ? 2.2 : now ? 2.4 : 1.5}
                 strokeDasharray={unsure || mark === 'miss' ? '3 2.5' : undefined}
               />
-              <text x={cx} y={cy + 4.5} textAnchor="middle" fontFamily="Gabarito, sans-serif" fontWeight={800} fontSize={13} fill={fg} style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <text x={cx} y={cy + 4.5} textAnchor="middle" fontFamily="Gabarito Variable, Gabarito, sans-serif" fontWeight={800} fontSize={13} fill={fg} style={{ fontVariantNumeric: 'tabular-nums' }}>
                 {n.fret}
               </text>
               {unsure ? (
                 <g className="gtr-today">
                   <circle cx={cx + 12} cy={cy - 10} r={7} fill={AMBER} />
-                  <text x={cx + 12} y={cy - 6.5} textAnchor="middle" fontFamily="Gabarito, sans-serif" fontSize={11} fontWeight={800} fill={INK}>
+                  <text x={cx + 12} y={cy - 6.5} textAnchor="middle" fontFamily="Gabarito Variable, Gabarito, sans-serif" fontSize={11} fontWeight={800} fill={INK}>
                     ?
                   </text>
                 </g>
@@ -241,7 +241,7 @@ export function PartTab({
                   x={cx}
                   y={bottom + 26}
                   textAnchor="middle"
-                  fontFamily="Gabarito, sans-serif"
+                  fontFamily="Gabarito Variable, Gabarito, sans-serif"
                   fontWeight={800}
                   fontSize={13}
                   fill={MUTED}

@@ -13,7 +13,7 @@ const LOCKED = '#8E89A3';
 function Glyph({ glyph, c }: { glyph: BadgeGlyph; c: string }) {
   const line = { fill: 'none', stroke: c, strokeWidth: 7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const text = (t: string, size: number) => (
-    <text x="50" y="54" textAnchor="middle" fontFamily="Gabarito, sans-serif" fontWeight={900} fontSize={size} fill={c}>
+    <text x="50" y="54" textAnchor="middle" fontFamily="Gabarito Variable, Gabarito, sans-serif" fontWeight={900} fontSize={size} fill={c}>
       {t}
     </text>
   );

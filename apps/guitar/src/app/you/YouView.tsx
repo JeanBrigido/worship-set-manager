@@ -12,6 +12,9 @@ import { levelPick } from '@/lib/guitar/pick';
 import { BadgeCelebration } from '@/components/guitar/profile/BadgeCelebration';
 import { Page, Segmented } from '@/components/guitar/ui';
 import { LEVELS } from '@/lib/guitar/course/course';
+import { useSpineReady } from '@/components/guitar/spine/session/useSpineReady';
+import { ATOMS, STAGES } from '@/lib/guitar/spine/atoms';
+import { currentStage } from '@/lib/guitar/spine/unlock';
 import { streaks } from '@/lib/guitar/practice/badges';
 import { useAccolades } from '@/lib/guitar/practice/useBadges';
 import { useReport } from '@/lib/guitar/practice/useReport';
@@ -116,13 +119,14 @@ export function YouView() {
   const [mode, setMode] = useChartMode();
   const [latency, setLatency] = useState<SavedLatency | null>(null);
   const detailed = useDetailed();
+  const spine = useSpineReady();
   useEffect(() => setLatency(loadLatency()), []);
 
-  if (status === 'loading' || !report.ready || !acc.ready) return <Page className="pt-3">{null}</Page>;
+  if (status === 'loading' || !report.ready || !acc.ready || !spine) return <Page className="pt-3">{null}</Page>;
 
   const signedIn = status === 'authenticated';
   const name = data?.user?.name ?? null;
-  const level = LEVELS.find((l) => l.n === report.course.currentLevel);
+  const stage = currentStage(spine, STAGES, ATOMS);
   const longest = streaks(report.entries).longest;
   const reminderOn = reminder?.days.some(Boolean);
   const latest = acc.earned.slice().sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0];
@@ -157,7 +161,7 @@ export function YouView() {
         <div className="mt-4 rounded-[20px] bg-gtr-card p-4 shadow-[inset_0_0_0_2px_#E0942F]">
           <h2 className="font-display text-[19px] font-extrabold leading-tight">Sign in with your set manager account</h2>
           <p className="mt-1.5 text-[14px] leading-normal text-gtr-text">
-            Keeps your lessons, XP and badges safe, and on any phone. Adds your songs and this Sunday’s set.
+            Keeps your progress, XP and badges safe, and on any phone. Adds your songs and this Sunday’s set.
           </p>
           <Link
             href={SIGN_IN}
@@ -217,7 +221,7 @@ export function YouView() {
 
       <div className="mt-2.5 grid grid-cols-3 gap-2">
         {[
-          [level ? `Level ${level.n}` : 'All done', level?.title ?? 'Every level'],
+          [`Stage ${stage.id}`, stage.title],
           [`${longest} ${longest === 1 ? 'day' : 'days'}`, 'Best streak'],
           [report.total.toLocaleString(), 'XP in all'],
         ].map(([big, small]) => (

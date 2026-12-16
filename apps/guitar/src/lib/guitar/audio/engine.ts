@@ -224,6 +224,8 @@ export interface LoopConfig {
   lengths?: number[];
   /** Click-only beats before the first chord. Beat counts passed back include them. */
   countIn?: number;
+  /** Beats of the bar (0-based) the click sounds on after the count-in; all of them when unset. */
+  clickBeats?: number[];
 }
 
 /** Where a beat falls in the loop or song; null during the count-in. */
@@ -344,7 +346,7 @@ export class LoopPlayer {
           else k.hat.triggerAttackRelease(300, '32n', at, hit.velocity);
         }
       }
-      const clickOn = c.mix.click || !at;
+      const clickOn = (c.mix.click && (!c.clickBeats || c.clickBeats.includes(pos.beat))) || !at;
       if (clickOn && c.listenTick) k.tick.triggerAttackRelease(pos.beat === 0 ? 5500 : 4500, 0.03, time, pos.beat === 0 ? 1 : 0.7);
       else if (clickOn) k.click.triggerAttackRelease(pos.beat === 0 ? 1600 : 1000, 0.03, time, pos.beat === 0 ? 1 : 0.6);
 

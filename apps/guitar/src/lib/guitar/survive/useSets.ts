@@ -14,7 +14,7 @@ function toPlan(s: UpcomingSet): SetPlan {
     id: `sm:${s.serviceId}`,
     name: s.name,
     date: s.date,
-    songs: s.songs.map((x) => ({ title: x.title, artist: x.artist, versionId: x.versionId, songId: null, key: x.key })),
+    songs: s.songs.map((x) => ({ title: x.title, artist: x.artist, versionId: x.versionId, songId: null, key: x.key, bpm: x.bpm ?? null })),
   };
 }
 
